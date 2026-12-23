@@ -1,0 +1,10 @@
+/target
+/out
+build/
+.gradle/
+.kotlin/
+local.properties
+*.img
+*.gguf
+android/**/jniLibs/
+__pycache__/
