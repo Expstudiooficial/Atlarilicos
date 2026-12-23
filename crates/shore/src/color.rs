@@ -39,7 +39,7 @@ pub fn palette(accent: Rgb, dark: bool, tint: f32, boost: f32) -> Palette {
     let (l, c, h) = to_lch(accent);
     let t = tint.clamp(0.0, 1.0) * 0.05;
     let s = |light: f32, night: f32| lch(if dark { night } else { light }, if dark { 0.022 + t * 0.7 } else { 0.002 + t }, if c > 0.02 && t > 0.0 { h } else { 4.2 });
-    let (ground, surface, raised, pressed) = (s(0.955, 0.17), s(0.995 - t * 0.5, 0.225), s(1.0 - t * 0.6, 0.27), s(0.925, 0.20));
+    let (ground, surface, raised, pressed) = (s(0.973, 0.17), s(0.995 - t * 0.5, 0.225), s(1.0 - t * 0.6, 0.27), s(0.925, 0.20));
     let on = [ground, surface, raised, pressed];
     let b = boost.clamp(0.0, 1.0);
     let ink = until(if dark { 0.93 } else { 0.27 }, 0.035, 4.35, &on, 9.0 + 5.0 * b, !dark);

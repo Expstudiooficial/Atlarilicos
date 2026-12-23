@@ -126,61 +126,8 @@ fn tide_(f: &str, a: &Value) -> R {
     })
 }
 
-#[cfg(feature = "fathom")]
-fn fathom_(f: &str, a: &Value) -> R {
-    use fathom::{Config, Engine, Opts};
-    use std::sync::atomic::{AtomicBool, AtomicUsize};
-    #[derive(Default)]
-    struct Live { text: Mutex<Vec<u8>>, layer: AtomicUsize, layers: AtomicUsize, passes: AtomicUsize, done: AtomicBool, end: Mutex<Value> }
-    struct Loaded { e: Mutex<(Engine, Option<Engine>)>, cancel: Vec<Arc<AtomicBool>>, live: Mutex<Arc<Live>> }
-    static M: Mutex<Option<Arc<Loaded>>> = Mutex::new(None);
-    let cur = || M.lock().unwrap().clone().ok_or_else(|| "no model is loaded".to_string());
-    Ok(match f {
-        "info" => { let p: PathBuf = arg(a, "path")?; let g = fathom::gguf::Gguf::open(&p).map_err(e)?; let s = |k: &str| g.meta.get(k).and_then(|v| v.s()).unwrap_or("").to_string(); json!({ "name": s("general.name"), "family": s("general.architecture"), "bytes": g.file_len }) }
-        "load" => {
-            *M.lock().unwrap() = None;
-            let c = Config { budget: or(a, "ram_mb", 0u64) << 20, ctx: or(a, "ctx", 4096), threads: or(a, "threads", Config::default().threads), drop_cache: or(a, "drop_cache", false), ..Default::default() };
-            let m = Engine::open(&arg::<PathBuf>(a, "path")?, &if or(a, "full", false) { Config { budget: u64::MAX, ..c.clone() } } else { c.clone() }).map_err(e)?;
-            let h = match or(a, "helper", String::new()) { s if s.is_empty() => None, s => Some(Engine::open(Path::new(&s), &Config { budget: u64::MAX, ..c }).map_err(e)?) };
-            let v = json!({ "name": m.name, "streaming": m.streaming(), "bytes": m.file_len, "helper": h.as_ref().is_some_and(|h| h.vocab() == m.vocab()) });
-            let cancel = std::iter::once(&m).chain(&h).map(|x| x.cancel.clone()).collect();
-            *M.lock().unwrap() = Some(Arc::new(Loaded { e: Mutex::new((m, h)), cancel, live: Default::default() }));
-            v
-        }
-        "unload" => { if let Some(l) = M.lock().unwrap().take() { l.cancel.iter().for_each(|c| c.store(true, Relaxed)); } Value::Null }
-        "ask" => {
-            let l = cur()?;
-            let Ok(g) = l.e.try_lock() else { return Err("it is still answering the last question".into()) };
-            drop(g);
-            let msgs: Vec<(String, String)> = arg(a, "messages")?;
-            let o = Opts { max: or(a, "max", 512), temp: or(a, "temp", 0.7), top_k: or(a, "top_k", 40), top_p: or(a, "top_p", 0.9), repeat: or(a, "repeat", 1.05), seed: or(a, "seed", 1), guess: or(a, "guess", 8) };
-            let think = or(a, "think", false);
-            let live = Arc::new(Live::default());
-            *l.live.lock().unwrap() = live.clone();
-            l.cancel.iter().for_each(|c| c.store(false, Relaxed));
-            std::thread::spawn(move || {
-                let mut g = l.e.lock().unwrap_or_else(|p| p.into_inner());
-                let (m, h) = &mut *g;
-                let prompt = m.tok.chat(&msgs.iter().map(|x| (&x.0[..], &x.1[..])).collect::<Vec<_>>(), think);
-                let cancel = m.cancel.clone();
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| m.generate(&prompt, &o, h.as_mut(), |i, n| { live.layer.store(i, Relaxed); live.layers.store(n, Relaxed); if i == n { live.passes.fetch_add(1, Relaxed); } }, |b| { live.text.lock().unwrap().extend_from_slice(b); !cancel.load(Relaxed) })));
-                *live.end.lock().unwrap() = match r {
-                    Ok(Ok(s)) => json!({ "tokens": s.tokens, "prompt": s.prompt, "prompt_s": s.prompt_time.as_secs_f64(), "speed": s.tokens as f64 / s.gen_time.as_secs_f64().max(1e-6), "guessed": s.guessed, "accepted": s.accepted, "ram": m.weight_ram() + m.kv_ram(), "read": m.bytes_read() }),
-                    Ok(Err(x)) if x.kind() == std::io::ErrorKind::Interrupted => json!({ "stopped": true }),
-                    Ok(Err(x)) => json!({ "error": x.to_string() }), Err(_) => json!({ "error": "the model stopped unexpectedly" }),
-                };
-                live.done.store(true, Relaxed);
-            });
-            Value::Null
-        }
-        "poll" => { let l = cur()?.live.lock().unwrap().clone(); let done = l.done.load(Relaxed); let t = l.text.lock().unwrap();
-            // Hold back a character that is only half there.
-            let n = match std::str::from_utf8(&t) { Ok(_) => t.len(), Err(x) if x.error_len().is_none() && !done => x.valid_up_to(), _ => t.len() };
-            json!({ "text": String::from_utf8_lossy(&t[..n]), "done": done, "layer": l.layer.load(Relaxed), "layers": l.layers.load(Relaxed), "passes": l.passes.load(Relaxed), "end": *l.end.lock().unwrap() }) }
-        "stop" => { cur()?.cancel.iter().for_each(|c| c.store(true, Relaxed)); Value::Null }
-        _ => return Err("unknown".into()),
-    })
-}
+#[cfg(feature = "fathom")] mod chat;
+#[cfg(feature = "fathom")] use chat::fathom_;
 
 #[cfg(feature = "beacon")]
 fn beacon_(f: &str, a: &Value) -> R {

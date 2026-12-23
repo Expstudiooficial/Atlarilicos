@@ -171,3 +171,164 @@ shore	App menu	x_info	act			App info
 shore	App menu	x_share	act			Share the name
 shore	App menu	x_remove	act			Remove from the home screen
 shore	App menu	x_uninstall	act			Uninstall
+harbor	View	view	pick	list	list|grid	Layout
+harbor	View	grid_cols	int	3	2..6	Grid columns
+harbor	View	sort	pick	name	name|size|time|kind	Sort by
+harbor	View	desc	bool	false		Largest or newest first
+harbor	View	mixed	bool	false		Mix folders with files
+harbor	View	hidden	bool	false		Show hidden files
+harbor	View	thumbs	bool	true		Picture previews
+harbor	View	details	bool	true		Size and date under names
+harbor	Behaviour	panes	pick	auto	auto|one|two	Two folders side by side
+harbor	Behaviour	clash	pick	ask	ask|rename|replace|skip	When a name is taken
+harbor	Behaviour	drag_move	bool	true		Dragging between folders moves files
+harbor	Behaviour	confirm	bool	true		Ask before deleting
+harbor	Behaviour	trash_days	int	30	1..90	Empty the trash after this many days
+harbor	Behaviour	remember	bool	true		Open where I left off
+harbor	File	f_open	act			Open
+harbor	File	f_with	act			Open with another app
+harbor	File	f_float	act			Open in a floating window
+harbor	File	f_share	act			Send to an app
+harbor	File	f_copy	act			Copy
+harbor	File	f_cut	act			Move
+harbor	File	f_rename	act			Rename
+harbor	File	f_batch	act			Rename many at once
+harbor	File	f_star	act			Add or remove star
+harbor	File	f_zip	act			Compress to a ZIP
+harbor	File	f_peek	act			Look inside
+harbor	File	f_unzip	act			Extract here
+harbor	File	f_text	act			Edit as text
+harbor	File	f_hex	act			View as bytes
+harbor	File	f_hash	act			Fingerprint (SHA-256)
+harbor	File	f_info	act			Details
+harbor	File	f_path	act			Copy the path
+harbor	File	f_trash	act			Move to trash
+harbor	File	f_shred	act			Delete for good
+harbor	Folder	d_paste	act			Paste here
+harbor	Folder	d_folder	act			New folder
+harbor	Folder	d_file	act			New text file
+harbor	Folder	d_all	act			Select everything
+harbor	Folder	d_search	act			Search here
+harbor	Folder	d_window	act			Open a second window
+harbor	Folder	d_star	act			Star this folder
+harbor	Folder	d_trash	act			Trash and undo
+reef	Protection	install_check	bool	true		Check apps as they install
+reef	Protection	block_risky	bool	false		Also block apps that only look suspicious
+reef	Protection	auto_vault	bool	false		Quarantine known malware without asking
+reef	Protection	feed_key	text			abuse.ch key for daily malware fingerprints
+reef	Scheduled scan	daily	bool	true		Scan every day
+reef	Scheduled scan	daily_hour	int	3	0..23	Not before this hour
+reef	Scheduled scan	daily_charging	bool	true		Only while charging
+reef	Scheduled scan	quiet	bool	true		Notify only when something is found
+reef	Scan	r_quick	act			Quick scan: apps and downloads
+reef	Scan	r_full	act			Full scan: everything
+reef	Scan	r_file	act			Scan one file
+reef	Scan	r_update	act			Update malware fingerprints
+reef	Scan	r_vault	act			Quarantine
+reef	Scan	r_events	act			Protection log
+reef	Privacy check	v_camera	act			Apps that can use the camera
+reef	Privacy check	v_mic	act			Apps that can record sound
+reef	Privacy check	v_location	act			Apps that know your location
+reef	Privacy check	v_sms	act			Apps that can read texts
+reef	Privacy check	v_contacts	act			Apps that can read contacts
+reef	Privacy check	v_calls	act			Apps that can see calls
+reef	Privacy check	v_overlay	act			Apps that can draw over others
+reef	Privacy check	v_access	act			Apps that can read and tap the screen
+reef	Privacy check	v_admin	act			Apps that administer this phone
+reef	Privacy check	v_unknown	act			Apps that can install apps
+reef	Privacy check	v_lock	act			Screen lock
+reef	Privacy check	v_adb	act			USB debugging
+reef	Privacy check	v_patch	act			Android security update
+reef	Privacy check	v_store	act			Where your apps came from
+tide	What to look for	large_mb	int	100	10..2000	Large files start at (MB)
+tide	What to look for	old_days	int	180	30..1000	Old downloads start at (days)
+tide	What to look for	duplicates	bool	true		Find duplicates
+tide	What to look for	min_dup_kb	int	64	1..10000	Smallest duplicate (KB)
+tide	What to look for	protect	text			Folders never to touch, separated by commas
+tide	Habits	trash_days	int	14	1..90	Keep cleaned files this many days
+tide	Habits	remind	bool	true		Tell me when storage runs low
+tide	Habits	remind_at	int	10	3..30	Low means this percent free
+tide	Tools	t_scan	act			Scan storage
+tide	Tools	t_clean	act			Clean what is ticked
+tide	Tools	t_undo	act			Undo a cleanup
+tide	Tools	t_empty	act			Delete cleaned files for good
+tide	Tools	t_map	act			Storage map
+tide	Tools	t_kinds	act			Space by kind of file
+tide	Tools	t_apps	act			Apps by size
+tide	Tools	t_unused	act			Apps you do not use
+tide	Tools	t_cache	act			Clear every app's cache
+tide	Tools	t_dups	act			Duplicates side by side
+fathom	Speed	mode	pick	auto	auto|stream|fast	How the model runs
+fathom	Speed	ram_mb	int	700	64..8000	Memory for streaming (MB)
+fathom	Speed	threads	int	0	0..16	Processor threads, 0 for automatic
+fathom	Speed	ctx	int	4096	512..32768	Conversation length in tokens
+fathom	Speed	helper	text			Helper model file for faster streaming
+fathom	Speed	guess	int	8	0..16	Tokens to guess ahead
+fathom	Speed	drop_cache	bool	false		Keep the phone's file cache small
+fathom	Speed	stats	bool	true		Show speed and memory
+fathom	Answers	system	text			Standing instructions
+fathom	Answers	max	int	768	16..4096	Longest answer in tokens
+fathom	Answers	temp	int	70	0..200	Creativity
+fathom	Answers	top_p	int	90	5..100	Word variety (%)
+fathom	Answers	top_k	int	40	1..200	Words considered
+fathom	Answers	repeat	int	105	100..150	Avoid repeating (%)
+fathom	Answers	seed	int	0	0..99999	Fixed seed, 0 for random
+fathom	Answers	think	bool	false		Let the model think first
+fathom	Answers	awake	bool	true		Keep the screen on while answering
+fathom	Server	api_port	int	8090	1024..65000	Port
+fathom	Server	api_lan	bool	false		Allow other devices
+fathom	Server	api_key	text			Access key
+fathom	Tools	c_new	act			New chat
+fathom	Tools	c_again	act			Answer again
+fathom	Tools	c_copy	act			Copy the last answer
+fathom	Tools	c_share	act			Share the chat
+fathom	Tools	c_history	act			Earlier chats
+fathom	Tools	c_forget	act			Delete this chat
+fathom	Tools	c_stop	act			Stop answering
+fathom	Tools	m_get	act			Get a model
+fathom	Tools	m_import	act			Use a model file
+fathom	Tools	m_info	act			About this model
+fathom	Tools	m_erase	act			Delete a model
+fathom	Tools	m_unload	act			Free the memory
+fathom	Tools	m_serve	act			Serve the model to other apps
+beacon	Staying on	boot	bool	true		Start with the phone
+beacon	Staying on	wake	bool	true		Keep running with the screen off
+beacon	Staying on	wifi_only	bool	true		Pause without Wi-Fi or cable
+beacon	Staying on	battery_min	int	15	0..80	Pause below this battery (%)
+beacon	Staying on	hot_max	int	48	38..60	Pause above this battery heat (°C)
+beacon	Service	k_site	act			Website or shared folder
+beacon	Service	k_proxy	act			Web proxy in front of other servers
+beacon	Service	k_tcp	act			Port forward
+beacon	Service	k_dns	act			Ad-blocking DNS
+beacon	Service	k_db	act			JSON database
+beacon	Service	k_inbox	act			Webhook inbox
+beacon	Service	k_redirect	act			Redirect
+beacon	Service	k_dashboard	act			Status page
+beacon	Option	o_name	act			Name
+beacon	Option	o_port	act			Port
+beacon	Option	o_lan	act			Reachable from other devices
+beacon	Option	o_login	act			Password
+beacon	Option	o_allow	act			Only these addresses
+beacon	Option	o_deny	act			Never these addresses
+beacon	Option	o_rate	act			Requests per minute per device
+beacon	Option	o_root	act			Folder
+beacon	Option	o_write	act			Allow uploads and changes
+beacon	Option	o_browse	act			List folders
+beacon	Option	o_spa	act			Single-page app
+beacon	Option	o_cors	act			Allow calls from other websites
+beacon	Option	o_to	act			Send traffic to
+beacon	Option	o_hosts	act			Own names for the network
+beacon	Option	o_pass	act			Never block these names
+beacon	Tools	n_log	act			Request log
+beacon	Tools	n_inbox	act			Webhook inbox
+beacon	Tools	n_ping	act			Reach a server
+beacon	Tools	n_lookup	act			Look up a name
+beacon	Tools	n_ports	act			Open ports on a device
+beacon	Tools	n_devices	act			Devices nearby
+beacon	Tools	n_wake	act			Wake a computer
+beacon	Tools	n_faces	act			Network addresses
+beacon	Tools	n_watch	act			Watch a server
+beacon	Tools	n_backup	act			Scheduled backup
+beacon	Tools	n_block	act			Update the ad block list
+beacon	Tools	n_export	act			Copy the configuration
+beacon	Tools	n_import	act			Paste a configuration

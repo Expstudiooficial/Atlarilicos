@@ -213,3 +213,22 @@ fun Screen.settings(c: Col, changed: (String) -> Unit = {}) {
     val mine = P.all.filter { it.app == P.app && it.type != "act" }
     for ((g, xs) in mine.groupBy { it.group }) c.row(g, count(xs.size, "option"), R.drawable.ic_sliders) { open(g) { xs.forEach { settingRow(this, it, changed) } } }
 }
+
+/** Rows for every action in a registry group. */
+fun Col.acts(group: String, icon: (String) -> Int = { 0 }, sub: (String) -> String = { "" }, keep: (String) -> Boolean = { true }, f: (String) -> Unit) =
+    P.all.filter { it.app == P.app && it.group == group && it.type == "act" && keep(it.key) }.forEach { x -> row(x.title, sub(x.key), icon(x.key)) { f(x.key) } }
+fun Context.copy(t: String) { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("", t)); Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show() }
+/** All-files access, which a file manager, a cleaner and a virus scanner need. */
+fun canFiles(c: Context) = if (android.os.Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager() else c.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE") == 0
+fun Activity.askFiles() {
+    if (android.os.Build.VERSION.SDK_INT >= 30) runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName"))) }.onFailure { startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+    else requestPermissions(arrayOf("android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.READ_EXTERNAL_STORAGE"), 1)
+}
+fun Col.needFiles(a: Activity, why: String) { ring("Files", "not allowed yet", 0f); text(why); button("Allow file access") { a.askFiles() } }
+/** Posts a notification, making its channel on the way. */
+fun notify(c: Context, id: Int, title: String, text: String, icon: Int, open: Class<*>) {
+    val m = c.getSystemService(android.app.NotificationManager::class.java)
+    m.createNotificationChannel(android.app.NotificationChannel("main", "Alerts", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+    m.notify(id, android.app.Notification.Builder(c, "main").setSmallIcon(icon).setContentTitle(title).setContentText(text).setStyle(android.app.Notification.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(android.app.PendingIntent.getActivity(c, id, android.content.Intent(c, open), 67108864)).build())
+}
+fun day(t: Long): String = android.text.format.DateUtils.getRelativeTimeSpanString(t * 1000, System.currentTimeMillis(), 60_000).toString()

@@ -62,6 +62,7 @@ object Pearl {
         w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(look.ground))
         w.decorView.setBackgroundColor(look.ground)
         @Suppress("DEPRECATION") run { w.statusBarColor = 0; w.navigationBarColor = 0 }
+        if (android.os.Build.VERSION.SDK_INT >= 29) { w.isNavigationBarContrastEnforced = false; w.isStatusBarContrastEnforced = false }
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             w.setDecorFitsSystemWindows(false)
             val f = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS

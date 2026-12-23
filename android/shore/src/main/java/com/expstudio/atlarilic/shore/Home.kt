@@ -60,7 +60,7 @@ class Home : Activity() {
         val keep = if (::pager.isInitialized) pager.page else start(); val l = Pearl.look
         if (P.data("ready") != null && Board.empty) fill()
         close(); root.removeAllViews()
-        @Suppress("DEPRECATION") run { window.statusBarColor = 0; window.navigationBarColor = 0 }
+        @Suppress("DEPRECATION") run { window.statusBarColor = 0; window.navigationBarColor = 0; if (Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false } }
         requestedOrientation = when (P.s("turn")) { "portrait" -> 1; "landscape" -> 0; else -> -1 }
         wall = Wall(this).also { it.reload() }; root.addView(wall, FrameLayout.LayoutParams(-1, -1))
         val dark = wall.light(); ink = if (dark) l.let { if (it.dark) 0xFF10243A.toInt() else it.ink } else Color.WHITE

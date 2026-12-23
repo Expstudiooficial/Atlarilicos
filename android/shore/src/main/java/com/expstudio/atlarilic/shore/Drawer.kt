@@ -17,6 +17,13 @@ import com.expstudio.atlarilic.kit.*
 class Drawer(private val h: Home, private val type: Boolean) : LinearLayout(h) {
     private val l = Pearl.look; private val list = ListView(h); private val q = EditText(h); private val extra = Col(h); private var rows: List<Any> = emptyList(); private val rail: Rail
     private val cols = if (P.s("drawer_style") == "list") 1 else P.i("drawer_cols"); private val px = h.dp(P.i("drawer_icon"))
+    private val ad = object : BaseAdapter() {
+        override fun getCount() = rows.size; override fun getItem(i: Int) = rows[i]; override fun getItemId(i: Int) = i.toLong(); override fun isEnabled(i: Int) = false
+        override fun getView(i: Int, v: View?, p: ViewGroup): View = when (val r = rows[i]) {
+            is String -> h.label(r, 14f, l.muted, true).apply { setPadding(h.dp(14), h.dp(12), 0, h.dp(2)) }
+            else -> { @Suppress("UNCHECKED_CAST") val a = r as List<App>; if (P.s("drawer_style") == "list") LinearLayout(h).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(h.dp(10), h.dp(5), h.dp(10), h.dp(5)); addView(ImageView(h).apply { setImageBitmap(Apps.icon(h, a[0], px)) }, px, px); addView(h.label(a[0].name, 16f).apply { setPadding(h.dp(16), 0, 0, 0) }); setOnClickListener { open(a[0]) }; setOnLongClickListener { Act2.app(h, a[0], null); true } } else line(a, cols) }
+        }
+    }
     init {
         orientation = VERTICAL; setBackgroundColor(Pearl.alpha(l.ground, P.i("drawer_solid") / 100f)); isClickable = true
         val bar = LinearLayout(h).apply { gravity = Gravity.CENTER_VERTICAL; background = h.pearl(l.surface, 26); setPadding(h.dp(18), 0, h.dp(8), 0); addView(h.iconView(R.drawable.ic_search, l.muted), h.dp(20), h.dp(20)) }
@@ -63,13 +70,6 @@ class Drawer(private val h: Home, private val type: Boolean) : LinearLayout(h) {
         ad.notifyDataSetChanged()
     }
     private fun line(a: List<App>, n: Int) = LinearLayout(h).apply { for (i in 0 until n) { val x = a.getOrNull(i); addView(if (x == null) View(h) else Cell(h, Item.app(x.id).also { it.x = -1 }, px, l.ink, P.b("drawer_label")).apply { setOnClickListener { Pearl.tick(it); open(x) }; setOnLongClickListener { Pearl.tick(it, true); Act2.app(h, x, null); true } }, LayoutParams(0, px + h.dp(if (P.b("drawer_label")) 38 else 18), 1f)) } }
-    private val ad = object : BaseAdapter() {
-        override fun getCount() = rows.size; override fun getItem(i: Int) = rows[i]; override fun getItemId(i: Int) = i.toLong(); override fun isEnabled(i: Int) = false
-        override fun getView(i: Int, v: View?, p: ViewGroup): View = when (val r = rows[i]) {
-            is String -> h.label(r, 14f, l.muted, true).apply { setPadding(h.dp(14), h.dp(12), 0, h.dp(2)) }
-            else -> { @Suppress("UNCHECKED_CAST") val a = r as List<App>; if (P.s("drawer_style") == "list") LinearLayout(h).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(h.dp(10), h.dp(5), h.dp(10), h.dp(5)); addView(ImageView(h).apply { setImageBitmap(Apps.icon(h, a[0], px)) }, px, px); addView(h.label(a[0].name, 16f).apply { setPadding(h.dp(16), 0, 0, 0) }); setOnClickListener { open(a[0]) }; setOnLongClickListener { Act2.app(h, a[0], null); true } } else line(a, cols) }
-        }
-    }
     companion object { val PAGES = listOf("Wi-Fi" to Settings.ACTION_WIFI_SETTINGS, "Bluetooth" to Settings.ACTION_BLUETOOTH_SETTINGS, "Display and brightness" to Settings.ACTION_DISPLAY_SETTINGS, "Sound and volume" to Settings.ACTION_SOUND_SETTINGS, "Battery" to Intent.ACTION_POWER_USAGE_SUMMARY, "Storage" to Settings.ACTION_INTERNAL_STORAGE_SETTINGS, "Location" to Settings.ACTION_LOCATION_SOURCE_SETTINGS, "Security" to Settings.ACTION_SECURITY_SETTINGS, "Apps" to Settings.ACTION_APPLICATION_SETTINGS, "Date and time" to Settings.ACTION_DATE_SETTINGS, "Language" to Settings.ACTION_LOCALE_SETTINGS, "Keyboard" to Settings.ACTION_INPUT_METHOD_SETTINGS, "Accessibility" to Settings.ACTION_ACCESSIBILITY_SETTINGS, "Developer options" to Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, "Mobile network and data" to Settings.ACTION_DATA_ROAMING_SETTINGS, "About phone" to Settings.ACTION_DEVICE_INFO_SETTINGS) }
 }
 class Rail(c: Context, private val pick: (String) -> Unit) : View(c) {
