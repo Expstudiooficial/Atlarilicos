@@ -2,15 +2,15 @@
 use std::{collections::HashMap, fs::File, io::{self, BufReader, Read, Seek}, path::Path};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ty { F32, F16, Q4_0, Q8_0, Q4K, Q5K, Q6K }
+pub enum Ty { F32, F16, Q4_0, Q4_1, Q8_0, Q4K, Q5K, Q6K }
 
 impl Ty {
     fn from_id(id: u32) -> Option<Ty> {
-        Some(match id { 0 => Ty::F32, 1 => Ty::F16, 2 => Ty::Q4_0, 8 => Ty::Q8_0, 12 => Ty::Q4K, 13 => Ty::Q5K, 14 => Ty::Q6K, _ => return None })
+        Some(match id { 0 => Ty::F32, 1 => Ty::F16, 2 => Ty::Q4_0, 3 => Ty::Q4_1, 8 => Ty::Q8_0, 12 => Ty::Q4K, 13 => Ty::Q5K, 14 => Ty::Q6K, _ => return None })
     }
     /// (elements per block, bytes per block)
     pub fn block(self) -> (usize, usize) {
-        match self { Ty::F32 => (1, 4), Ty::F16 => (1, 2), Ty::Q4_0 => (32, 18), Ty::Q8_0 => (32, 34), Ty::Q4K => (256, 144), Ty::Q5K => (256, 176), Ty::Q6K => (256, 210) }
+        match self { Ty::F32 => (1, 4), Ty::F16 => (1, 2), Ty::Q4_0 => (32, 18), Ty::Q4_1 => (32, 20), Ty::Q8_0 => (32, 34), Ty::Q4K => (256, 144), Ty::Q5K => (256, 176), Ty::Q6K => (256, 210) }
     }
     pub fn row_bytes(self, n: usize) -> usize { let (e, b) = self.block(); n / e * b }
 }
@@ -112,7 +112,7 @@ impl Gguf {
         let base = r.r.stream_position()?.div_ceil(align) * align;
         let mut tensors = HashMap::new();
         for (name, d, tid, off) in infos {
-            let Some(ty) = Ty::from_id(tid) else { return bad(format!("tensor {name} uses quantisation type {tid}, which Brain does not support. Use a Q4_0, Q4_K, Q5_K, Q6_K, Q8_0 or F16 file")) };
+            let Some(ty) = Ty::from_id(tid) else { return bad(format!("tensor {name} uses quantisation type {tid}, which Fathom does not support. Use a Q4_0, Q4_1, Q4_K, Q5_K, Q6_K, Q8_0 or F16 file")) };
             let (e, b) = ty.block();
             let total = d.iter().try_fold(1u64, |a, &x| a.checked_mul(x)).filter(|n| n % e as u64 == 0 && d[0] % e as u64 == 0);
             let end = total.and_then(|n| (n / e as u64).checked_mul(b as u64)).and_then(|n| n.checked_add(base)?.checked_add(off));

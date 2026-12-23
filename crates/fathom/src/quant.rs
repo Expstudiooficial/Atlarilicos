@@ -10,13 +10,28 @@ pub fn f16_to_f32(h: u16) -> f32 {
         _ => f32::from_bits(s | (e + 112) << 23 | m << 13),
     }
 }
+pub fn f32_to_f16(f: f32) -> u16 {
+    let b = f.to_bits();
+    let (s, a) = ((b >> 16 & 0x8000) as u16, f.abs());
+    if a < 6.1035156e-5 { return s | (a * 16_777_216.0).round() as u16; }
+    if a >= 65504.0 { return s | 0x7bff; }
+    s | (((b & 0x7fff_ffff) + 0x1000 >> 13) - (112 << 10)) as u16
+}
 #[inline] fn h(b: &[u8]) -> f32 { f16_to_f32(u16::from_le_bytes([b[0], b[1]])) }
 
 /// 8-bit activations: 32 values share a scale; `sum` is each half-block's total.
 #[derive(Default, Clone)]
 pub struct Act { pub q: Vec<i8>, pub scale: Vec<f32>, pub sum: Vec<i32>, pub raw: Vec<f32> }
 
+#[derive(Clone, Copy)]
+pub struct ActRef<'a> { pub q: &'a [i8], pub scale: &'a [f32], pub sum: &'a [i32], pub raw: &'a [f32] }
+
 impl Act {
+    pub fn view(&self) -> ActRef<'_> { ActRef { q: &self.q, scale: &self.scale, sum: &self.sum, raw: &self.raw } }
+    /// The part covering 32-value blocks `from..from + n`.
+    pub fn blocks(&self, from: usize, n: usize) -> ActRef<'_> {
+        ActRef { q: &self.q[from * 32..(from + n) * 32], scale: &self.scale[from..from + n], sum: &self.sum[from..from + n], raw: &[] }
+    }
     pub fn set(&mut self, x: &[f32], keep_raw: bool) {
         let nb = x.len().div_ceil(32);
         self.q.clear(); self.q.resize(nb * 32, 0);
@@ -48,6 +63,10 @@ pub fn decode(ty: Ty, w: &[u8], out: &mut [f32]) {
         Ty::Q4_0 => for (o, b) in out.chunks_exact_mut(32).zip(w.chunks_exact(18)) {
             let d = h(b);
             for i in 0..16 { o[i] = d * ((b[2 + i] & 15) as f32 - 8.0); o[16 + i] = d * ((b[2 + i] >> 4) as f32 - 8.0); }
+        },
+        Ty::Q4_1 => for (o, b) in out.chunks_exact_mut(32).zip(w.chunks_exact(20)) {
+            let (d, m) = (h(b), h(&b[2..]));
+            for i in 0..16 { o[i] = d * (b[4 + i] & 15) as f32 + m; o[16 + i] = d * (b[4 + i] >> 4) as f32 + m; }
         },
         Ty::Q8_0 => for (o, b) in out.chunks_exact_mut(32).zip(w.chunks_exact(34)) {
             let d = h(b);
@@ -94,7 +113,7 @@ fn q6_val(b: &[u8], i: usize) -> i32 {
 }
 
 /// Portable reference kernel. The SIMD kernels are tested against this one.
-pub fn dot_scalar(ty: Ty, w: &[u8], a: &Act) -> f32 {
+pub fn dot_scalar(ty: Ty, w: &[u8], a: ActRef) -> f32 {
     let mut s = 0f32;
     match ty {
         Ty::F32 | Ty::F16 => {
@@ -106,6 +125,11 @@ pub fn dot_scalar(ty: Ty, w: &[u8], a: &Act) -> f32 {
             let mut t = 0i32;
             for k in 0..16 { t += ((b[2 + k] & 15) as i32 - 8) * x[k] as i32 + ((b[2 + k] >> 4) as i32 - 8) * x[16 + k] as i32; }
             s += h(b) * a.scale[i] * t as f32;
+        },
+        Ty::Q4_1 => for (i, b) in w.chunks_exact(20).enumerate() {
+            let x = &a.q[i * 32..i * 32 + 32];
+            let t: i32 = (0..16).map(|k| (b[4 + k] & 15) as i32 * x[k] as i32 + (b[4 + k] >> 4) as i32 * x[16 + k] as i32).sum();
+            s += a.scale[i] * (h(b) * t as f32 + h(&b[2..]) * a.sum[i] as f32);
         },
         Ty::Q8_0 => for (i, b) in w.chunks_exact(34).enumerate() {
             let x = &a.q[i * 32..i * 32 + 32];
@@ -147,7 +171,7 @@ impl Cpu {
     }
     /// Dot product of one weight row and one activation vector.
     #[inline]
-    pub fn dot(self, ty: Ty, w: &[u8], a: &Act) -> f32 {
+    pub fn dot(self, ty: Ty, w: &[u8], a: ActRef) -> f32 {
         // The unsafe kernels read exactly these ranges.
         let (e, b) = ty.block();
         let n = w.len() / b * e;
@@ -159,17 +183,6 @@ impl Cpu {
             #[cfg(target_arch = "x86_64")] Cpu::Avx2 => unsafe { x86::dot(ty, w, a) },
             #[cfg(target_arch = "aarch64")] Cpu::Neon => unsafe { arm::plain::dot(ty, w, a) },
             #[cfg(target_arch = "aarch64")] Cpu::Dotprod => unsafe { arm::fast::dot(ty, w, a) },
-        }
-    }
-    /// Integer dot of two i8 slices whose length is a multiple of 32.
-    #[inline]
-    pub fn dot_i8(self, a: &[i8], b: &[i8]) -> i32 {
-        assert!(a.len() == b.len() && a.len() % 32 == 0);
-        match self {
-            Cpu::Scalar => a.iter().zip(b).map(|(&x, &y)| x as i32 * y as i32).sum(),
-            #[cfg(target_arch = "x86_64")] Cpu::Avx2 => unsafe { x86::dot_i8(a, b) },
-            #[cfg(target_arch = "aarch64")] Cpu::Neon => unsafe { arm::plain::dot_i8(a, b) },
-            #[cfg(target_arch = "aarch64")] Cpu::Dotprod => unsafe { arm::fast::dot_i8(a, b) },
         }
     }
 }
@@ -195,15 +208,7 @@ mod x86 {
     unsafe fn ld(p: *const u8) -> __m256i { _mm256_loadu_si256(p as *const __m256i) }
 
     #[target_feature(enable = "avx2,fma")]
-    pub unsafe fn dot_i8(a: &[i8], b: &[i8]) -> i32 {
-        let mut acc = _mm256_setzero_si256();
-        for i in (0..a.len()).step_by(32) { acc = _mm256_add_epi32(acc, mul(ld(a.as_ptr().add(i) as _), ld(b.as_ptr().add(i) as _))); }
-        let mut t = [0i32; 8];
-        _mm256_storeu_si256(t.as_mut_ptr() as _, acc);
-        t.iter().sum()
-    }
-    #[target_feature(enable = "avx2,fma")]
-    pub unsafe fn dot(ty: Ty, w: &[u8], a: &Act) -> f32 {
+    pub unsafe fn dot(ty: Ty, w: &[u8], a: ActRef) -> f32 {
         let (mut acc, m4) = (_mm256_setzero_ps(), _mm256_set1_epi8(15));
         let q = a.q.as_ptr() as *const u8;
         let mut extra = 0f32;
@@ -213,6 +218,12 @@ mod x86 {
                 let v = _mm256_and_si256(_mm256_set_m128i(_mm_srli_epi16(r, 4), r), m4);
                 let t = mul(_mm256_sub_epi8(v, _mm256_set1_epi8(8)), ld(q.add(i * 32)));
                 acc = _mm256_fmadd_ps(_mm256_set1_ps(h(b) * a.scale[i]), _mm256_cvtepi32_ps(t), acc);
+            },
+            Ty::Q4_1 => for (i, b) in w.chunks_exact(20).enumerate() {
+                let r = _mm_loadu_si128(b.as_ptr().add(4) as _);
+                let v = _mm256_and_si256(_mm256_set_m128i(_mm_srli_epi16(r, 4), r), m4);
+                acc = _mm256_fmadd_ps(_mm256_set1_ps(h(b) * a.scale[i]), _mm256_cvtepi32_ps(mul_u(v, ld(q.add(i * 32)))), acc);
+                extra += h(&b[2..]) * a.scale[i] * a.sum[i] as f32;
             },
             Ty::Q8_0 => for (i, b) in w.chunks_exact(34).enumerate() {
                 let t = mul(ld(b.as_ptr().add(2)), ld(q.add(i * 32)));
@@ -264,13 +275,7 @@ mod arm {
             mla(mla(vdupq_n_s32(0), w0, vld1q_s8(x)), w1, vld1q_s8(x.add(16)))
         }
         #[target_feature(enable = $feat)]
-        pub unsafe fn dot_i8(a: &[i8], b: &[i8]) -> i32 {
-            let mut acc = vdupq_n_s32(0);
-            for i in (0..a.len()).step_by(16) { acc = mla(acc, vld1q_s8(a.as_ptr().add(i)), vld1q_s8(b.as_ptr().add(i))); }
-            vaddvq_s32(acc)
-        }
-        #[target_feature(enable = $feat)]
-        pub unsafe fn dot(ty: Ty, w: &[u8], a: &Act) -> f32 {
+        pub unsafe fn dot(ty: Ty, w: &[u8], a: ActRef) -> f32 {
             let (mut acc, m4) = (vdupq_n_f32(0.0), vdupq_n_u8(15));
             let q = a.q.as_ptr();
             let mut extra = 0f32;
@@ -279,6 +284,12 @@ mod arm {
                     let (r, e) = (vld1q_u8(b.as_ptr().add(2)), vdupq_n_s8(8));
                     let t = mul(vsubq_s8(vreinterpretq_s8_u8(vandq_u8(r, m4)), e), vsubq_s8(vreinterpretq_s8_u8(vshrq_n_u8::<4>(r)), e), q.add(i * 32));
                     acc = vfmaq_n_f32(acc, vcvtq_f32_s32(t), h(b) * a.scale[i]);
+                },
+                Ty::Q4_1 => for (i, b) in w.chunks_exact(20).enumerate() {
+                    let r = vld1q_u8(b.as_ptr().add(4));
+                    let t = mul(vreinterpretq_s8_u8(vandq_u8(r, m4)), vreinterpretq_s8_u8(vshrq_n_u8::<4>(r)), q.add(i * 32));
+                    acc = vfmaq_n_f32(acc, vcvtq_f32_s32(t), h(b) * a.scale[i]);
+                    extra += h(&b[2..]) * a.scale[i] * a.sum[i] as f32;
                 },
                 Ty::Q8_0 => for (i, b) in w.chunks_exact(34).enumerate() {
                     let p = b.as_ptr().add(2) as *const i8;
@@ -342,7 +353,7 @@ mod tests {
         let (_, b) = ty.block();
         // Replace the f16 fields with sane positive scales.
         for blk in w.chunks_exact_mut(b) {
-            let at: &[usize] = match ty { Ty::Q4_0 | Ty::Q8_0 => &[0], Ty::Q4K | Ty::Q5K => &[0, 2], Ty::Q6K => &[208], _ => &[] };
+            let at: &[usize] = match ty { Ty::Q4_0 | Ty::Q8_0 => &[0], Ty::Q4_1 | Ty::Q4K | Ty::Q5K => &[0, 2], Ty::Q6K => &[208], _ => &[] };
             for &i in at { blk[i] = rng(s) as u8; blk[i + 1] = 0x20 | rng(s) as u8 & 7; }
         }
         w
@@ -351,7 +362,7 @@ mod tests {
     #[test]
     fn every_kernel_matches_decoded_weights() {
         let mut s = 0x9e3779b97f4a7c15;
-        for ty in [Ty::Q4_0, Ty::Q8_0, Ty::Q4K, Ty::Q5K, Ty::Q6K] {
+        for ty in [Ty::Q4_0, Ty::Q4_1, Ty::Q8_0, Ty::Q4K, Ty::Q5K, Ty::Q6K] {
             for _ in 0..50 {
                 let n = 1024;
                 let w = row(ty, n, &mut s);
@@ -362,18 +373,15 @@ mod tests {
                 decode(ty, &w, &mut d);
                 let exact: f64 = d.iter().enumerate().map(|(i, w)| *w as f64 * a.q[i] as f64 * a.scale[i / 32] as f64).sum();
                 let mag: f64 = d.iter().zip(&x).map(|(w, x)| (*w as f64 * *x as f64).abs()).sum();
-                let mut cpus = vec![Cpu::Scalar, Cpu::detect()];
+                #[allow(unused_mut)] let mut cpus = vec![Cpu::Scalar, Cpu::detect()];
                 #[cfg(target_arch = "aarch64")] cpus.push(Cpu::Neon);
-                #[allow(unused_mut)] let _ = &mut cpus;
-                for c in cpus { let g = c.dot(ty, &w, &a) as f64; assert!((g - exact).abs() < 1e-5 * mag + 1e-6, "{ty:?} {c:?} {g} vs {exact}"); }
+                for c in cpus { let g = c.dot(ty, &w, a.view()) as f64; assert!((g - exact).abs() < 1e-5 * mag + 1e-6, "{ty:?} {c:?} {g} vs {exact}"); }
             }
         }
     }
     #[test]
-    fn i8_dot_and_f16() {
-        let a: Vec<i8> = (0..128).map(|i| (i as i8).wrapping_mul(37).max(-127)).collect();
-        let b: Vec<i8> = (0..128).map(|i| (i as i8).wrapping_mul(91).max(-127)).collect();
-        assert_eq!(Cpu::detect().dot_i8(&a, &b), Cpu::Scalar.dot_i8(&a, &b));
+    fn f16_round_trip() {
+        for v in [0.0f32, 1.0, -0.37, 6e-6, 1e-3, 1234.5] { assert!((f16_to_f32(f32_to_f16(v)) - v).abs() <= v.abs() * 1e-3 + 6e-8); }
         for (h, f) in [(0x3c00, 1.0), (0xc000, -2.0), (0x0001, 5.9604645e-8), (0x7bff, 65504.0), (0, 0.0)] { assert_eq!(f16_to_f32(h), f); }
     }
 }

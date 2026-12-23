@@ -7,27 +7,38 @@ By Exp_Studio. Android 17 underneath, our own system on top, Rust wherever we ow
 Google's official prebuilt Android 17 system image (GSI), downloaded from Google and checksum
 verified. We take it apart, remove what we replace, add our parts, and repack it.
 
-| Edition | Base | Who can share the finished image |
-|---|---|---|
-| **Open** | AOSP, no Google apps | Anyone |
-| **Play** | Google's own image with Play Store | Nobody: Google does not allow re-uploading it, so each person runs the builder and it downloads from Google |
+This is the open source build with no Google apps, so finished images can be shared.
+
+**Play Store.** Google also publishes an image with Play Store inside, but its licence (section 3.8)
+forbids modifying it, so we do not build on it. Instead the builder takes a Google apps package that
+you supply (`--gapps`), the way LineageOS works. Shipping Play Store preinstalled on phones we
+distribute needs a certification agreement between Exp_Studio and Google.
 
 ## What we build
 
-| Part | What it does | Engine |
+| Name | What it is | What it does |
 |---|---|---|
-| **Home** | Home screen, drawer, dock, gestures, themes, floating windows, saved app pairs | Rust + thin Kotlin screen |
-| **Files** | Our file explorer: two panes, tabs, search, archives, drag and drop to and from other apps | Rust + thin Kotlin screen |
-| **Guard** | Antivirus, install blocking, real-time protection, quarantine | Rust |
-| **Cleaner** | Junk, duplicates, leftovers, storage map, undo | Rust |
-| **Brain** | Local AI: streaming mode for models bigger than RAM, fast mode for phones with RAM | Rust |
-| **Server** | 24/7 web, files, proxy, port forwarding, DNS ad-block, database, dashboard | Rust |
-| **atlasd** | The system service that does real-time protection below the apps | Rust |
-| **PyCmd** | Preinstalled, newest version from its release feed, checksum verified | n/a |
+| **Shore** | Home | Home screen, drawer, dock, gestures, themes, floating windows, saved app groups, first-time setup |
+| **Harbor** | Files | Two panes, tabs, search, archives, drag and drop to and from other apps |
+| **Reef** | Antivirus | Scanning, install blocking, quarantine |
+| **Tide** | Cleaner | Junk, duplicates, leftovers, storage map, undo |
+| **Fathom** | Local AI | Streaming mode for models bigger than RAM, fast mode for phones with RAM |
+| **Beacon** | Server | 24/7 web, files, proxy, port forwarding, DNS ad-block, database, dashboard |
+| **Helm** | Tweaks | Every customisation switch in one searchable place |
+| **Keel** | System service | Real-time protection below the apps |
+| **PyCmd** | Console | Preinstalled, newest version from its release feed, checksum verified |
+
+Engines are Rust. Screens are a thin Kotlin layer, because Android only lets apps draw through it.
+
+## The look: Pearl
+
+Solid white surfaces, never see-through. A thin mother-of-pearl edge that shifts as the phone tilts.
+Controls press in like soft ceramic and move on springs. No live blur, so it stays readable and runs
+well on weak phones. Dark mode is deep-sea ink with the same edge.
 
 Android's own app runtime stays, because Play Store and every APK need it.
 
-## How Brain gets past the RAM limit
+## How Fathom gets past the RAM limit
 
 1. A model is read in small chunks. A chunk is used, dropped, and replaced by the next one.
 2. The whole prompt goes through in one pass over the file, not one pass per word.
@@ -50,4 +61,4 @@ Android's own app runtime stays, because Play Store and every APK need it.
 - The apps also install on ordinary Android phones, without the system-level parts.
 - Streaming a huge model saves RAM but is slow. Storage speed is the limit.
 - Stock Android kernels ship with `fanotify` off. Blocking a file before it runs needs our kernel
-  setting. On stock kernels Guard blocks bad apps at install time and quarantines files after they land.
+  setting. On stock kernels Reef blocks bad apps at install time and quarantines files after they land.
