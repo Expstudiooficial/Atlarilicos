@@ -49,6 +49,9 @@
 (allow keel apk_data_file (dir (read open search getattr watch watch_reads)))
 (allow keel apk_data_file (file (read open getattr map)))
 (allow keel apk_data_file (lnk_file (read getattr)))
+; An app has this label while Android is still installing it.
+(allow keel apk_tmp_file (dir (read open search getattr watch watch_reads)))
+(allow keel apk_tmp_file (file (read open getattr map relabelfrom relabelto)))
 ; Stopping a program that is scrambling files.
 (allow keel domain (dir (search getattr read open)))
 (allow keel domain (file (read open getattr)))
@@ -68,7 +71,7 @@
 (allow mediaprovider_app keel_blocked_file (file (getattr unlink rename)))
 (allow installd keel_blocked_file (file (getattr unlink)))
 ; Android reads the app list from here at every start and deletes apps that it cannot read. The app itself still cannot open it.
-(allow system_server keel_blocked_file (file (ioctl read open getattr map)))
+(allow system_server keel_blocked_file (file (ioctl read open getattr setattr map relabelfrom link rename unlink)))
 ; Putting a file back from quarantine.
 (allow keel media_rw_data_file (dir (create add_name setattr)))
 (allow keel media_rw_data_file (file (create write)))

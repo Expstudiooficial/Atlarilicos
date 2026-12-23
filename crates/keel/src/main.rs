@@ -37,7 +37,7 @@ impl Ctx {
         }
         self.say(if held { "blocked" } else { "found" }, json!({ "path": r.path, "level": r.level, "name": r.name, "why": r.why, "sha256": r.sha256, "quarantined": kept, "held": held }));
     }
-    fn hold(&self, b: Blocked) { let mut l = self.blocked.lock().unwrap(); l.retain(|x| x.path != b.path); l.push(b); self.save(&l); }
+    fn hold(&self, b: Blocked) { let mut l = self.blocked.lock().unwrap(); l.retain(|x| x.path != b.path && x.path.exists()); l.push(b); self.save(&l); }
     fn save(&self, l: &[Blocked]) {
         let v: Vec<_> = l.iter().map(|b| json!({ "path": b.path, "sha256": b.sha256, "name": b.name, "label": b.label })).collect(); let t = self.state.join("blocked.json.new");
         let _ = fs::write(&t, serde_json::Value::from(v).to_string()).and_then(|_| fs::rename(&t, self.state.join("blocked.json")));
@@ -77,7 +77,17 @@ impl Ctx {
         if !self.watch.iter().any(|w| path.starts_with(w)) { return; }
         let Ok(f) = File::open(path) else { return };
         self.burst(&f, path, pid);
-        if let Ok((l, Some(r))) = self.scan.quick(f, path) { if l > Level::Clean { self.act(r); } }
+        match self.scan.quick(f, path) {
+            Ok((l, Some(r))) if l > Level::Clean => self.act(r),
+            // Known already, but under another path: an app moves once while Android installs it.
+            Ok((Level::Malicious, None)) if !self.blocked.lock().unwrap().iter().any(|b| b.path == path) => { if let Ok(r) = self.scan.scan(path) { if r.level == Level::Malicious { self.act(r); } } }
+            _ => {}
+        }
+    }
+    /// Android resets the labels of an app as the last step of installing it, so a block is put back when that happens.
+    fn relabelled(&self, path: &Path) {
+        let l = self.blocked.lock().unwrap();
+        if let (true, Some(k)) = (l.iter().any(|b| b.path == path), &self.lock) { let _ = k.block(path); }
     }
     /// Ransomware rewrites many files as random-looking data in a hurry. Freeze it, ask the user later.
     fn burst(&self, f: &File, path: &Path, pid: i32) {
@@ -154,7 +164,7 @@ fn inotify(c: &Ctx) -> io::Result<()> {
     // SAFETY: plain syscall; descriptor owned below.
     let fd = unsafe { OwnedFd::from_raw_fd(check(libc::inotify_init1(libc::IN_CLOEXEC))?) };
     let mut dirs: HashMap<i32, PathBuf> = HashMap::new();
-    let mask = libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_CREATE | libc::IN_DELETE_SELF;
+    let mask = libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_CREATE | libc::IN_DELETE_SELF | libc::IN_ATTRIB;
     let add = |dirs: &mut HashMap<i32, PathBuf>, root: &Path, scan: bool| {
         let mut todo = vec![root.to_path_buf()];
         while let Some(d) = todo.pop() {
@@ -171,7 +181,14 @@ fn inotify(c: &Ctx) -> io::Result<()> {
     for w in &c.watch { add(&mut dirs, w, false); }
     let mut f = File::from(fd.try_clone()?);
     let mut b = vec![0u8; 65536];
+    // Apps that Android streams while they install are mounted later, which sends no event. A look every ten minutes finds them.
+    const LOOK: Duration = Duration::from_secs(600);
+    let (mut last, mut lost) = (Instant::now(), false);
     loop {
+        if lost || last.elapsed() >= LOOK { for w in c.watch.iter().filter(|w| lost || w.starts_with("/data/app")) { add(&mut dirs, w, true); } (last, lost) = (Instant::now(), false); }
+        let mut p = libc::pollfd { fd: f.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+        // SAFETY: one valid pollfd.
+        if unsafe { libc::poll(&mut p, 1, LOOK.saturating_sub(last.elapsed()).as_millis() as i32 + 1) } <= 0 { continue; }
         let n = f.read(&mut b)?;
         let mut i = 0;
         while i + 16 <= n {
@@ -179,11 +196,13 @@ fn inotify(c: &Ctx) -> io::Result<()> {
             let (wd, m, len) = (g(0) as i32, g(4), g(12) as usize);
             let name = b[i + 16..i + 16 + len].split(|&x| x == 0).next().unwrap_or(&[]).to_vec();
             i += 16 + len;
+            if m & libc::IN_Q_OVERFLOW != 0 { lost = true; continue; }
             if m & libc::IN_IGNORED != 0 { dirs.remove(&wd); continue; }
             let Some(d) = dirs.get(&wd) else { continue };
             let p = d.join(std::ffi::OsStr::from_bytes(&name));
             if m & libc::IN_ISDIR != 0 { if m & (libc::IN_CREATE | libc::IN_MOVED_TO) != 0 { add(&mut dirs, &p, true); } }
             else if m & (libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO) != 0 { c.written(&p, 0); }
+            else if m & libc::IN_ATTRIB != 0 { c.relabelled(&p); }
         }
     }
 }
