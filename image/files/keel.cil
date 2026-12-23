@@ -27,6 +27,18 @@
 (allow keel system_data_root_file (dir (search getattr)))
 (allow priv_app keel_data_file (dir (search getattr read open)))
 (allow priv_app keel_data_file (file (read open getattr map)))
+; Reef leaves notes for Keel here. Apps the user installs run under other labels and cannot.
+(type keel_ask_file)
+(roletype object_r keel_ask_file)
+(typeattributeset file_type (keel_ask_file))
+(typeattributeset data_file_type (keel_ask_file))
+(typeattributeset core_data_file_type (keel_ask_file))
+(typeattributeset mlstrustedobject (keel_ask_file))
+(allow init keel_ask_file (dir (create read open search getattr setattr relabelto)))
+(allow keel keel_ask_file (dir (read open search getattr watch write remove_name add_name)))
+(allow keel keel_ask_file (file (getattr unlink)))
+(allow priv_app keel_ask_file (dir (search getattr write add_name)))
+(allow priv_app keel_ask_file (file (create open write getattr setattr)))
 ; What it guards: shared storage and installed apps.
 (allow keel self (capability (dac_override dac_read_search fowner chown kill sys_ptrace sys_admin)))
 (allow keel self (capability2 (bpf perfmon)))

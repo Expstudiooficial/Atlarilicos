@@ -31,7 +31,7 @@ const DEEP: u64 = 256 << 20;
 const WINDOW: usize = 1 << 20;
 
 type Key = (u64, u64, i64, i64, u64);
-pub struct Scanner { rules: Rules, bad: Vec<[u8; 32]>, trusted: HashSet<[u8; 32]>, cache: Mutex<HashMap<Key, Level>> }
+pub struct Scanner { rules: Rules, bad: Vec<[u8; 32]>, trusted: Mutex<HashSet<[u8; 32]>>, cache: Mutex<HashMap<Key, Level>> }
 
 fn unhex(s: &str) -> Option<[u8; 32]> {
     let mut o = [0; 32];
@@ -54,11 +54,14 @@ impl Scanner {
             else if n.ends_with(".rules") && Rules::parse(&[&t]).is_ok() { src.push(t); }
         }
         bad.sort_unstable(); bad.dedup();
-        Ok(Scanner { rules: Rules::parse(&src.iter().map(|s| &s[..]).collect::<Vec<_>>())?, bad, trusted, cache: Default::default() })
+        Ok(Scanner { rules: Rules::parse(&src.iter().map(|s| &s[..]).collect::<Vec<_>>())?, bad, trusted: Mutex::new(trusted), cache: Default::default() })
     }
     pub fn counts(&self) -> (usize, usize) { (self.rules.len(), self.bad.len()) }
 
     pub fn scan(&self, path: &Path) -> io::Result<Report> { self.scan_file(File::open(path)?, path) }
+
+    /// Stop reporting a file the user says is fine.
+    pub fn trust(&self, sha256: &str) -> bool { let Some(h) = unhex(sha256) else { return false }; self.trusted.lock().unwrap().insert(h); self.cache.lock().unwrap().clear(); true }
 
     /// Verdict only, remembered until the file changes.
     pub fn quick(&self, f: File, path: &Path) -> io::Result<(Level, Option<Report>)> {
@@ -120,7 +123,7 @@ impl Scanner {
         if runs && SAFE.contains(&ext[0]) { found.push((Level::Suspicious, "Disguised.File".into(), format!("Pretends to be a .{} file but is a program.", ext[0]))); }
         if ext.len() == 3 && ["apk", "sh", "exe"].contains(&ext[0]) && SAFE.contains(&ext[1]) { found.push((Level::Suspicious, "Disguised.Name".into(), format!("Named to look like a .{} file.", ext[1]))); }
         found.extend(self.rules.verdicts(r.kind, &hits));
-        if self.trusted.contains(&h) { return Ok(r); }
+        if self.trusted.lock().unwrap().contains(&h) { return Ok(r); }
         if let Some(top) = found.iter().max_by_key(|f| f.0).cloned() {
             (r.level, r.name) = (top.0, top.1);
             r.why = found.into_iter().map(|f| f.2).collect();

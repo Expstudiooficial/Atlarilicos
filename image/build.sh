@@ -44,7 +44,7 @@ mount -o loop "$work/new.img" "$work/new"
 N=$work/new; S=$N/system
 # Apps that Atlarilic replaces or that nobody needs.
 rsync -aHAX --exclude='/lost+found' --exclude='/system/app/'{EasterEgg,Traceur} --exclude='/system/product/app/'{PhotoTable,QuickSearchBox,WebViewShell} \
-  --exclude='/system/apex/com.android.virt.apex' --exclude='/system/fonts/NotoColorEmoji.ttf' "$work/base/" "$N/"
+  --exclude='/system/fonts/NotoColorEmoji.ttf' "$work/base/" "$N/"
 
 # put MODE LABEL SOURCE TARGET: adds a file with the owner and security label Android expects.
 put() { mkdir -p "$(dirname "$4")"; install -o 0 -g "${5:-0}" -m "$1" "$3" "$4"; setfattr -n security.selinux -v "u:object_r:$2:s0" "$4"; }
@@ -78,7 +78,7 @@ fi
 
 say "Security policy"
 P=$S/etc/selinux; cat image/files/keel.cil >> "$P/plat_sepolicy.cil"
-printf '%s\n' '/system/bin/keel	u:object_r:keel_exec:s0' '/system/bin/atlarilic-setup	u:object_r:atlarilic_setup_exec:s0' '/data/misc/keel(/.*)?	u:object_r:keel_data_file:s0' >> "$P/plat_file_contexts"
+printf '%s\n' '/system/bin/keel	u:object_r:keel_exec:s0' '/system/bin/atlarilic-setup	u:object_r:atlarilic_setup_exec:s0' '/data/misc/keel(/.*)?	u:object_r:keel_data_file:s0' '/data/misc/keel/ask(/.*)?	u:object_r:keel_ask_file:s0' >> "$P/plat_file_contexts"
 map=$(ls "$P/mapping" | grep -E '^[0-9.]+\.cil$' | sort -V | tail -1)
 # A new fingerprint makes the phone rebuild its policy instead of using the vendor's ready-made one.
 cat "$P/plat_sepolicy.cil" "$P/mapping/$map" | sha256sum | cut -d' ' -f1 > "$work/sum"; put 644 system_file "$work/sum" "$P/plat_sepolicy_and_mapping.sha256"

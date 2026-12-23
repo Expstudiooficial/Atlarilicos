@@ -1,11 +1,15 @@
 //! Keel: the system service under Reef. On kernels with fanotify it decides, before the kernel lets
 //! a program start, whether it may run. On other kernels it watches folders and removes threats as
 //! soon as they are written.
+mod hook;
 use reef::{vault::Vault, Level, Report, Scanner};
 use serde_json::json;
 use std::{collections::{HashMap, VecDeque}, ffi::CString, fs::{self, File}, io::{self, Read, Write}, mem::size_of, os::{fd::{AsRawFd, FromRawFd, OwnedFd, RawFd}, unix::ffi::OsStrExt}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant, SystemTime}};
 
-struct Ctx { scan: Scanner, vault: Vault, log: Mutex<File>, state: PathBuf, watch: Vec<PathBuf>, bursts: Mutex<HashMap<i32, VecDeque<Instant>>> }
+struct Ctx { scan: Scanner, vault: Vault, log: Mutex<File>, state: PathBuf, watch: Vec<PathBuf>, bursts: Mutex<HashMap<i32, VecDeque<Instant>>>, hook: Option<hook::Hook>, blocked: Mutex<Vec<Blocked>> }
+/// A file the kernel refuses to open. Kept in blocked.json so the block survives a restart.
+#[derive(Clone)]
+struct Blocked { path: PathBuf, sha256: String, name: String, key: [u8; 16] }
 
 impl Ctx {
     fn say(&self, what: &str, v: serde_json::Value) {
@@ -17,9 +21,52 @@ impl Ctx {
         if f.metadata().is_ok_and(|m| m.len() > 1 << 20) { let _ = f.set_len(0); }
         let _ = writeln!(f, "{line}");
     }
+    /// First the kernel stops everyone from opening the file, then it moves to quarantine. An installed app cannot be
+    /// moved without breaking Android's records, so it stays blocked in place until the user removes or trusts it.
     fn act(&self, r: Report) {
-        let kept = if r.level == Level::Malicious { match self.vault.put(&r) { Ok(i) => Some(i.id), Err(e) => { self.say("error", json!({ "path": r.path, "error": e.to_string() })); None } } } else { None };
-        self.say("found", json!({ "path": r.path, "level": r.level, "name": r.name, "why": r.why, "quarantined": kept }));
+        let (mut kept, mut held) = (None, false);
+        if r.level == Level::Malicious {
+            let key = self.hook.as_ref().and_then(|h| h.block(&r.path).ok());
+            if r.path.starts_with("/data/app") { if let Some(key) = key { held = true; self.hold(Blocked { path: r.path.clone(), sha256: r.sha256.clone(), name: r.name.clone(), key }); } }
+            else { match self.vault.put(&r) {
+                Ok(i) => { kept = Some(i.id); if let (Some(h), Some(k)) = (&self.hook, key) { h.free(&k); } }
+                Err(e) => { held = key.is_some(); self.say("error", json!({ "path": r.path, "error": e.to_string() })); if let Some(key) = key { self.hold(Blocked { path: r.path.clone(), sha256: r.sha256.clone(), name: r.name.clone(), key }); } }
+            } }
+        }
+        self.say(if held { "blocked" } else { "found" }, json!({ "path": r.path, "level": r.level, "name": r.name, "why": r.why, "sha256": r.sha256, "quarantined": kept, "held": held }));
+    }
+    fn hold(&self, b: Blocked) { let mut l = self.blocked.lock().unwrap(); l.retain(|x| x.path != b.path); l.push(b); self.save(&l); }
+    fn save(&self, l: &[Blocked]) {
+        let v: Vec<_> = l.iter().map(|b| json!({ "path": b.path, "sha256": b.sha256, "name": b.name })).collect(); let t = self.state.join("blocked.json.new");
+        let _ = fs::write(&t, serde_json::Value::from(v).to_string()).and_then(|_| fs::rename(&t, self.state.join("blocked.json")));
+    }
+    /// Put last session's blocks back. Files that are gone, or were replaced by something clean, are let go.
+    fn again(&self) {
+        let old: Vec<serde_json::Value> = fs::read(self.state.join("blocked.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); let mut l = vec![];
+        for o in old { let p = PathBuf::from(o["path"].as_str().unwrap_or("")); if let Ok(r) = self.scan.scan(&p) { if r.level == Level::Malicious { if let Some(key) = self.hook.as_ref().and_then(|h| h.block(&p).ok()) { l.push(Blocked { path: p, sha256: r.sha256, name: r.name, key }); } } } }
+        self.save(&l); *self.blocked.lock().unwrap() = l;
+    }
+    /// Reef cannot change anything here itself. It leaves an empty file named after what the user chose.
+    fn wish(&self, name: &str) {
+        if let Some(sha) = name.strip_prefix("trust-") {
+            if sha.len() != 64 || !self.scan.trust(sha) { return; }
+            if let Ok(mut f) = File::options().create(true).append(true).open(self.state.join("db/trusted.txt")) { let _ = writeln!(f, "{sha}"); }
+            let mut l = self.blocked.lock().unwrap(); l.retain(|b| { let same = b.sha256 == sha; if same { if let Some(h) = &self.hook { h.free(&b.key); } } !same }); self.save(&l); self.say("trusted", json!({ "name": sha }));
+        } else if let Some(id) = name.strip_prefix("restore-") {
+            match self.vault.list().ok().and_then(|l| l.into_iter().find(|i| i.id == id)) {
+                Some(_) => match self.vault.restore(id) { Ok(p) => self.say("restored", json!({ "path": p })), Err(e) => self.say("error", json!({ "path": id, "error": e.to_string() })) }, None => {}
+            }
+        }
+    }
+    fn wishes(&self) -> io::Result<()> {
+        let d = self.state.join("ask"); fs::create_dir_all(&d)?;
+        // SAFETY: plain syscalls; the descriptor is owned from here on.
+        let mut f = unsafe { let fd = File::from_raw_fd(check(libc::inotify_init1(libc::IN_CLOEXEC))?); check(libc::inotify_add_watch(fd.as_raw_fd(), cstr(&d)?.as_ptr(), libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO))?; fd };
+        let mut b = [0u8; 4096];
+        loop {
+            for e in fs::read_dir(&d)?.flatten() { let n = e.file_name(); let _ = fs::remove_file(e.path()); self.wish(&n.to_string_lossy()); }
+            let _ = f.read(&mut b)?;
+        }
     }
     fn written(&self, path: &Path, pid: i32) {
         if !self.watch.iter().any(|w| path.starts_with(w)) { return; }
@@ -49,7 +96,7 @@ impl Ctx {
     }
     fn status(&self, mode: &str) {
         let (rules, prints) = self.scan.counts();
-        let _ = fs::write(self.state.join("status.json"), json!({ "mode": mode, "rules": rules, "fingerprints": prints, "pid": std::process::id(), "watching": self.watch }).to_string());
+        let _ = fs::write(self.state.join("status.json"), json!({ "mode": mode, "blocks": self.hook.is_some(), "rules": rules, "fingerprints": prints, "pid": std::process::id(), "watching": self.watch }).to_string());
         self.say("started", json!({ "mode": mode, "rules": rules, "fingerprints": prints }));
     }
 }
@@ -153,7 +200,11 @@ fn run() -> io::Result<()> {
     let (state, watch, mounts) = (all("--state").pop().unwrap_or("/data/misc/keel".into()), all("--watch"), all("--mount"));
     if watch.is_empty() { println!("keel --scan PATH\nkeel --watch DIR [--watch DIR] [--mount DIR] [--state DIR]"); return Ok(()); }
     fs::create_dir_all(state.join("db"))?;
-    let c = Arc::new(Ctx { scan: Scanner::new(Some(&state.join("db"))).map_err(io::Error::other)?, vault: Vault::open(&state.join("vault"))?, log: Mutex::new(File::options().create(true).append(true).open(state.join("events.jsonl"))?), state, watch, bursts: Default::default() });
+    let hook = hook::Hook::new(); let why = hook.as_ref().err().map(|e| e.to_string());
+    let c = Arc::new(Ctx { hook: hook.ok(), blocked: Default::default(), scan: Scanner::new(Some(&state.join("db"))).map_err(io::Error::other)?, vault: Vault::open(&state.join("vault"))?, log: Mutex::new(File::options().create(true).append(true).open(state.join("events.jsonl"))?), state, watch, bursts: Default::default() });
+    if let Some(w) = why { c.say("fallback", json!({ "why": format!("this kernel cannot block files by itself: {w}") })); }
+    c.again();
+    { let c = c.clone(); std::thread::spawn(move || if let Err(e) = c.wishes() { c.say("error", json!({ "path": "ask", "error": e.to_string() })); }); }
     if !mounts.is_empty() {
         match fanotify(&mounts) {
             Ok(fd) => {

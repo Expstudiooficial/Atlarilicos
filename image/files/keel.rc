@@ -1,5 +1,6 @@
 on post-fs-data
     mkdir /data/misc/keel 0755 root system
+    mkdir /data/misc/keel/ask 0733 root system
 
 # Shared storage can be read only after the first unlock.
 on property:sys.user.0.ce_available=true
