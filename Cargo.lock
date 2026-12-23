@@ -99,6 +99,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "harbor"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "zipkit",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -234,6 +245,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tide"
+version = "0.1.0"
+dependencies = [
+ "harbor",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
