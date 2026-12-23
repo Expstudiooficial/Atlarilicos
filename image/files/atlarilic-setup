@@ -3,7 +3,8 @@
 done=/data/misc/keel/setup-$(getprop ro.atlarilic.version)
 [ -e "$done" ] && exit 0
 log() { echo "$*" >> /data/misc/keel/setup.log; }
-try() { "$@" >> /data/misc/keel/setup.log 2>&1 || log "failed: $*"; }
+# Android's services may not write to our log, so the answer comes back through a pipe first.
+try() { answer=$("$@" 2>&1 < /dev/null) || log "failed: $*"; [ -z "$answer" ] || log "$answer"; }
 P=com.expstudio.atlarilic
 try cmd role add-role-holder android.app.role.HOME $P.shore 0
 # Windows for every app.
@@ -19,4 +20,11 @@ for a in harbor reef tide beacon; do try cmd appops set --user 0 $P.$a MANAGE_EX
 for a in tide shore; do try cmd appops set --user 0 $P.$a GET_USAGE_STATS allow; done
 # Servers must keep running with the screen off.
 try cmd deviceidle whitelist +$P.beacon
-touch "$done"
+# In a window on a PC the phone should not fall asleep or lock itself.
+if [ "$(getprop ro.boot.qemu)" = 1 ]; then
+  try cmd settings put global stay_on_while_plugged_in 7
+  try cmd lock_settings set-disabled true
+  try cmd power wakeup
+fi
+: > "$done"
+log "done"

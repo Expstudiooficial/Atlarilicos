@@ -89,7 +89,7 @@ mkdir "$work/check"; for f in "${files[@]}"; do grep -vE '\(nlmsg |^\(policycap 
 secilc -m -M true -G -N -c 30 "$work"/check/* -o "$work/policy" -f /dev/null || { echo "The security policy does not compile"; exit 1; }
 
 B=$S/build.prop
-sed -i "s/^ro.build.display.id=.*/ro.build.display.id=Atlarilic OS $VERSION/" "$B"
+sed -i "s/^ro.build.display.id=.*/ro.build.display.id=Atlarilic OS $VERSION/" "$B" "$S/product/etc/build.prop"
 cat >> "$B" <<P
 
 # Atlarilic OS

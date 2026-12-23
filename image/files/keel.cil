@@ -17,6 +17,7 @@
 (typetransition init keel_exec process keel)
 (allow init keel_exec (file (read getattr map execute open)))
 (allow init keel (process (transition siginh rlimitinh)))
+(dontaudit init keel (process (noatsecure)))
 (allow keel keel_exec (file (read getattr map execute open entrypoint)))
 (allow keel init (process (sigchld)))
 ; Its own records. Apps shipped with the system may read them, so Reef can show what happened.
@@ -25,8 +26,8 @@
 (allow keel keel_data_file (file (create read open getattr setattr write append unlink rename map lock)))
 (allow keel system_data_file (dir (search getattr)))
 (allow keel system_data_root_file (dir (search getattr)))
-(allow priv_app keel_data_file (dir (search getattr read open)))
-(allow priv_app keel_data_file (file (read open getattr map)))
+(allow priv_app_all keel_data_file (dir (search getattr read open)))
+(allow priv_app_all keel_data_file (file (read open getattr map)))
 ; Reef leaves notes for Keel here. Apps the user installs run under other labels and cannot.
 (type keel_ask_file)
 (roletype object_r keel_ask_file)
@@ -37,8 +38,8 @@
 (allow init keel_ask_file (dir (create read open search getattr setattr relabelto)))
 (allow keel keel_ask_file (dir (read open search getattr watch write remove_name add_name)))
 (allow keel keel_ask_file (file (getattr unlink)))
-(allow priv_app keel_ask_file (dir (search getattr write add_name)))
-(allow priv_app keel_ask_file (file (create open write getattr setattr)))
+(allow priv_app_all keel_ask_file (dir (search getattr write add_name)))
+(allow priv_app_all keel_ask_file (file (create open write getattr setattr)))
 ; What it guards: shared storage and installed apps.
 (allow keel self (capability (dac_override dac_read_search fowner chown kill sys_ptrace sys_admin)))
 (allow keel self (capability2 (bpf perfmon)))
@@ -76,6 +77,7 @@
 (typetransition init atlarilic_setup_exec process atlarilic_setup)
 (allow init atlarilic_setup_exec (file (read getattr map execute open)))
 (allow init atlarilic_setup (process (transition siginh rlimitinh)))
+(dontaudit init atlarilic_setup (process (noatsecure)))
 (allow atlarilic_setup atlarilic_setup_exec (file (read getattr map execute open entrypoint ioctl)))
 (allow atlarilic_setup init (process (sigchld)))
 (allow atlarilic_setup shell_exec (file (read getattr map execute open execute_no_trans)))
