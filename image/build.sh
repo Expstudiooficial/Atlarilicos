@@ -57,7 +57,7 @@ put 644 system_file "$emoji" "$S/fonts/NotoColorEmoji.ttf"
 
 say "Adding Atlarilic"
 for a in shore reef tide harbor beacon fathom; do
-  apk=android/$a/build/outputs/apk/release/$a-release-$lib.apk; [ -f "$apk" ] || { echo "Missing $apk: run tools/apps.sh first"; exit 1; }
+  apk=out/apks/$a-$lib.apk; [ -f "$apk" ] || { echo "Missing $apk: run tools/apps.sh first"; exit 1; }
   d=$S/priv-app/Atlarilic${a^}; put 644 system_file "$apk" "$d/Atlarilic${a^}.apk"; dirs "$d"
 done
 d=$S/product/app/PyCmd; put 644 system_file "$work/pycmd/PyCmd.apk" "$d/PyCmd.apk"

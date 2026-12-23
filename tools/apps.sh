@@ -12,5 +12,5 @@ for abi in "${@:-arm64-v8a x86_64}"; do for abi in $abi; do
   # Keel is one self-contained file, so it runs the same on every Android version.
   cargo build -q --release -p keel --target $t-unknown-linux-musl
   (cd android; ${GRADLE:-gradle} $(printf ':%s:assembleRelease ' $apps) -Pabis="$abi" --console=plain -q)
-  for a in $apps; do d=android/$a/build/outputs/apk/release; cp "$d/$a-release.apk" "$d/$a-release-$abi.apk"; done
+  mkdir -p out/apks; for a in $apps; do cp "android/$a/build/outputs/apk/release/$a-release.apk" "out/apks/$a-$abi.apk"; done
 done; done
