@@ -96,6 +96,8 @@ cat >> "$B" <<P
 ro.atlarilic.version=$VERSION
 ro.config.wallpaper=/system/product/media/wallpaper.png
 P
+# PCs without virtual machine support start slowly. Give them time instead of restarting halfway.
+[ $abi != x86_64 ] || printf 'ro.hw_timeout_multiplier=10\n' >> "$B"
 [ -z "$open" ] || printf 'ro.adb.secure=0\npersist.sys.usb.config=adb\n' >> "$B"
 
 say "Packing"

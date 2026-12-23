@@ -18,6 +18,9 @@ def ring(size, turn, grow):
         for p in (pts[0], pts[-1]): q = n * .011 * grow; d.ellipse((p[0] - q, p[1] - q, p[0] + q, p[1] + q), fill=(11, 111, 120) if j == 1 else INK)
     return im.resize((size, size), Image.Resampling.LANCZOS)
 
+if len(sys.argv) > 2:  # art.py OUT_DIR icon: the Windows program's icon only
+    big = ring(1024, 0.05, 1.33); mask = Image.new("L", (1024, 1024), 0); r = 1024 * .36 * 1.33; ImageDraw.Draw(mask).ellipse((512 - r, 512 - r, 512 + r, 512 + r), fill=255); big = big.convert("RGBA"); big.putalpha(mask)
+    big.resize((256, 256), Image.Resampling.LANCZOS).save(f"{out}/app.ico", sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)]); sys.exit()
 S = 480
 with zipfile.ZipFile(f"{out}/bootanimation.zip", "w", zipfile.ZIP_STORED) as z:
     # "c" lets the part play out fully, so the ring never jumps when the system is ready.
