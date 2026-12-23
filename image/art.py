@@ -24,8 +24,10 @@ if len(sys.argv) > 2:  # art.py OUT_DIR icon: the Windows program's icon only
 S = 480
 with zipfile.ZipFile(f"{out}/bootanimation.zip", "w", zipfile.ZIP_STORED) as z:
     # "c" lets the part play out fully, so the ring never jumps when the system is ready.
-    z.writestr("desc.txt", f"{S} {S} 30\nc 1 0 part0 #FFFFFF\nc 0 0 part1 #FFFFFF\n")
-    def add(part, i, im): b = io.BytesIO(); im.quantize(200, dither=Image.Dither.NONE).save(b, "PNG", optimize=True); z.writestr(f"{part}/{i:03}.png", b.getvalue())
+    # Android stretches the picture over the whole screen, so it has a phone's shape.
+    T = S * 13 // 6
+    z.writestr("desc.txt", f"{S} {T} 30\nc 1 0 part0 #FFFFFF\nc 0 0 part1 #FFFFFF\n")
+    def add(part, i, im): b = io.BytesIO(); tall = Image.new("RGB", (S, T), "white"); tall.paste(im, (0, (T - S) // 2)); tall.quantize(200, dither=Image.Dither.NONE).save(b, "PNG", optimize=True); z.writestr(f"{part}/{i:03}.png", b.getvalue())
     for i in range(16): t = i / 15; add("part0", i, ring(S, 0, .12 + .88 * (1 - (1 - t) ** 3)))
     for i in range(60): add("part1", i, ring(S, i / 60, 1))
 
