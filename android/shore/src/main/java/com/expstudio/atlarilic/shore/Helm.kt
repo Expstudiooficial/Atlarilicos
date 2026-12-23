@@ -38,7 +38,7 @@ class Helm : Screen() {
         row("Reset every option", "Your apps and pages stay where they are", R.drawable.ic_refresh, tint = Pearl.look.danger) { confirm("Reset every option?", "All ${P.sp.all.keys.count { !it.startsWith("data.") }} changed options go back to normal. Pages, folders and app names stay.", "Reset options") { P.all.filter { it.app == "shore" }.forEach { P.reset(it.key) }; again() } }
     }
     override fun onCreate(b: android.os.Bundle?) { super.onCreate(b); Apps.load(this); Board.load(); intent.getStringExtra("group")?.let { g -> open(g) { P.all.filter { it.app == "shore" && it.group == g && it.type != "act" }.forEach { settingRow(this, it, ::changed) } } } }
-    private val themed = setOf("theme", "night_from", "night_to", "accent", "accent_wall", "tint", "contrast", "radius", "shimmer", "shimmer_width", "tilt", "press", "text_scale", "font", "bold", "motion", "bounce", "haptics")
+    private val themed = setOf("theme", "night_from", "night_to", "accent", "accent_all", "accent_wall", "tint", "contrast", "radius", "shimmer", "shimmer_width", "tilt", "press", "text_scale", "font", "bold", "motion", "bounce", "haptics")
     private fun changed(k: String) { P.save("look", null); if (k in themed) window.decorView.post { again() } else if (k == "kids" && P.b("kids") && P.s("pin").isEmpty()) ask("Choose a PIN for leaving kid mode", "PIN", secret = true) { P.set("pin", it) } }
     private fun again() { Theme.apply(this); Pearl.window(this); contentResolver.notifyChange(Pearl.THEME, null); refresh() }
     @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: Intent?) {
@@ -68,6 +68,6 @@ class Setup : Screen() {
     private fun Col.mark() { addView(android.widget.ImageView(context).apply { setImageResource(R.mipmap.icon_shore); importantForAccessibility = 2 }, android.widget.LinearLayout.LayoutParams(context.dp(92), context.dp(92)).apply { bottomMargin = context.dp(18) }) }
     private fun next() { step++; stack.last().scroll = 0; render(true) }
     private fun restyle() { Theme.apply(this); Pearl.window(this); refresh() }
-    private fun done() { P.save("ready", "1"); finish() }
+    private fun done() { P.save("ready", "${System.currentTimeMillis()}"); finish() }
     override fun back() { if (step > 0) { step--; render(true) } }
 }

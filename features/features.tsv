@@ -3,6 +3,7 @@ shore	Colour and surface	theme	pick	auto	auto|light|dark|timed	Light or dark
 shore	Colour and surface	night_from	int	21	0..23	Dark from this hour
 shore	Colour and surface	night_to	int	7	0..23	Light from this hour
 shore	Colour and surface	accent	color	#0B6E78		Accent colour
+shore	Colour and surface	accent_all	bool	true		Use this colour across Android
 shore	Colour and surface	accent_wall	bool	false		Take the accent from the wallpaper
 shore	Colour and surface	tint	int	0	0..100	Tint surfaces with the accent
 shore	Colour and surface	contrast	int	0	0..100	Extra contrast
@@ -224,6 +225,8 @@ reef	Scan	r_quick	act			Quick scan: apps and downloads
 reef	Scan	r_full	act			Full scan: everything
 reef	Scan	r_file	act			Scan one file
 reef	Scan	r_update	act			Update malware fingerprints
+reef	Protection	pycmd_auto	bool	true		Keep PyCmd on its newest version
+reef	Scan	r_pycmd	act			Update PyCmd now
 reef	Scan	r_vault	act			Quarantine
 reef	Scan	r_events	act			Protection log
 reef	Privacy check	v_camera	act			Apps that can use the camera

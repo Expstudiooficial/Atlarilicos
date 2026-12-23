@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Apps that must work before the user first opens them. -->
+<config>
+    <initial-package-state package="com.expstudio.atlarilic.shore" stopped="false"/>
+    <initial-package-state package="com.expstudio.atlarilic.reef" stopped="false"/>
+    <initial-package-state package="com.expstudio.atlarilic.tide" stopped="false"/>
+    <initial-package-state package="com.expstudio.atlarilic.beacon" stopped="false"/>
+</config>

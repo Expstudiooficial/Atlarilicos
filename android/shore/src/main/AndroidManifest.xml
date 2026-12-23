@@ -1,4 +1,6 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- Granted only when Shore is part of the system. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions"/>
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR"/>
@@ -8,7 +10,7 @@
     <application android:label="Shore" android:icon="@mipmap/icon_shore" android:theme="@style/Home" android:enableOnBackInvokedCallback="true" android:resizeableActivity="true" android:allowBackup="true">
         <activity android:name=".Home" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true" android:clearTaskOnLaunch="true" android:taskAffinity="" android:windowSoftInputMode="adjustNothing"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <intent-filter android:priority="2"><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
         </activity>
         <activity android:name=".Helm" android:exported="true" android:label="Helm" android:icon="@mipmap/icon_helm" android:theme="@style/Screen" android:taskAffinity="com.expstudio.atlarilic.helm">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

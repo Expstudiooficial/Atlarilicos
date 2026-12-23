@@ -47,7 +47,7 @@ class Gate : BroadcastReceiver() {
         }
     }
 }
-class Start : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { P.init(c); Guard.plan(c) } }
+class Start : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { P.init(c); Guard.plan(c); PyCmd.plan(c) } }
 class Daily : JobService() {
     @Volatile private var off = false
     override fun onStartJob(j: JobParameters): Boolean {

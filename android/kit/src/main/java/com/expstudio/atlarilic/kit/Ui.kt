@@ -178,7 +178,7 @@ fun Activity.sheet(title: String, f: Col.(Dialog) -> Unit): Dialog {
     val sv = object : ScrollView(this) { override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(resources.displayMetrics.heightPixels * 4 / 5, MeasureSpec.AT_MOST)) }
     sv.addView(col); sv.background = pearl(Pearl.look.ground, 30); sv.setPadding(0, dp(18), 0, dp(24)); sv.isVerticalScrollBarEnabled = false; sv.isClickable = true
     d.setContentView(FrameLayout(this).apply { setPadding(dp(8), 0, dp(8), dp(8)); setOnClickListener { d.dismiss() }; fitsSystemWindows = true; addView(sv, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)) })
-    d.window?.apply { setLayout(-1, -1); setDimAmount(.35f); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); @Suppress("DEPRECATION") setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
+    d.window?.apply { @Suppress("DEPRECATION") run { statusBarColor = 0; navigationBarColor = 0 }; if (android.os.Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false; if (android.os.Build.VERSION.SDK_INT >= 30) setDecorFitsSystemWindows(false); setLayout(-1, -1); setDimAmount(.35f); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); @Suppress("DEPRECATION") setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
     d.show()
     if (Pearl.look.motion > 0) { sv.translationY = dpf(60); sv.alpha = 0f; sv.animate().translationY(0f).alpha(1f).setDuration(Pearl.ms(240)).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start() }
     return d

@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "beacon"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "harbor",
  "libc",
@@ -40,7 +40,7 @@ dependencies = [
 
 [[package]]
 name = "bridge"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "beacon",
  "fathom",
@@ -99,8 +99,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "disk"
+version = "1.0.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "fathom"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "libc",
 ]
@@ -128,7 +135,7 @@ dependencies = [
 
 [[package]]
 name = "harbor"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "libc",
  "serde",
@@ -173,7 +180,7 @@ dependencies = [
 
 [[package]]
 name = "keel"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "libc",
  "reef",
@@ -222,7 +229,7 @@ dependencies = [
 
 [[package]]
 name = "reef"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "aho-corasick",
  "libc",
@@ -288,7 +295,7 @@ dependencies = [
 
 [[package]]
 name = "shore"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -324,7 +331,7 @@ dependencies = [
 
 [[package]]
 name = "tide"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "harbor",
  "serde",
@@ -352,7 +359,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "zipkit"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "flate2",
 ]

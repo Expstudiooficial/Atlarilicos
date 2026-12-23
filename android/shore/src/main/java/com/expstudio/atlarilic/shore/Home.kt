@@ -33,7 +33,6 @@ class Home : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         P.init(this); Theme.apply(this); Apps.load(this); Board.load()
-        if (P.data("ready") == null) startActivity(Intent(this, Setup::class.java))
         getSystemService(android.content.pm.LauncherApps::class.java).registerCallback(changed)
         root = object : FrameLayout(this) { override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (drawer == null && folder == null) gestures(e); return super.dispatchTouchEvent(e) } }
         setContentView(root)
@@ -43,7 +42,12 @@ class Home : Activity() {
     override fun onDestroy() { super.onDestroy(); getSystemService(android.content.pm.LauncherApps::class.java).unregisterCallback(changed) }
     override fun onStart() { super.onStart(); runCatching { host.startListening() }; shown = this }
     override fun onStop() { super.onStop(); runCatching { host.stopListening() }; if (shown === this) shown = null }
-    override fun onResume() { super.onResume(); Tilt.start(this); val s = P.sp.all.filterKeys { !it.startsWith("data.uses") && !it.startsWith("data.last") && !it.startsWith("data.opens") }.hashCode().toString() + Theme.night(this); if (s != stamp) { stamp = s; Apps.load(this); restyle() } }
+    override fun onResume() {
+        super.onResume(); Tilt.start(this)
+        // Pressing Home must not leave a half set up phone behind.
+        if (P.data("ready") == null) { startActivity(Intent(this, Setup::class.java)); return }
+        val s = P.sp.all.filterKeys { !it.startsWith("data.uses") && !it.startsWith("data.last") && !it.startsWith("data.opens") }.hashCode().toString() + Theme.night(this); if (s != stamp) { stamp = s; Apps.load(this); restyle() }
+    }
     override fun onPause() { super.onPause(); Tilt.stop(this) }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); restyle() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); val busy = drawer != null || folder != null; close(); if (!busy) if (pager.page == start()) Act.run(this, P.s("g_home")) else goHome() }
@@ -58,7 +62,7 @@ class Home : Activity() {
 
     fun build() {
         val keep = if (::pager.isInitialized) pager.page else start(); val l = Pearl.look
-        if (P.data("ready") != null && Board.empty) fill()
+        if (P.data("ready") != null && P.data("filled") == null) { P.save("filled", "1"); if (Board.empty) fill() }
         close(); root.removeAllViews()
         @Suppress("DEPRECATION") run { window.statusBarColor = 0; window.navigationBarColor = 0; if (Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false } }
         requestedOrientation = when (P.s("turn")) { "portrait" -> 1; "landscape" -> 0; else -> -1 }

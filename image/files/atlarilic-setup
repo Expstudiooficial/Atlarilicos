@@ -1,0 +1,22 @@
+#!/system/bin/sh
+# Runs once per system version, on the first start. Everything here can be changed later in Settings or Helm.
+done=/data/misc/keel/setup-$(getprop ro.atlarilic.version)
+[ -e "$done" ] && exit 0
+log() { echo "$*" >> /data/misc/keel/setup.log; }
+try() { "$@" >> /data/misc/keel/setup.log 2>&1 || log "failed: $*"; }
+P=com.expstudio.atlarilic
+try cmd role add-role-holder android.app.role.HOME $P.shore 0
+# Windows for every app.
+try cmd settings put global enable_freeform_support 1
+try cmd settings put global force_resizable_activities 1
+try cmd settings put global enable_non_resizable_multi_window 1
+# Shore's gestures, side panel and badges.
+try cmd settings put secure enabled_accessibility_services $P.shore/$P.shore.Hands
+try cmd settings put secure accessibility_enabled 1
+try cmd notification allow_listener $P.shore/$P.shore.Badges
+# File access for the apps whose job is files.
+for a in harbor reef tide beacon; do try cmd appops set --user 0 $P.$a MANAGE_EXTERNAL_STORAGE allow; done
+for a in tide shore; do try cmd appops set --user 0 $P.$a GET_USAGE_STATS allow; done
+# Servers must keep running with the screen off.
+try cmd deviceidle whitelist +$P.beacon
+touch "$done"

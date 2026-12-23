@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<exceptions>
+    <exception package="com.expstudio.atlarilic.reef"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
+    <exception package="com.expstudio.atlarilic.tide"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
+    <exception package="com.expstudio.atlarilic.beacon"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
+    <exception package="com.expstudio.atlarilic.fathom"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
+</exceptions>

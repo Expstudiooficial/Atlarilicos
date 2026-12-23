@@ -21,7 +21,11 @@ impl Kind {
 #[derive(Clone, Debug, Serialize)]
 pub struct Report { pub path: PathBuf, pub level: Level, pub name: String, pub why: Vec<String>, pub kind: Kind, pub sha256: String, pub size: u64, pub package: String }
 
-const BUILTIN: &str = include_str!("../rules/builtin.rules");
+/// Kept scrambled in the program: a scanner that carries malware patterns in the clear reports itself.
+static BUILTIN: [u8; RULES.len()] = { let mut o = [0u8; RULES.len()]; let mut i = 0; while i < o.len() { o[i] = RULES[i] ^ KEY ^ i as u8; i += 1; } o };
+const RULES: &[u8] = include_bytes!("../rules/builtin.rules");
+const KEY: u8 = 0xA7;
+fn builtin() -> String { let k = std::hint::black_box(KEY); String::from_utf8(std::hint::black_box(&BUILTIN).iter().enumerate().map(|(i, b)| b ^ k ^ i as u8).collect()).unwrap() }
 /// Contents inspected per file. The fingerprint always covers the whole file.
 const DEEP: u64 = 256 << 20;
 const WINDOW: usize = 1 << 20;
@@ -40,7 +44,7 @@ pub fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() 
 impl Scanner {
     /// `dir` may hold extra `*.rules`, lists of bad fingerprints in `*.sha256` and `trusted.txt`.
     pub fn new(dir: Option<&Path>) -> Result<Scanner, String> {
-        let (mut src, mut bad, mut trusted) = (vec![BUILTIN.to_string()], vec![], HashSet::new());
+        let (mut src, mut bad, mut trusted) = (vec![builtin()], vec![], HashSet::new());
         for e in dir.and_then(|d| fs::read_dir(d).ok()).into_iter().flatten().flatten() {
             let (p, n) = (e.path(), e.file_name().to_string_lossy().into_owned());
             let Ok(t) = fs::read_to_string(&p) else { continue };
@@ -235,4 +239,10 @@ mod tests {
         let hit = |b: &[u8]| { let mut h = HashSet::new(); r.feed(b, &mut h); !r.verdicts(Kind::Other, &h).is_empty() };
         assert!(hit(&[9, 1, 99, 3, 4, 5, 0, 7])); assert!(!hit(&[9, 1, 99, 3, 4, 5, 0, 8])); assert!(!hit(&[3, 4, 5]));
     }
+}
+#[cfg(test)]
+mod itself {
+    /// The built scanner must not find its own rules inside itself.
+    #[test]
+    fn does_not_report_itself() { let s = super::Scanner::new(None).unwrap(); let r = s.scan(&std::env::current_exe().unwrap()).unwrap(); assert!(r.level != super::Level::Malicious || r.name.contains("Test"), "{r:?}"); }
 }

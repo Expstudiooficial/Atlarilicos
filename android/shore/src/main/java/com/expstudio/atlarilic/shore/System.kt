@@ -25,9 +25,19 @@ class Theme : ContentProvider() {
     companion object {
         fun night(c: Context): Boolean = if (P.s("theme") == "timed") { val h = LocalTime.now().hour; val (a, b) = P.i("night_from") to P.i("night_to"); if (a <= b) h in a until b else h >= a || h < b } else c.resources.configuration.uiMode and 0x30 == 0x20
         fun map(c: Context) = mapOf("theme" to P.s("theme"), "night" to "${night(c)}", "accent" to P.s("accent"), "tint" to "${P.i("tint")}", "contrast" to "${P.i("contrast")}", "radius" to "${P.i("radius")}", "shimmer" to "${P.i("shimmer")}", "shimmer_width" to "${P.i("shimmer_width")}", "tilt" to "${P.b("tilt")}", "press" to "${P.i("press")}", "text_scale" to "${P.i("text_scale")}", "font" to P.s("font"), "bold" to "${P.b("bold")}", "motion" to "${P.i("motion")}", "bounce" to "${P.i("bounce")}", "haptics" to P.s("haptics"))
+        /** Hands the accent to Android's own colour engine, so quick settings, dialogs and other apps match. */
+        private fun system(c: Context) {
+            if (!P.b("accent_all") || c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != 0) return
+            val a = P.s("accent").removePrefix("#").uppercase(); val k = "theme_customization_overlay_packages"; val r = c.contentResolver
+            runCatching {
+                val o = org.json.JSONObject(android.provider.Settings.Secure.getString(r, k) ?: "{}"); val t = "android.theme.customization."; if (o.optString(t + "system_palette") == a) return
+                o.put(t + "system_palette", a).put(t + "accent_color", a).put(t + "color_source", "preset"); if (!o.has(t + "theme_style")) o.put(t + "theme_style", "TONAL_SPOT")
+                android.provider.Settings.Secure.putString(r, k, o.toString())
+            }
+        }
         fun apply(c: Context) {
             if (P.b("accent_wall") && android.os.Build.VERSION.SDK_INT >= 27) runCatching { android.app.WallpaperManager.getInstance(c).getWallpaperColors(1)?.primaryColor?.toArgb()?.let { P.set("accent", "#%06X".format(it and 0xffffff)) } }
-            Pearl.apply(map(c), c)
+            Pearl.apply(map(c), c); system(c)
         }
     }
 }

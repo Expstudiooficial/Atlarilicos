@@ -100,7 +100,7 @@ class Cell(c: Context, val item: Item, private val px: Int, private val ink: Int
             val r = if (P.s("badge") == "dot") px * .1f else px * .17f; val bx = if (P.s("badge_side") == "left") x + r * .8f else x + px - r * .8f; val by = y + r * .8f
             p.style = Paint.Style.FILL; p.color = Color.parseColor(P.s("badge_color")); c.drawCircle(bx, by, r, p)
             if (P.s("badge") == "number") { p.color = if (Color.luminance(p.color) > .5f) Color.BLACK else Color.WHITE; p.textAlign = Paint.Align.CENTER; p.textSize = r * 1.25f; p.typeface = Typeface.DEFAULT_BOLD; c.drawText(if (n > 99) "99" else "$n", bx, by + r * .44f, p) }
-        } else if (P.b("icon_new") && item.type == "app") apps.firstOrNull()?.let { if (it.uses == 0 && System.currentTimeMillis() - it.since < 3 * 86_400_000L) { p.color = l.accent; c.drawCircle(x + px - px * .08f, y + px * .08f, px * .07f, p) } }
+        } else if (P.b("icon_new") && item.type == "app") apps.firstOrNull()?.let { if (it.uses == 0 && it.since > (P.data("ready")?.toLongOrNull() ?: Long.MAX_VALUE) && System.currentTimeMillis() - it.since < 3 * 86_400_000L) { p.color = l.accent; c.drawCircle(x + px - px * .08f, y + px * .08f, px * .07f, p) } }
         c.restore()
         if (!caption) return
         p.style = Paint.Style.FILL; p.textAlign = Paint.Align.CENTER; p.typeface = l.font; p.color = ink; p.textSize = context.dpf(P.i("label_size")) * l.textScale

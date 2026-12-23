@@ -1,0 +1,105 @@
+#!/bin/bash
+# Builds the Atlarilic OS system image from Google's open-source Android 17 image.
+#   sudo image/build.sh --abi x86_64|arm64 [--fs erofs|ext4] [--gapps apps.zip] [--out DIR] [--cache DIR] [--open-adb]
+# Needs: rsync, attr, secilc, erofs-utils, e2fsprogs, unzip, python3 with fonttools and pillow, and the APKs and Keel already
+# built (tools/apps.sh). --gapps adds Google Play from a package you supply; this project may not ship Google's apps.
+# --open-adb skips the "allow debugging" question. For testing only.
+set -euo pipefail
+cd "$(dirname "$0")/.."; ROOT=$PWD
+VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+abi=x86_64 fs="" gapps="" out=$ROOT/out cache=$ROOT/out/cache open=""
+while [ $# -gt 0 ]; do case $1 in
+  --abi) abi=$2; shift 2;; --fs) fs=$2; shift 2;; --gapps) gapps=$(realpath "$2"); shift 2;; --out) out=$2; shift 2;;
+  --cache) cache=$2; shift 2;; --open-adb) open=1; shift;; *) sed -n 2,8p "$0"; exit 2;; esac; done
+[ "$(id -u)" = 0 ] || { echo "Run this as root: it mounts disk images."; exit 1; }
+base=https://dl.google.com/developers/android/cinnamonbun/images/gsi
+case $abi in
+  x86_64) zip=aosp_x86_64-exp-CP4A.261205.010-16984108-9fef21da.zip; sum=9fef21da48ffb88a2556ac8e47402901ea53fe0aac31d036865ddd5b9ef3d8fc; lib=x86_64; target=x86_64-unknown-linux-musl; fs=${fs:-erofs};;
+  arm64) zip=aosp_arm64-exp-CP4A.261205.010-16984108-d7a143cd.zip; sum=d7a143cd766466469078c68bad82ab4e97d0276b4c6da5059875692108ce98db; lib=arm64-v8a; target=aarch64-unknown-linux-musl; fs=${fs:-ext4};;
+  *) echo "Unknown phone type $abi"; exit 2;; esac
+say() { echo "[$(date +%T)] $*"; }
+mkdir -p "$out" "$cache"; out=$(realpath "$out"); cache=$(realpath "$cache"); work=$(mktemp -d "$out/work.XXXX"); mkdir "$work"/{base,new,pycmd}
+cleanup() { mountpoint -q "$work/base" && umount "$work/base"; mountpoint -q "$work/new" && umount "$work/new"; rm -rf --one-file-system "$work"; }
+trap cleanup EXIT
+
+say "Getting Android"
+[ -f "$cache/$zip" ] || { curl -fL --retry 4 -o "$cache/$zip.part" "$base/$zip"; mv "$cache/$zip.part" "$cache/$zip"; }
+echo "$sum  $cache/$zip" | sha256sum -c --quiet
+unzip -q "$cache/$zip" system.img -d "$work"
+
+say "Getting the newest PyCmd"
+feed=https://raw.githubusercontent.com/expstudiooficial/pycmd/claude/python-mobile-cmd-android-dj1ixb/dist/latest.json
+curl -fsSL --retry 4 "$feed" -o "$work/latest.json"
+read -r url psum pver < <(python3 -I -c 'import json,sys; o=json.load(open(sys.argv[1])); print(o["url"], o["sha256"], o["versionName"])' "$work/latest.json")
+case $url in https://*) ;; *) echo "The PyCmd address is not secure"; exit 1;; esac
+curl -fsSL --retry 4 "$url" -o "$work/pycmd/PyCmd.apk"; echo "$psum  $work/pycmd/PyCmd.apk" | sha256sum -c --quiet
+unzip -q "$work/pycmd/PyCmd.apk" "lib/$lib/*" -d "$work/pycmd"
+
+say "Unpacking"
+mount -o loop,ro "$work/system.img" "$work/base"
+truncate -s 5G "$work/new.img"
+# Only features that old phone kernels know too.
+mkfs.ext4 -q -b 4096 -I 256 -m 0 -O ^has_journal,^metadata_csum,^64bit,^orphan_file,^resize_inode -E lazy_itable_init=0 -L / -M / "$work/new.img"
+mount -o loop "$work/new.img" "$work/new"
+N=$work/new; S=$N/system
+# Apps that Atlarilic replaces or that nobody needs.
+rsync -aHAX --exclude='/lost+found' --exclude='/system/app/'{EasterEgg,Traceur} --exclude='/system/product/app/'{PhotoTable,QuickSearchBox,WebViewShell} \
+  --exclude='/system/apex/com.android.virt.apex' --exclude='/system/fonts/NotoColorEmoji.ttf' "$work/base/" "$N/"
+
+# put MODE LABEL SOURCE TARGET: adds a file with the owner and security label Android expects.
+put() { mkdir -p "$(dirname "$4")"; install -o 0 -g "${5:-0}" -m "$1" "$3" "$4"; setfattr -n security.selinux -v "u:object_r:$2:s0" "$4"; }
+dirs() { find "$1" -type d -exec chmod 755 {} + -exec chown 0:0 {} + -exec setfattr -n security.selinux -v u:object_r:system_file:s0 {} +; }
+
+say "Shrinking the emoji font"
+emoji=$cache/emoji-$(sha256sum "$ROOT/image/emoji.py" | cut -c1-8)-${sum:0:8}.ttf
+[ -f "$emoji" ] || { python3 image/emoji.py "$work/base/system/fonts/NotoColorEmoji.ttf" "$emoji.part"; mv "$emoji.part" "$emoji"; }
+put 644 system_file "$emoji" "$S/fonts/NotoColorEmoji.ttf"
+
+say "Adding Atlarilic"
+for a in shore reef tide harbor beacon fathom; do
+  apk=android/$a/build/outputs/apk/release/$a-release-$lib.apk; [ -f "$apk" ] || { echo "Missing $apk: run tools/apps.sh first"; exit 1; }
+  d=$S/priv-app/Atlarilic${a^}; put 644 system_file "$apk" "$d/Atlarilic${a^}.apk"; dirs "$d"
+done
+d=$S/product/app/PyCmd; put 644 system_file "$work/pycmd/PyCmd.apk" "$d/PyCmd.apk"
+case $lib in arm64-v8a) short=arm64;; *) short=$lib;; esac
+for f in "$work/pycmd/lib/$lib"/*; do put 755 system_file "$f" "$d/lib/$short/$(basename "$f")"; done; dirs "$d"
+put 755 keel_exec "target/$target/release/keel" "$S/bin/keel" 2000
+put 755 atlarilic_setup_exec image/files/atlarilic-setup "$S/bin/atlarilic-setup" 2000
+put 644 system_file image/files/keel.rc "$S/etc/init/keel.rc"
+put 644 system_file image/files/permissions.xml "$S/etc/permissions/atlarilic.xml"
+put 644 system_file image/files/default-permissions.xml "$S/etc/default-permissions/atlarilic.xml"
+put 644 system_file image/files/started.xml "$S/etc/sysconfig/atlarilic.xml"
+python3 image/art.py "$work"; put 644 system_file "$work/bootanimation.zip" "$S/media/bootanimation.zip"; dirs "$S/media"
+put 644 system_file "$work/wallpaper.png" "$S/product/media/wallpaper.png"
+if [ -n "$gapps" ]; then
+  say "Adding your Google package"; mkdir "$work/gapps"; unzip -q "$gapps" 'system/*' -d "$work/gapps"
+  find "$work/gapps/system" -type f | while read -r f; do put 644 system_file "$f" "$S/${f#"$work/gapps/system/"}"; done
+fi
+
+say "Security policy"
+P=$S/etc/selinux; cat image/files/keel.cil >> "$P/plat_sepolicy.cil"
+printf '%s\n' '/system/bin/keel	u:object_r:keel_exec:s0' '/system/bin/atlarilic-setup	u:object_r:atlarilic_setup_exec:s0' '/data/misc/keel(/.*)?	u:object_r:keel_data_file:s0' >> "$P/plat_file_contexts"
+map=$(ls "$P/mapping" | grep -E '^[0-9.]+\.cil$' | sort -V | tail -1)
+# A new fingerprint makes the phone rebuild its policy instead of using the vendor's ready-made one.
+cat "$P/plat_sepolicy.cil" "$P/mapping/$map" | sha256sum | cut -d' ' -f1 > "$work/sum"; put 644 system_file "$work/sum" "$P/plat_sepolicy_and_mapping.sha256"
+x=$S/system_ext/etc/selinux; y=$S/product/etc/selinux
+files=("$P/plat_sepolicy.cil" "$P/mapping/$map" "$x/system_ext_sepolicy.cil" "$y/product_sepolicy.cil"); for f in "$x/mapping/$map" "$y/mapping/$map" "$(ls "$P"/plat_sepolicy_genfs_*.cil 2>/dev/null | sort -V | tail -1)"; do [ -s "$f" ] && files+=("$f"); done
+# This check runs on the PC, whose policy compiler may not know Android's newest rule kinds or kernel feature flags. Those lines are left out of the check only.
+mkdir "$work/check"; for f in "${files[@]}"; do grep -vE '\(nlmsg |^\(policycap ' "$f" > "$work/check/$(echo "${f#"$S"}" | tr / _)" || true; done
+secilc -m -M true -G -N -c 30 "$work"/check/* -o "$work/policy" -f /dev/null || { echo "The security policy does not compile"; exit 1; }
+
+B=$S/build.prop
+sed -i "s/^ro.build.display.id=.*/ro.build.display.id=Atlarilic OS $VERSION/" "$B"
+cat >> "$B" <<P
+
+# Atlarilic OS
+ro.atlarilic.version=$VERSION
+ro.config.wallpaper=/system/product/media/wallpaper.png
+P
+[ -z "$open" ] || printf 'ro.adb.secure=0\npersist.sys.usb.config=adb\n' >> "$B"
+
+say "Packing"
+name=$out/atlarilic-$VERSION-$abi.img; rm -f "$name"
+if [ "$fs" = erofs ]; then mkfs.erofs -zlz4hc -C65536 -T1230768000 --mount-point=/ "$name" "$N" > /dev/null
+else umount "$N"; e2fsck -fyq "$work/new.img" > /dev/null || [ $? -le 1 ]; resize2fs -M "$work/new.img" 2>/dev/null; e2fsck -fnq "$work/new.img" > /dev/null; mv "$work/new.img" "$name"; fi
+say "Done: $name, $(($(stat -c %s "$name") >> 20)) MB, PyCmd $pver, was $(($(stat -c %s "$work/system.img") >> 20)) MB"

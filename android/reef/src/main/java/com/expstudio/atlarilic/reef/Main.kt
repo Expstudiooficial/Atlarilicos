@@ -31,16 +31,17 @@ class Main : Screen() {
         }
         val gate = checkSelfPermission("android.permission.PACKAGE_VERIFICATION_AGENT") == PackageManager.PERMISSION_GRANTED
         row(if (gate && P.b("install_check")) "New apps are checked before they install" else "New apps are not checked first", if (gate) "" else "Only Atlarilic OS can give Reef this right.", R.drawable.ic_app, tint = if (gate && P.b("install_check")) l.good else l.muted, f = null)
-        head("Scan"); acts("Scan", { when (it) { "r_file" -> R.drawable.ic_file; "r_update" -> R.drawable.ic_download; "r_vault" -> R.drawable.ic_lock; "r_events" -> R.drawable.ic_clock; else -> R.drawable.ic_scan } }, { if (it == "r_update") P.data("updated")?.let { t -> "Updated ${day(t.toLong())}" } ?: "Built-in rules only so far" else "" }, { it != "r_quick" }) { run(it) }
+        head("Scan"); acts("Scan", { when (it) { "r_file" -> R.drawable.ic_file; "r_update", "r_pycmd" -> R.drawable.ic_download; "r_vault" -> R.drawable.ic_lock; "r_events" -> R.drawable.ic_clock; else -> R.drawable.ic_scan } }, { if (it == "r_update") P.data("updated")?.let { t -> "Updated ${day(t.toLong())}" } ?: "Built-in rules only so far" else "" }, { it != "r_quick" }) { run(it) }
         head("Privacy check"); acts("Privacy check", { R.drawable.ic_eye }, ::state) { check(it) }
-        head("Options"); settings(this) { if (it.startsWith("daily")) { getSystemService(android.app.job.JobScheduler::class.java).cancel(1); Guard.plan(this@Main) } }
+        head("Options"); settings(this) { if (it.startsWith("daily")) { getSystemService(android.app.job.JobScheduler::class.java).cancel(1); Guard.plan(this@Main) }; if (it == "pycmd_auto") PyCmd.plan(this@Main) }
     }
-    override fun onCreate(b: android.os.Bundle?) { super.onCreate(b); Guard.plan(this); if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2) }
+    override fun onCreate(b: android.os.Bundle?) { super.onCreate(b); Guard.plan(this); PyCmd.plan(this); if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2) }
 
     private fun run(k: String) { when (k) {
         "r_quick" -> scan(false)
         "r_full" -> scan(true)
         "r_file" -> @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 4)
+        "r_pycmd" -> { note("Looking for a newer PyCmd"); Native.run({ PyCmd.update(this) }, ::note) { note(if (it) "Installing the newest PyCmd" else "PyCmd is up to date") } }
         "r_update" -> { note("Updating"); Native.run({ Guard.update(this) }, ::note) { note("$it fingerprints ready"); refresh() } }
         "r_vault" -> open("Quarantine") { val v = runCatching { Native.arr("reef.vault", "vault" to Guard.vault(this@Main)).objects() }.getOrDefault(emptyList()); text(if (v.isEmpty()) "Nothing here. Files Reef moves here are scrambled so they cannot run." else "These files are scrambled and cannot run.")
             for (i in v) row(i.getString("name"), "${size(i.getLong("size"))}  ·  ${day(i.getLong("when"))}", R.drawable.ic_lock) { sheet(i.getString("name")) { d -> text(i.getJSONArray("why").strings().joinToString("\n")); text("From ${i.getString("path")}"); val a = arrayOf("vault" to Guard.vault(this@Main), "id" to i.getString("id")); button("Delete for good") { d.dismiss(); Native.run({ Native.ask("reef.erase", *a) }, ::note) { refresh() } }; button("Put it back", false) { d.dismiss(); confirm("Put it back?", "It can run again after this.", "Put it back") { Native.run({ Native.ask("reef.restore", *a) }, ::note) { refresh() } } } } } }
