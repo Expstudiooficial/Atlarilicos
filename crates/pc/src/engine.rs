@@ -89,7 +89,8 @@ impl Home {
     fn sdk(&self) -> PathBuf { self.0.join("sdk") }
     fn image(&self) -> PathBuf { self.sdk().join("system-images").join("android-37.0").join("atlarilic").join("x86_64") }
     fn emulator(&self) -> PathBuf { std::env::var_os("ATLARILIC_EMULATOR").map(PathBuf::from).unwrap_or_else(|| self.sdk().join("emulator").join(if cfg!(windows) { "emulator.exe" } else { "emulator" })) }
-    pub fn ready(&self) -> bool { fs::read_to_string(self.0.join("installed.txt")).is_ok_and(|v| v.trim() == VERSION) }
+    /// Knows the exact system, so a newer build under the same version number still gets installed.
+    pub fn ready(&self) -> bool { fs::read_to_string(self.0.join("installed.txt")).is_ok_and(|v| v.trim() == IMAGE_SHA256.unwrap_or(VERSION)) }
 
     /// About 2.5 GB to download and 9 GB on disk once running.
     pub fn install(&self, ui: &Ui, beside: Option<&Path>) -> io::Result<()> {
@@ -117,7 +118,7 @@ impl Home {
         fs::write(img.join("source.properties"), "Pkg.Desc=Atlarilic OS\nPkg.Revision=1\nAndroidVersion.ApiLevel=37.0\nSystemImage.Abi=x86_64\nSystemImage.GpuSupport=true\nSystemImage.TagId=atlarilic\nSystemImage.TagDisplay=Atlarilic OS\n")?; let _ = fs::remove_file(img.join("package.xml"));
         self.phone()?;
         for p in &PARTS { let _ = fs::remove_file(dl.join(p.file)); } if local.is_none() { let _ = fs::remove_file(&system); }
-        fs::write(self.0.join("installed.txt"), VERSION)
+        fs::write(self.0.join("installed.txt"), IMAGE_SHA256.unwrap_or(VERSION))
     }
     /// The virtual phone's settings. An existing phone keeps its apps and files.
     fn phone(&self) -> io::Result<()> {

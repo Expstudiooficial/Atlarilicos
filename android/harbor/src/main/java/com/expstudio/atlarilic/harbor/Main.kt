@@ -46,7 +46,7 @@ class Main : Activity() {
         if (!canFiles(this)) { root.addView(ScrollView(this).apply { addView(Col(this@Main).apply { needFiles(this@Main, "Harbor needs access to your files to show and move them. Nothing leaves the phone.") }) }, -1, -1); return }
         val two = P.s("panes") == "two" || P.s("panes") == "auto" && resources.configuration.screenWidthDp >= 600
         val start = intent.getStringExtra("dir") ?: P.data("dir")?.takeIf { P.b("remember") && File(it).isDirectory } ?: home
-        for (n in 0..if (two) 1 else 0) { val p = Pane(this, n, dirs?.getOrNull(n) ?: if (n == 0) start else home); panes.add(p); root.addView(p, LinearLayout.LayoutParams(0, -1, 1f)) }
+        for (n in 0..if (two) 1 else 0) { val p = Pane(this, n, dirs?.getOrNull(n) ?: if (n == 0) start else home); panes.add(p); root.addView(p, LinearLayout.LayoutParams(0, -1, 1f)); p.load() }
         root.requestApplyInsets()
     }
     fun touch(p: Pane) { at = panes.indexOf(p).coerceAtLeast(0) }

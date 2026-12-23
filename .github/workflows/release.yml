@@ -13,17 +13,29 @@ jobs:
     env: { TAG: "${{ inputs.tag }}", GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
-      - name: Tools
+      - name: System tools
+        timeout-minutes: 10
+        env: { DEBIAN_FRONTEND: noninteractive }
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
-          sudo apt-get update -q && sudo apt-get install -y -q attr secilc erofs-utils e2fsprogs rsync xz-utils gcc-mingw-w64-x86-64
-          sudo pip3 install --break-system-packages -q fonttools==4.69.1 pillow
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' > /dev/null || true
-          rustup target add aarch64-linux-android x86_64-linux-android aarch64-unknown-linux-musl x86_64-unknown-linux-musl x86_64-pc-windows-gnu
-          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
-          echo "bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531  /tmp/gradle.zip" | sha256sum -c
-          sudo unzip -q /tmp/gradle.zip -d /opt && echo "GRADLE=/opt/gradle-8.14.3/bin/gradle" >> "$GITHUB_ENV"
+          sudo apt-get update -q < /dev/null
+          sudo -E apt-get install -y -q --no-install-recommends attr secilc erofs-utils e2fsprogs rsync xz-utils gcc-mingw-w64-x86-64 < /dev/null
+          sudo pip3 install --break-system-packages -q fonttools==4.69.1 pillow < /dev/null
+      - name: Rust
+        timeout-minutes: 5
+        run: rustup target add aarch64-linux-android x86_64-linux-android aarch64-unknown-linux-musl x86_64-unknown-linux-musl x86_64-pc-windows-gnu
+      - name: Gradle
+        timeout-minutes: 5
+        run: |
+          curl -fsSL --retry 4 --max-time 200 -o "$RUNNER_TEMP/gradle.zip" https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+          echo "bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531  $RUNNER_TEMP/gradle.zip" | sha256sum -c
+          unzip -qo "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP" && echo "GRADLE=$RUNNER_TEMP/gradle-8.14.3/bin/gradle" >> "$GITHUB_ENV"
+      - name: Room on the disk
+        timeout-minutes: 10
+        run: |
+          for d in /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL; do sudo rm -rf "$d"; done
+          df -h /
       - name: Test
+        timeout-minutes: 20
         run: cargo test --release -q
       - name: Signing key
         env: { KEY: "${{ secrets.ATLARILIC_KEYSTORE_BASE64 }}", PASS: "${{ secrets.ATLARILIC_KEYSTORE_PASSWORD }}" }
@@ -33,6 +45,7 @@ jobs:
             { echo "ATLARILIC_KEYSTORE=$RUNNER_TEMP/key.jks"; echo "ATLARILIC_KEYSTORE_PASSWORD=$PASS"; } >> "$GITHUB_ENV"
           else echo "::warning::No signing key is saved in this repository's secrets, so this release gets its own."; fi
       - name: Build
+        timeout-minutes: 75
         run: tools/release.sh "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"
       - name: Publish
         run: gh release create "$TAG" out/release/* --target "$GITHUB_SHA" --title "Atlarilic OS ${TAG#v}" --notes-file .github/release-notes.md
