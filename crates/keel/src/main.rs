@@ -1,15 +1,17 @@
 //! Keel: the system service under Reef. On kernels with fanotify it decides, before the kernel lets
 //! a program start, whether it may run. On other kernels it watches folders and removes threats as
 //! soon as they are written.
-mod hook;
+mod lock;
 use reef::{vault::Vault, Level, Report, Scanner};
 use serde_json::json;
 use std::{collections::{HashMap, VecDeque}, ffi::CString, fs::{self, File}, io::{self, Read, Write}, mem::size_of, os::{fd::{AsRawFd, FromRawFd, OwnedFd, RawFd}, unix::ffi::OsStrExt}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant, SystemTime}};
 
-struct Ctx { scan: Scanner, vault: Vault, log: Mutex<File>, state: PathBuf, watch: Vec<PathBuf>, bursts: Mutex<HashMap<i32, VecDeque<Instant>>>, hook: Option<hook::Hook>, blocked: Mutex<Vec<Blocked>> }
+struct Ctx { scan: Scanner, vault: Vault, log: Mutex<File>, state: PathBuf, watch: Vec<PathBuf>, bursts: Mutex<HashMap<i32, VecDeque<Instant>>>, lock: Option<lock::Lock>, blocked: Mutex<Vec<Blocked>> }
 /// A file the kernel refuses to open. Kept in blocked.json so the block survives a restart.
 #[derive(Clone)]
-struct Blocked { path: PathBuf, sha256: String, name: String, key: [u8; 16] }
+struct Blocked { path: PathBuf, sha256: String, name: String, label: String }
+/// What installed apps carry, for the rare case that the first label was not written down.
+const APP: &str = "u:object_r:apk_data_file:s0";
 
 impl Ctx {
     fn say(&self, what: &str, v: serde_json::Value) {
@@ -26,24 +28,27 @@ impl Ctx {
     fn act(&self, r: Report) {
         let (mut kept, mut held) = (None, false);
         if r.level == Level::Malicious {
-            let key = self.hook.as_ref().and_then(|h| h.block(&r.path).ok());
-            if r.path.starts_with("/data/app") { if let Some(key) = key { held = true; self.hold(Blocked { path: r.path.clone(), sha256: r.sha256.clone(), name: r.name.clone(), key }); } }
-            else { match self.vault.put(&r) {
-                Ok(i) => { kept = Some(i.id); if let (Some(h), Some(k)) = (&self.hook, key) { h.free(&k); } }
-                Err(e) => { held = key.is_some(); self.say("error", json!({ "path": r.path, "error": e.to_string() })); if let Some(key) = key { self.hold(Blocked { path: r.path.clone(), sha256: r.sha256.clone(), name: r.name.clone(), key }); } }
-            } }
+            let label = self.lock.as_ref().and_then(|l| match l.block(&r.path) { Ok(x) => Some(x), Err(e) => { self.say("error", json!({ "path": r.path, "error": format!("could not be blocked: {e}") })); None } });
+            if !r.path.starts_with("/data/app") { match self.vault.put(&r) { Ok(i) => kept = Some(i.id), Err(e) => self.say("error", json!({ "path": r.path, "error": e.to_string() })) } }
+            if let (Some(label), None) = (label, &kept) {
+                held = true; let label = label.or_else(|| self.blocked.lock().unwrap().iter().find(|b| b.path == r.path).map(|b| b.label.clone())).unwrap_or(APP.into());
+                self.hold(Blocked { path: r.path.clone(), sha256: r.sha256.clone(), name: r.name.clone(), label });
+            }
         }
         self.say(if held { "blocked" } else { "found" }, json!({ "path": r.path, "level": r.level, "name": r.name, "why": r.why, "sha256": r.sha256, "quarantined": kept, "held": held }));
     }
     fn hold(&self, b: Blocked) { let mut l = self.blocked.lock().unwrap(); l.retain(|x| x.path != b.path); l.push(b); self.save(&l); }
     fn save(&self, l: &[Blocked]) {
-        let v: Vec<_> = l.iter().map(|b| json!({ "path": b.path, "sha256": b.sha256, "name": b.name })).collect(); let t = self.state.join("blocked.json.new");
+        let v: Vec<_> = l.iter().map(|b| json!({ "path": b.path, "sha256": b.sha256, "name": b.name, "label": b.label })).collect(); let t = self.state.join("blocked.json.new");
         let _ = fs::write(&t, serde_json::Value::from(v).to_string()).and_then(|_| fs::rename(&t, self.state.join("blocked.json")));
     }
     /// Put last session's blocks back. Files that are gone, or were replaced by something clean, are let go.
     fn again(&self) {
         let old: Vec<serde_json::Value> = fs::read(self.state.join("blocked.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); let mut l = vec![];
-        for o in old { let p = PathBuf::from(o["path"].as_str().unwrap_or("")); if let Ok(r) = self.scan.scan(&p) { if r.level == Level::Malicious { if let Some(key) = self.hook.as_ref().and_then(|h| h.block(&p).ok()) { l.push(Blocked { path: p, sha256: r.sha256, name: r.name, key }); } } } }
+        for o in old {
+            let (p, label) = (PathBuf::from(o["path"].as_str().unwrap_or("")), o["label"].as_str().unwrap_or(APP).to_string()); let (Some(k), Ok(r)) = (&self.lock, self.scan.scan(&p)) else { continue };
+            if r.level == Level::Malicious { if k.block(&p).is_ok() { l.push(Blocked { path: p, sha256: r.sha256, name: r.name, label }); } } else { let _ = k.free(&p, &label); }
+        }
         self.save(&l); *self.blocked.lock().unwrap() = l;
     }
     /// Reef cannot change anything here itself. It leaves an empty file named after what the user chose.
@@ -51,7 +56,7 @@ impl Ctx {
         if let Some(sha) = name.strip_prefix("trust-") {
             if sha.len() != 64 || !self.scan.trust(sha) { return; }
             if let Ok(mut f) = File::options().create(true).append(true).open(self.state.join("db/trusted.txt")) { let _ = writeln!(f, "{sha}"); }
-            let mut l = self.blocked.lock().unwrap(); l.retain(|b| { let same = b.sha256 == sha; if same { if let Some(h) = &self.hook { h.free(&b.key); } } !same }); self.save(&l); self.say("trusted", json!({ "name": sha }));
+            let mut l = self.blocked.lock().unwrap(); l.retain(|b| { let same = b.sha256 == sha; if same { if let Some(k) = &self.lock { let _ = k.free(&b.path, &b.label); } } !same }); self.save(&l); self.say("trusted", json!({ "name": sha }));
         } else if let Some(id) = name.strip_prefix("restore-") {
             match self.vault.list().ok().and_then(|l| l.into_iter().find(|i| i.id == id)) {
                 Some(_) => match self.vault.restore(id) { Ok(p) => self.say("restored", json!({ "path": p })), Err(e) => self.say("error", json!({ "path": id, "error": e.to_string() })) }, None => {}
@@ -96,7 +101,7 @@ impl Ctx {
     }
     fn status(&self, mode: &str) {
         let (rules, prints) = self.scan.counts();
-        let _ = fs::write(self.state.join("status.json"), json!({ "mode": mode, "blocks": self.hook.is_some(), "rules": rules, "fingerprints": prints, "pid": std::process::id(), "watching": self.watch }).to_string());
+        let _ = fs::write(self.state.join("status.json"), json!({ "mode": mode, "blocks": self.lock.is_some(), "rules": rules, "fingerprints": prints, "pid": std::process::id(), "watching": self.watch }).to_string());
         self.say("started", json!({ "mode": mode, "rules": rules, "fingerprints": prints }));
     }
 }
@@ -204,9 +209,9 @@ fn run() -> io::Result<()> {
     unsafe { libc::umask(0o022) };
     fs::create_dir_all(state.join("db"))?; fs::create_dir_all(state.join("vault"))?;
     fs::set_permissions(state.join("vault"), std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
-    let hook = hook::Hook::new(); let why = hook.as_ref().err().map(|e| e.to_string());
-    let c = Arc::new(Ctx { hook: hook.ok(), blocked: Default::default(), scan: Scanner::new(Some(&state.join("db"))).map_err(io::Error::other)?, vault: Vault::open(&state.join("vault"))?, log: Mutex::new(File::options().create(true).append(true).open(state.join("events.jsonl"))?), state, watch, bursts: Default::default() });
-    if let Some(w) = why { c.say("fallback", json!({ "why": format!("this kernel cannot block files by itself: {w}") })); }
+    let lock = lock::Lock::new(&state); let why = lock.as_ref().err().map(|e| e.to_string());
+    let c = Arc::new(Ctx { lock: lock.ok(), blocked: Default::default(), scan: Scanner::new(Some(&state.join("db"))).map_err(io::Error::other)?, vault: Vault::open(&state.join("vault"))?, log: Mutex::new(File::options().create(true).append(true).open(state.join("events.jsonl"))?), state, watch, bursts: Default::default() });
+    if let Some(w) = why { c.say("fallback", json!({ "why": format!("files cannot be blocked in the kernel: {w}") })); }
     c.again();
     { let c = c.clone(); std::thread::spawn(move || if let Err(e) = c.wishes() { c.say("error", json!({ "path": "ask", "error": e.to_string() })); }); }
     if !mounts.is_empty() {

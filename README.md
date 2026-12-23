@@ -72,7 +72,7 @@ sudo image/build.sh --abi arm64
 - Beacon serves plain HTTP. Use it on your own network, or put an HTTPS tunnel in front of it.
 - A model bigger than the phone's memory works, but slowly: every word means reading a lot from storage.
 - No antivirus catches everything. Reef's built-in rules are few; a free abuse.ch key adds daily fingerprints of known malware.
-- Kernel blocking needs Android's 5.15 kernel or newer with BPF security hooks. On other phones Keel still checks and quarantines files.
+- Keel blocks a harmful file by giving it a security label that no app may open. The kernel enforces that through SELinux, which every Android phone has. A program that is already running is not stopped by it.
 
 ## Licence
 

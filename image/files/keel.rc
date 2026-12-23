@@ -13,7 +13,7 @@ service keel /system/bin/keel --state /data/keel --watch /data/media/0 --watch /
     class late_start
     user root
     group root system media_rw
-    capabilities DAC_OVERRIDE DAC_READ_SEARCH FOWNER CHOWN KILL SYS_PTRACE SYS_ADMIN BPF PERFMON
+    capabilities DAC_OVERRIDE DAC_READ_SEARCH FOWNER CHOWN KILL SYS_PTRACE SYS_ADMIN
     disabled
 
 service atlarilic_setup /system/bin/atlarilic-setup

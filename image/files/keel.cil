@@ -42,7 +42,6 @@
 (allow priv_app_all keel_ask_file (file (create open write getattr setattr)))
 ; What it guards: shared storage and installed apps.
 (allow keel self (capability (dac_override dac_read_search fowner chown kill sys_ptrace sys_admin)))
-(allow keel self (capability2 (bpf perfmon)))
 (allow keel mnt_user_file (dir (search getattr)))
 (allow keel media_userdir_file (dir (read open search getattr watch)))
 (allow keel media_rw_data_file (dir (read open search getattr watch watch_reads write remove_name)))
@@ -55,13 +54,24 @@
 (allow keel domain (file (read open getattr)))
 (allow keel domain (lnk_file (read getattr)))
 (allow keel appdomain (process (sigstop signal sigkill)))
-; Kernel hooks.
-(allow keel self (bpf (map_create map_read map_write prog_load prog_run)))
-(allow keel sysfs (dir (read open search getattr)))
-(allow keel sysfs (file (read open getattr map)))
-(allow keel sysfs_btf (dir (search)))
-(allow keel sysfs_btf (file (read open getattr map)))
-(allow keel kernel (system (module_request)))
+; The label for harmful files. No app may read it, so the kernel refuses them all. Android may still remove such a file.
+(type keel_blocked_file)
+(roletype object_r keel_blocked_file)
+(typeattributeset file_type (keel_blocked_file))
+(typeattributeset mlstrustedobject (keel_blocked_file))
+(allow keel keel_blocked_file (file (read open getattr map setattr relabelto relabelfrom unlink rename)))
+(allow keel keel_data_file (file (relabelfrom)))
+(allow keel media_rw_data_file (file (relabelfrom relabelto)))
+(allow keel apk_data_file (file (relabelfrom relabelto)))
+(allow keel selinuxfs (dir (search)))
+(allow keel selinuxfs (file (read open getattr)))
+(allow mediaprovider_app keel_blocked_file (file (getattr unlink rename)))
+(allow installd keel_blocked_file (file (getattr unlink)))
+; Android reads the app list from here at every start and deletes apps that it cannot read. The app itself still cannot open it.
+(allow system_server keel_blocked_file (file (ioctl read open getattr map)))
+; Putting a file back from quarantine.
+(allow keel media_rw_data_file (dir (create add_name setattr)))
+(allow keel media_rw_data_file (file (create write)))
 
 ; atlarilic_setup runs once, on the first start, to switch on what the home screen needs.
 (type atlarilic_setup)
