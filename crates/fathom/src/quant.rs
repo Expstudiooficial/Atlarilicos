@@ -2,13 +2,11 @@
 //! weight format, so one quantised activation serves every weight type.
 use crate::gguf::Ty;
 
+/// Branch-free, because it runs once per 32 weights. Infinities do not occur in weights.
+#[inline(always)]
 pub fn f16_to_f32(h: u16) -> f32 {
-    let (s, e, m) = ((h as u32 & 0x8000) << 16, (h >> 10) as u32 & 31, h as u32 & 1023);
-    match e {
-        0 => { let v = m as f32 * (1.0 / 16_777_216.0); if s != 0 { -v } else { v } }
-        31 => f32::from_bits(s | 0x7f80_0000 | m << 13),
-        _ => f32::from_bits(s | (e + 112) << 23 | m << 13),
-    }
+    let v = f32::from_bits((h as u32 & 0x7fff) << 13) * f32::from_bits(0x7780_0000);
+    f32::from_bits(v.to_bits() | (h as u32 & 0x8000) << 16)
 }
 pub fn f32_to_f16(f: f32) -> u16 {
     let b = f.to_bits();
@@ -17,7 +15,7 @@ pub fn f32_to_f16(f: f32) -> u16 {
     if a >= 65504.0 { return s | 0x7bff; }
     s | (((b & 0x7fff_ffff) + 0x1000 >> 13) - (112 << 10)) as u16
 }
-#[inline] fn h(b: &[u8]) -> f32 { f16_to_f32(u16::from_le_bytes([b[0], b[1]])) }
+#[inline(always)] fn h(b: &[u8]) -> f32 { f16_to_f32(u16::from_le_bytes([b[0], b[1]])) }
 
 /// 8-bit activations: 32 values share a scale; `sum` is each half-block's total.
 #[derive(Default, Clone)]
@@ -213,12 +211,23 @@ mod x86 {
         let q = a.q.as_ptr() as *const u8;
         let mut extra = 0f32;
         match ty {
-            Ty::Q4_0 => for (i, b) in w.chunks_exact(18).enumerate() {
-                let r = _mm_loadu_si128(b.as_ptr().add(2) as _);
-                let v = _mm256_and_si256(_mm256_set_m128i(_mm_srli_epi16(r, 4), r), m4);
-                let t = mul(_mm256_sub_epi8(v, _mm256_set1_epi8(8)), ld(q.add(i * 32)));
-                acc = _mm256_fmadd_ps(_mm256_set1_ps(h(b) * a.scale[i]), _mm256_cvtepi32_ps(t), acc);
-            },
+            Ty::Q4_0 => {
+                let (n, s, e, one) = (w.len() / 18, a.scale.as_ptr(), _mm256_set1_epi8(8), _mm256_set1_epi16(1));
+                let mut acc2 = acc;
+                let step = |i: usize, acc: __m256| {
+                    let b = w.as_ptr().add(i * 18);
+                    let r = _mm_loadu_si128(b.add(2) as _);
+                    let v = _mm256_and_si256(_mm256_set_m128i(_mm_srli_epi16(r, 4), r), m4);
+                    let x = ld(q.add(i * 32));
+                    // (v - 8) * x == v * x - 8 * x, and both halves fit in 16 bits.
+                    let t = _mm256_madd_epi16(_mm256_sub_epi16(_mm256_maddubs_epi16(v, x), _mm256_maddubs_epi16(e, x)), one);
+                    let c = f16_to_f32((b as *const u16).read_unaligned()) * *s.add(i);
+                    _mm256_fmadd_ps(_mm256_set1_ps(c), _mm256_cvtepi32_ps(t), acc)
+                };
+                for i in 0..n / 2 { acc = step(i * 2, acc); acc2 = step(i * 2 + 1, acc2); }
+                if n % 2 == 1 { acc = step(n - 1, acc); }
+                acc = _mm256_add_ps(acc, acc2);
+            }
             Ty::Q4_1 => for (i, b) in w.chunks_exact(20).enumerate() {
                 let r = _mm_loadu_si128(b.as_ptr().add(4) as _);
                 let v = _mm256_and_si256(_mm256_set_m128i(_mm_srli_epi16(r, 4), r), m4);

@@ -1,0 +1,81 @@
+# Reef rules. One rule per block:
+#   rule NAME LEVEL KINDS NEED     LEVEL: malicious | suspicious   KINDS: any, or comma list of apk,elf,dex,script,text,zip
+#   = text to find                 NEED: how many of the = and x lines must match
+#   x hex bytes, ?? matches any
+#   ! text that must be there, on top of NEED
+#   why sentence shown to the user
+
+rule Android.Metasploit.Stager malicious apk,dex 1
+= com/metasploit/stage
+= com.metasploit.stage
+why Contains the Metasploit remote control payload.
+
+rule Android.AhMyth.RAT malicious apk,dex 1
+= ahmyth/mine/king/ahmyth
+why Contains the AhMyth remote control spyware.
+
+rule Android.DroidJack.RAT malicious apk,dex 1
+= net/droidjack/server
+= net.droidjack.server
+why Contains the DroidJack remote control spyware.
+
+rule Android.AndroRAT.RAT malicious apk,dex 1
+= my/app/client/ProcessCommand
+why Contains the AndroRAT remote control spyware.
+
+rule Linux.Mirai.Botnet malicious elf 2
+= /bin/busybox MIRAI
+= dvrHelper
+= /bin/busybox ECCHI
+= POST /cdn-cgi/
+= TSource Engine Query
+= HuaweiHomeGateway
+why Matches the Mirai family, which turns devices into attack bots.
+
+rule Linux.CoinMiner malicious elf,apk 3
+= stratum+tcp://
+= stratum+ssl://
+= xmrig
+= cryptonight
+= donate-level
+= randomx
+why Mines cryptocurrency using your battery.
+
+rule Script.ReverseShell malicious script 1
+! /dev/tcp/
+= bash -i
+= sh -i
+= 0>&1
+why Opens a hidden remote control connection to another computer.
+
+rule Script.HiddenDownloader suspicious script 1
+! /data/local/tmp
+= |sh
+= | sh
+= |bash
+= | bash
+= chmod 777
+why Downloads something and runs it without asking.
+
+rule Script.EncodedPayload suspicious script 1
+= base64 -d | sh
+= base64 -d|sh
+= base64 --decode | sh
+= base64 -d | bash
+= base64 -d|bash
+why Hides the commands it runs by encoding them.
+
+rule Script.Wiper malicious script 1
+= rm -rf /sdcard/*
+= rm -rf --no-preserve-root /
+= of=/dev/block/by-name
+why Erases your storage or the system.
+
+rule Text.RansomNote suspicious text 3
+= files have been encrypted
+= files are encrypted
+= bitcoin
+= .onion
+= decryption key
+= Tor Browser
+why Looks like a note left by ransomware.

@@ -1,0 +1,171 @@
+//! Keel: the system service under Reef. On kernels with fanotify it decides, before the kernel lets
+//! a program start, whether it may run. On other kernels it watches folders and removes threats as
+//! soon as they are written.
+use reef::{vault::Vault, Level, Report, Scanner};
+use serde_json::json;
+use std::{collections::{HashMap, VecDeque}, ffi::CString, fs::{self, File}, io::{self, Read, Write}, mem::size_of, os::{fd::{AsRawFd, FromRawFd, OwnedFd, RawFd}, unix::ffi::OsStrExt}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant, SystemTime}};
+
+struct Ctx { scan: Scanner, vault: Vault, log: Mutex<File>, state: PathBuf, watch: Vec<PathBuf>, bursts: Mutex<HashMap<i32, VecDeque<Instant>>> }
+
+impl Ctx {
+    fn say(&self, what: &str, v: serde_json::Value) {
+        let t = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let line = json!({ "time": t, "event": what, "data": v });
+        println!("{line}");
+        let mut f = self.log.lock().unwrap();
+        // Keep the log bounded: this runs for months.
+        if f.metadata().is_ok_and(|m| m.len() > 1 << 20) { let _ = f.set_len(0); }
+        let _ = writeln!(f, "{line}");
+    }
+    fn act(&self, r: Report) {
+        let kept = if r.level == Level::Malicious { match self.vault.put(&r) { Ok(i) => Some(i.id), Err(e) => { self.say("error", json!({ "path": r.path, "error": e.to_string() })); None } } } else { None };
+        self.say("found", json!({ "path": r.path, "level": r.level, "name": r.name, "why": r.why, "quarantined": kept }));
+    }
+    fn written(&self, path: &Path, pid: i32) {
+        if !self.watch.iter().any(|w| path.starts_with(w)) { return; }
+        let Ok(f) = File::open(path) else { return };
+        self.burst(&f, path, pid);
+        if let Ok((l, Some(r))) = self.scan.quick(f, path) { if l > Level::Clean { self.act(r); } }
+    }
+    /// Ransomware rewrites many files as random-looking data in a hurry. Freeze it, ask the user later.
+    fn burst(&self, f: &File, path: &Path, pid: i32) {
+        const PACKED: &[&str] = &["zip", "gz", "jpg", "jpeg", "png", "webp", "mp4", "mkv", "mp3", "ogg", "apk", "pdf", "7z", "xz", "heic", "m4a", "gguf", "part", "tmp"];
+        if pid <= 1 || path.extension().is_some_and(|e| PACKED.contains(&&e.to_string_lossy().to_lowercase()[..])) { return; }
+        let mut b = vec![0; 16384];
+        let Ok(n) = (&*f).read(&mut b) else { return };
+        let _ = io::Seek::rewind(&mut &*f);
+        if n < 4096 || reef::entropy(&b[..n]) < 7.9 { return; }
+        let mut m = self.bursts.lock().unwrap();
+        m.retain(|_, q| q.back().is_some_and(|t| t.elapsed() < Duration::from_secs(10)));
+        let q = m.entry(pid).or_default();
+        q.push_back(Instant::now());
+        while q.front().is_some_and(|t| t.elapsed() > Duration::from_secs(10)) { q.pop_front(); }
+        if q.len() == 20 {
+            let exe = fs::read_link(format!("/proc/{pid}/exe")).unwrap_or_default();
+            // SAFETY: plain syscall.
+            unsafe { libc::kill(pid, libc::SIGSTOP) };
+            self.say("frozen", json!({ "pid": pid, "program": exe, "why": "It was scrambling many files very quickly, the way ransomware does." }));
+        }
+    }
+    fn status(&self, mode: &str) {
+        let (rules, prints) = self.scan.counts();
+        let _ = fs::write(self.state.join("status.json"), json!({ "mode": mode, "rules": rules, "fingerprints": prints, "pid": std::process::id(), "watching": self.watch }).to_string());
+        self.say("started", json!({ "mode": mode, "rules": rules, "fingerprints": prints }));
+    }
+}
+fn cstr(p: &Path) -> io::Result<CString> { CString::new(p.as_os_str().as_bytes()).map_err(io::Error::other) }
+fn check(r: i32) -> io::Result<i32> { if r < 0 { Err(io::Error::last_os_error()) } else { Ok(r) } }
+
+/// Ask the kernel to hold every program start on these filesystems until we answer.
+fn fanotify(mounts: &[PathBuf]) -> io::Result<OwnedFd> {
+    // SAFETY: plain syscalls with valid arguments; the descriptor is owned from here on.
+    unsafe {
+        let fd = OwnedFd::from_raw_fd(check(libc::fanotify_init(libc::FAN_CLASS_CONTENT | libc::FAN_CLOEXEC, (libc::O_RDONLY | libc::O_LARGEFILE | libc::O_CLOEXEC) as _))?);
+        for m in mounts { check(libc::fanotify_mark(fd.as_raw_fd(), libc::FAN_MARK_ADD | libc::FAN_MARK_FILESYSTEM, libc::FAN_OPEN_EXEC_PERM | libc::FAN_CLOSE_WRITE, libc::AT_FDCWD, cstr(m)?.as_ptr()))?; }
+        Ok(fd)
+    }
+}
+fn guard(c: &Ctx, fd: RawFd) -> io::Result<()> {
+    #[repr(align(8))] struct B([u8; 8192]);
+    let mut b = B([0; 8192]);
+    let me = std::process::id() as i32;
+    loop {
+        // SAFETY: the buffer is valid for its whole length.
+        let n = unsafe { libc::read(fd, b.0.as_mut_ptr() as _, b.0.len()) };
+        if n < 0 { let e = io::Error::last_os_error(); if matches!(e.raw_os_error(), Some(libc::EINTR | libc::EACCES | libc::ETXTBSY | libc::ENOENT | libc::EPERM)) { continue; } return Err(e); }
+        let mut at = 0;
+        while at + size_of::<libc::fanotify_event_metadata>() <= n as usize {
+            // SAFETY: the kernel wrote whole, aligned event records into the buffer.
+            let ev = unsafe { &*(b.0.as_ptr().add(at) as *const libc::fanotify_event_metadata) };
+            if ev.vers != libc::FANOTIFY_METADATA_VERSION { return Err(io::Error::other("kernel uses a different fanotify version")); }
+            if ev.event_len == 0 { break; }
+            at += ev.event_len as usize;
+            if ev.fd < 0 { continue; }
+            // SAFETY: the event hands us ownership of this descriptor.
+            let f = unsafe { File::from_raw_fd(ev.fd) };
+            let path = fs::read_link(format!("/proc/self/fd/{}", ev.fd)).unwrap_or_default();
+            if ev.mask & libc::FAN_OPEN_EXEC_PERM != 0 {
+                let verdict = if ev.pid == me { Ok((Level::Clean, None)) } else { f.try_clone().and_then(|f| c.scan.quick(f, &path)) };
+                // A file we cannot read is allowed: a broken scanner must never brick the phone.
+                let deny = matches!(verdict, Ok((Level::Malicious, _)));
+                let resp = libc::fanotify_response { fd: ev.fd, response: if deny { libc::FAN_DENY } else { libc::FAN_ALLOW } };
+                // SAFETY: writes one plain struct.
+                unsafe { libc::write(fd, &resp as *const _ as _, size_of::<libc::fanotify_response>()) };
+                if deny { c.say("blocked", json!({ "path": path, "pid": ev.pid })); if let Ok((_, Some(r))) = verdict { c.act(r); } }
+            } else if ev.pid != me { c.written(&path, ev.pid); }
+        }
+    }
+}
+
+/// Fallback for kernels without fanotify: watch the folders where files arrive.
+fn inotify(c: &Ctx) -> io::Result<()> {
+    // SAFETY: plain syscall; descriptor owned below.
+    let fd = unsafe { OwnedFd::from_raw_fd(check(libc::inotify_init1(libc::IN_CLOEXEC))?) };
+    let mut dirs: HashMap<i32, PathBuf> = HashMap::new();
+    let mask = libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_CREATE | libc::IN_DELETE_SELF;
+    let add = |dirs: &mut HashMap<i32, PathBuf>, root: &Path, scan: bool| {
+        let mut todo = vec![root.to_path_buf()];
+        while let Some(d) = todo.pop() {
+            let Ok(p) = cstr(&d) else { continue };
+            // SAFETY: valid C string.
+            let w = unsafe { libc::inotify_add_watch(fd.as_raw_fd(), p.as_ptr(), mask | libc::IN_ONLYDIR | libc::IN_DONT_FOLLOW) };
+            if w < 0 { continue; }
+            dirs.insert(w, d.clone());
+            for e in fs::read_dir(&d).into_iter().flatten().flatten() {
+                match e.file_type() { Ok(t) if t.is_dir() => todo.push(e.path()), Ok(t) if t.is_file() && scan => c.written(&e.path(), 0), _ => {} }
+            }
+        }
+    };
+    for w in &c.watch { add(&mut dirs, w, false); }
+    let mut f = File::from(fd.try_clone()?);
+    let mut b = vec![0u8; 65536];
+    loop {
+        let n = f.read(&mut b)?;
+        let mut i = 0;
+        while i + 16 <= n {
+            let g = |k: usize| u32::from_ne_bytes(b[i + k..i + k + 4].try_into().unwrap());
+            let (wd, m, len) = (g(0) as i32, g(4), g(12) as usize);
+            let name = b[i + 16..i + 16 + len].split(|&x| x == 0).next().unwrap_or(&[]).to_vec();
+            i += 16 + len;
+            if m & libc::IN_IGNORED != 0 { dirs.remove(&wd); continue; }
+            let Some(d) = dirs.get(&wd) else { continue };
+            let p = d.join(std::ffi::OsStr::from_bytes(&name));
+            if m & libc::IN_ISDIR != 0 { if m & (libc::IN_CREATE | libc::IN_MOVED_TO) != 0 { add(&mut dirs, &p, true); } }
+            else if m & (libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO) != 0 { c.written(&p, 0); }
+        }
+    }
+}
+
+fn main() {
+    if let Err(e) = run() { eprintln!("keel: {e}"); std::process::exit(1); }
+}
+fn run() -> io::Result<()> {
+    let a: Vec<String> = std::env::args().collect();
+    let all = |k: &str| -> Vec<PathBuf> { a.windows(2).filter(|w| w[0] == k).map(|w| w[1].clone().into()).collect() };
+    let once = all("--scan");
+    if !once.is_empty() {
+        let s = Scanner::new(None).map_err(io::Error::other)?;
+        let p = reef::Progress::default();
+        for r in s.scan_tree(&once, &p) { println!("{}", serde_json::to_string(&r)?); }
+        eprintln!("{} files, {} MB, {} unreadable", p.done.into_inner(), p.bytes.into_inner() >> 20, p.skipped.into_inner());
+        return Ok(());
+    }
+    let (state, watch, mounts) = (all("--state").pop().unwrap_or("/data/misc/keel".into()), all("--watch"), all("--mount"));
+    if watch.is_empty() { println!("keel --scan PATH\nkeel --watch DIR [--watch DIR] [--mount DIR] [--state DIR]"); return Ok(()); }
+    fs::create_dir_all(state.join("db"))?;
+    let c = Arc::new(Ctx { scan: Scanner::new(Some(&state.join("db"))).map_err(io::Error::other)?, vault: Vault::open(&state.join("vault"))?, log: Mutex::new(File::options().create(true).append(true).open(state.join("events.jsonl"))?), state, watch, bursts: Default::default() });
+    if !mounts.is_empty() {
+        match fanotify(&mounts) {
+            Ok(fd) => {
+                c.status("kernel");
+                // Several readers, so one large file cannot hold up every other program start.
+                let hs: Vec<_> = (0..4).map(|_| { let (c, fd) = (c.clone(), fd.as_raw_fd()); std::thread::spawn(move || guard(&c, fd)) }).collect();
+                for h in hs { h.join().map_err(|_| io::Error::other("guard thread died"))??; }
+                return Ok(());
+            }
+            Err(e) => c.say("fallback", json!({ "why": format!("this kernel cannot hold program starts: {e}") })),
+        }
+    }
+    c.status("watch");
+    inotify(&c)
+}
