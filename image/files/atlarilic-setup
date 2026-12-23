@@ -1,8 +1,8 @@
 #!/system/bin/sh
 # Runs once per system version, on the first start. Everything here can be changed later in Settings or Helm.
-done=/data/misc/keel/setup-$(getprop ro.atlarilic.version)
+done=/data/keel/setup-$(getprop ro.atlarilic.version)
 [ -e "$done" ] && exit 0
-log() { echo "$*" >> /data/misc/keel/setup.log; }
+log() { echo "$*" >> /data/keel/setup.log; }
 # Android's services may not write to our log, so the answer comes back through a pipe first.
 try() { answer=$("$@" 2>&1 < /dev/null) || log "failed: $*"; [ -z "$answer" ] || log "$answer"; }
 P=com.expstudio.atlarilic

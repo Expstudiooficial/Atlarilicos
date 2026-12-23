@@ -1,0 +1,8 @@
+<resources>
+    <!-- Floating windows with a title bar that move, resize, snap and minimise. Android ships them switched off on phones. -->
+    <bool name="config_isDesktopModeSupported">true</bool>
+    <bool name="config_canInternalDisplayHostDesktops">true</bool>
+    <bool name="config_freeformWindowManagement">true</bool>
+    <bool name="config_supportsMultiWindow">true</bool>
+    <bool name="config_supportsSplitScreenMultiWindow">true</bool>
+</resources>

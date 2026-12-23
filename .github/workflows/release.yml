@@ -1,0 +1,37 @@
+name: Release
+# Runs only when someone presses "Run workflow" on the Actions page.
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Version to publish", default: "v1.0", required: true }
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env: { TAG: "${{ inputs.tag }}", GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -q && sudo apt-get install -y -q attr secilc erofs-utils e2fsprogs rsync xz-utils gcc-mingw-w64-x86-64
+          sudo pip3 install --break-system-packages -q fonttools==4.69.1 pillow
+          rustup target add aarch64-linux-android x86_64-linux-android aarch64-unknown-linux-musl x86_64-unknown-linux-musl x86_64-pc-windows-gnu
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+          echo "bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531  /tmp/gradle.zip" | sha256sum -c
+          sudo unzip -q /tmp/gradle.zip -d /opt && echo "GRADLE=/opt/gradle-8.14.3/bin/gradle" >> "$GITHUB_ENV"
+      - name: Test
+        run: cargo test --release -q
+      - name: Signing key
+        env: { KEY: "${{ secrets.ATLARILIC_KEYSTORE_BASE64 }}", PASS: "${{ secrets.ATLARILIC_KEYSTORE_PASSWORD }}" }
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/key.jks"
+            { echo "ATLARILIC_KEYSTORE=$RUNNER_TEMP/key.jks"; echo "ATLARILIC_KEYSTORE_PASSWORD=$PASS"; } >> "$GITHUB_ENV"
+          else echo "::warning::No signing key is saved in this repository's secrets, so this release gets its own."; fi
+      - name: Build
+        run: tools/release.sh "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"
+      - name: Publish
+        run: gh release create "$TAG" out/release/* --target "$GITHUB_SHA" --title "Atlarilic OS ${TAG#v}" --notes-file .github/release-notes.md

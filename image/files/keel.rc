@@ -1,6 +1,6 @@
 on post-fs-data
-    mkdir /data/misc/keel 0755 root system
-    mkdir /data/misc/keel/ask 0733 root system
+    mkdir /data/keel 0755 root system
+    mkdir /data/keel/ask 0733 root system
 
 # Shared storage can be read only after the first unlock.
 on property:sys.user.0.ce_available=true
@@ -9,7 +9,7 @@ on property:sys.user.0.ce_available=true
 on property:sys.boot_completed=1
     start atlarilic_setup
 
-service keel /system/bin/keel --state /data/misc/keel --watch /data/media/0 --watch /data/app --mount /data
+service keel /system/bin/keel --state /data/keel --watch /data/media/0 --watch /data/app --mount /data
     class late_start
     user root
     group root system media_rw

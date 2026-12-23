@@ -71,6 +71,12 @@ put 644 system_file image/files/default-permissions.xml "$S/etc/default-permissi
 put 644 system_file image/files/started.xml "$S/etc/sysconfig/atlarilic.xml"
 python3 image/art.py "$work"; put 644 system_file "$work/bootanimation.zip" "$S/media/bootanimation.zip"; dirs "$S/media"
 put 644 system_file "$work/wallpaper.png" "$S/product/media/wallpaper.png"
+# Android settings that only a system overlay can change.
+A=$(ls -d "${ANDROID_HOME:?Point ANDROID_HOME to the Android SDK}"/build-tools/* | sort -V | tail -1)
+"$A/aapt2" compile --dir image/overlay/res -o "$work/overlay.zip"
+"$A/aapt2" link -o "$work/overlay.apk" --manifest image/overlay/AndroidManifest.xml -I "$S/framework/framework-res.apk" --min-sdk-version 37 --target-sdk-version 37 "$work/overlay.zip"
+"$A/apksigner" sign --ks "${ATLARILIC_KEYSTORE:?No signing key}" --ks-pass env:ATLARILIC_KEYSTORE_PASSWORD "$work/overlay.apk"
+put 644 system_file "$work/overlay.apk" "$S/product/overlay/AtlarilicSystem.apk"
 if [ -n "$gapps" ]; then
   say "Adding your Google package"; mkdir "$work/gapps"; unzip -q "$gapps" 'system/*' -d "$work/gapps"
   find "$work/gapps/system" -type f | while read -r f; do put 644 system_file "$f" "$S/${f#"$work/gapps/system/"}"; done
@@ -78,7 +84,7 @@ fi
 
 say "Security policy"
 P=$S/etc/selinux; cat image/files/keel.cil >> "$P/plat_sepolicy.cil"
-printf '%s\n' '/system/bin/keel	u:object_r:keel_exec:s0' '/system/bin/atlarilic-setup	u:object_r:atlarilic_setup_exec:s0' '/data/misc/keel(/.*)?	u:object_r:keel_data_file:s0' '/data/misc/keel/ask(/.*)?	u:object_r:keel_ask_file:s0' >> "$P/plat_file_contexts"
+printf '%s\n' '/system/bin/keel	u:object_r:keel_exec:s0' '/system/bin/atlarilic-setup	u:object_r:atlarilic_setup_exec:s0' '/data/keel(/.*)?	u:object_r:keel_data_file:s0' '/data/keel/ask(/.*)?	u:object_r:keel_ask_file:s0' >> "$P/plat_file_contexts"
 map=$(ls "$P/mapping" | grep -E '^[0-9.]+\.cil$' | sort -V | tail -1)
 # A new fingerprint makes the phone rebuild its policy instead of using the vendor's ready-made one.
 cat "$P/plat_sepolicy.cil" "$P/mapping/$map" | sha256sum | cut -d' ' -f1 > "$work/sum"; put 644 system_file "$work/sum" "$P/plat_sepolicy_and_mapping.sha256"

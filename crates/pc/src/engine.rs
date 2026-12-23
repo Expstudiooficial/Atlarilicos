@@ -5,7 +5,7 @@ use std::{fs::{self, File}, io::{self, Read}, path::{Path, PathBuf}, process::{C
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const GOOGLE: &str = "https://dl.google.com/android/repository/";
-const RELEASE: &str = "https://github.com/expstudiooficial/Atlarilic-OS/releases/download/v1.0/";
+const RELEASE: &str = match option_env!("ATLARILIC_RELEASE_URL") { Some(u) => u, None => "https://github.com/expstudiooficial/Atlarilic-OS/releases/download/v1.0/" };
 /// Set when the program is built for a release, so it accepts only that exact system.
 const IMAGE_SHA256: Option<&str> = option_env!("ATLARILIC_IMAGE_SHA256");
 const IMAGE_SIZE: Option<&str> = option_env!("ATLARILIC_IMAGE_SIZE");

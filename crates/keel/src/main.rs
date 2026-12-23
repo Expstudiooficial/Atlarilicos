@@ -197,7 +197,7 @@ fn run() -> io::Result<()> {
         eprintln!("{} files, {} MB, {} unreadable", p.done.into_inner(), p.bytes.into_inner() >> 20, p.skipped.into_inner());
         return Ok(());
     }
-    let (state, watch, mounts) = (all("--state").pop().unwrap_or("/data/misc/keel".into()), all("--watch"), all("--mount"));
+    let (state, watch, mounts) = (all("--state").pop().unwrap_or("/data/keel".into()), all("--watch"), all("--mount"));
     if watch.is_empty() { println!("keel --scan PATH\nkeel --watch DIR [--watch DIR] [--mount DIR] [--state DIR]"); return Ok(()); }
     fs::create_dir_all(state.join("db"))?;
     let hook = hook::Hook::new(); let why = hook.as_ref().err().map(|e| e.to_string());

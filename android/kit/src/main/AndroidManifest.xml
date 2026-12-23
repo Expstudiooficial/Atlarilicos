@@ -1,1 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Every Atlarilic app reads its colours from Shore. -->
+    <queries><provider android:authorities="com.expstudio.atlarilic.shore.theme"/></queries>
+</manifest>

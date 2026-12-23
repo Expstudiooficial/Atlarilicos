@@ -83,7 +83,7 @@ class Main : Activity() {
 
 /** One folder on screen. Two of them sit side by side on wide screens. */
 class Pane(private val a: Main, private val n: Int, var dir: String) : LinearLayout(a) {
-    private val l = Pearl.look; private val list = ListView(a); private val head = LinearLayout(a); private val foot = LinearLayout(a); private var items: List<JSONObject> = emptyList(); private val sel = LinkedHashSet<String>(); private var found = false; private var gen = 0
+    private val l = Pearl.look; private val list = ListView(a); private val head = LinearLayout(a); private val foot = LinearLayout(a); private var items: List<JSONObject> = emptyList(); private val sel = LinkedHashSet<String>(); private var found = false; private var gen = 0; private var ready = false
     private val cols get() = if (P.s("view") == "grid") P.i("grid_cols") else 1
     private val ad: BaseAdapter = object : BaseAdapter() {
         override fun getCount() = (items.size + cols - 1) / cols; override fun getItem(i: Int) = i; override fun getItemId(i: Int) = i.toLong(); override fun isEnabled(i: Int) = false
@@ -96,11 +96,11 @@ class Pane(private val a: Main, private val n: Int, var dir: String) : LinearLay
         addView(list, LayoutParams(-1, 0, 1f)); foot.gravity = Gravity.CENTER_VERTICAL; addView(foot)
         setOnDragListener { _, e -> drop(e, dir) }
     }
-    fun go(d: String) { sel.clear(); found = false; dir = d; if (n == 0) P.save("dir", d); load(); list.setSelection(0) }
+    fun go(d: String) { sel.clear(); found = false; ready = false; items = emptyList(); dir = d; draw(); if (n == 0) P.save("dir", d); load(); list.setSelection(0) }
     fun back(): Boolean { if (sel.isNotEmpty()) { sel.clear(); draw(); return true }; if (found) { found = false; load(); return true }; if (dir == a.home || dir == "/") return false; go(File(dir).parent ?: "/"); return true }
     fun load() {
-        if (found) return; val g = ++gen; val v = mapOf("sort" to P.s("sort"), "desc" to P.b("desc"), "hidden" to P.b("hidden"), "mixed" to P.b("mixed")); val d = dir
-        Native.run({ Native.arr("harbor.list", "path" to d, "view" to v).objects() }, { if (g == gen) { items = emptyList(); draw(); a.note(it) } }) { if (g == gen) { items = it; sel.retainAll(it.map { x -> x.getString("path") }.toSet()); draw() } }
+        if (found) return; if (head.childCount == 0) draw(); val g = ++gen; val v = mapOf("sort" to P.s("sort"), "desc" to P.b("desc"), "hidden" to P.b("hidden"), "mixed" to P.b("mixed")); val d = dir
+        Native.run({ Native.arr("harbor.list", "path" to d, "view" to v).objects() }, { if (g == gen) { ready = true; items = emptyList(); draw(); a.note(it) } }) { if (g == gen) { ready = true; items = it; sel.retainAll(it.map { x -> x.getString("path") }.toSet()); draw() } }
     }
     private fun draw() {
         head.removeAllViews(); a.touch(this)
@@ -117,7 +117,7 @@ class Pane(private val a: Main, private val n: Int, var dir: String) : LinearLay
             if (dir == a.home) { File("/storage").listFiles()?.filter { it.name.contains('-') && it.canRead() }?.forEach { chip("Card ${it.name}", it.path) }; stars().filter { File(it).exists() }.forEach { chip("★ ${File(it).name}", it) } }
             head.addView(scroll, LayoutParams(-1, -2).apply { bottomMargin = a.dp(6) }); scroll.post { scroll.fullScroll(FOCUS_RIGHT) }
         }
-        if (items.isEmpty()) head.addView(a.label(if (found) "Nothing matches." else "This folder is empty. Drop files here or use the menu to add some.", 15f, l.muted).apply { setPadding(a.dp(8), a.dp(24), a.dp(8), 0) })
+        if (items.isEmpty()) head.addView(a.label(if (!ready) "Opening…" else if (found) "Nothing matches." else "This folder is empty. Drop files here or use the menu to add some.", 15f, l.muted).apply { setPadding(a.dp(8), a.dp(24), a.dp(8), 0) })
         foot.removeAllViews()
         if (sel.isNotEmpty()) { fun b(i: Int, t: String, k: String) = foot.addView(a.iconButton(i, t) { act(k, sel.toList()) }, LayoutParams(0, a.dp(56), 1f))
             b(R.drawable.ic_copy, "Copy", "f_copy"); b(R.drawable.ic_cut, "Move", "f_cut"); b(R.drawable.ic_share, "Send", "f_share"); b(R.drawable.ic_trash, "Move to trash", "f_trash"); foot.addView(a.iconButton(R.drawable.ic_more, "More") { sheet(sel.toList()) }, LayoutParams(0, a.dp(56), 1f)) }
