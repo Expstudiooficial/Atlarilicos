@@ -1,0 +1,2 @@
+-keep class com.expstudio.atlarilic.kit.Native { native <methods>; }
+-dontwarn kotlin.**

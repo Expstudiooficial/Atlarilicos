@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.BIND_APPWIDGET"/>
+    <application android:label="Shore" android:icon="@mipmap/icon_shore" android:theme="@style/Home" android:enableOnBackInvokedCallback="true" android:resizeableActivity="true" android:allowBackup="true">
+        <activity android:name=".Home" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true" android:clearTaskOnLaunch="true" android:taskAffinity="" android:windowSoftInputMode="adjustNothing"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+        </activity>
+        <activity android:name=".Helm" android:exported="true" android:label="Helm" android:icon="@mipmap/icon_helm" android:theme="@style/Screen" android:taskAffinity="com.expstudio.atlarilic.helm">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+        <activity android:name=".Setup" android:exported="false" android:label="Welcome" android:theme="@style/Screen"/>
+        <provider android:name=".Theme" android:authorities="com.expstudio.atlarilic.shore.theme" android:exported="true"/>
+        <service android:name=".Hands" android:exported="true" android:label="Shore gestures" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/hands"/>
+        </service>
+        <service android:name=".Badges" android:exported="true" android:label="Shore notification badges" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+        </service>
+    </application>
+</manifest>

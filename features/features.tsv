@@ -1,0 +1,173 @@
+# app	group	key	type	default	options	title
+shore	Colour and surface	theme	pick	auto	auto|light|dark|timed	Light or dark
+shore	Colour and surface	night_from	int	21	0..23	Dark from this hour
+shore	Colour and surface	night_to	int	7	0..23	Light from this hour
+shore	Colour and surface	accent	color	#0B6E78		Accent colour
+shore	Colour and surface	accent_wall	bool	false		Take the accent from the wallpaper
+shore	Colour and surface	tint	int	0	0..100	Tint surfaces with the accent
+shore	Colour and surface	contrast	int	0	0..100	Extra contrast
+shore	Colour and surface	radius	int	22	0..36	Corner roundness
+shore	Colour and surface	shimmer	int	60	0..100	Pearl edge strength
+shore	Colour and surface	shimmer_width	int	2	1..5	Pearl edge width
+shore	Colour and surface	tilt	bool	true		Edge moves as the phone tilts
+shore	Colour and surface	press	int	6	0..14	How far things press in
+shore	Text and motion	font	pick	plain	plain|rounded|serif|mono|condensed	Typeface
+shore	Text and motion	bold	bool	false		Bold text everywhere
+shore	Text and motion	text_scale	int	100	80..150	Text size
+shore	Text and motion	motion	int	100	0..200	Animation speed
+shore	Text and motion	bounce	int	40	0..100	Springiness
+shore	Text and motion	haptics	pick	light	off|light|strong	Touch feedback
+shore	Wallpaper	wall	pick	pearl	pearl|tide|stars|gradient|solid|photo|system	Wallpaper
+shore	Wallpaper	wall_color	color	#EAF3F2		First colour
+shore	Wallpaper	wall_color2	color	#BFDDD9		Second colour
+shore	Wallpaper	wall_speed	int	40	0..100	Movement speed
+shore	Wallpaper	wall_move	bool	true		Shift with the pages
+shore	Wallpaper	wall_dim	int	0	0..70	Dim the wallpaper
+shore	Wallpaper	wall_daily	bool	false		New colours every day
+shore	Home screen grid	cols	int	4	3..8	Columns
+shore	Home screen grid	rows	int	6	4..10	Rows
+shore	Home screen grid	pad_x	int	8	0..40	Side margins
+shore	Home screen grid	pad_y	int	4	0..40	Top and bottom margins
+shore	Home screen grid	home_page	int	1	1..9	Which page is home
+shore	Home screen grid	infinite	bool	false		Pages go round in a loop
+shore	Home screen grid	page_fx	pick	slide	slide|fade|stack|zoom|cube|flip|carousel	Page turn
+shore	Home screen grid	dots	pick	dots	dots|line|numbers|none	Page marker
+shore	Home screen grid	dots_top	bool	false		Page marker at the top
+shore	Home screen grid	lock_board	bool	false		Lock the layout
+shore	Home screen grid	auto_add	bool	false		Put new apps on the home screen
+shore	Home screen grid	turn	pick	free	free|portrait|landscape	Rotation
+shore	Home screen grid	hide_status	bool	false		Hide the status bar
+shore	Home screen grid	hide_nav	bool	false		Hide the navigation bar
+shore	Icons	icon_shape	pick	pebble	circle|pebble|squircle|rounded|square|shell|flower|hexagon|octagon|diamond|drop|shield|leaf|gem	Shape
+shore	Icons	icon_corner	int	40	0..100	Corner of the rounded shape
+shore	Icons	icon_skin	pick	original	original|pearl|tinted|mono|outline	Style
+shore	Icons	icon_size	int	56	36..88	Size
+shore	Icons	icon_inset	int	0	0..20	Shrink the picture
+shore	Icons	icon_shadow	int	25	0..100	Shadow
+shore	Icons	icon_rim	bool	true		Pearl edge on icons
+shore	Icons	icon_fade	bool	false		Fade apps unused for a month
+shore	Icons	icon_new	bool	true		Mark new apps
+shore	Names and badges	label	bool	true		Show names
+shore	Names and badges	label_size	int	12	8..18	Name size
+shore	Names and badges	label_lines	int	1	1..2	Lines per name
+shore	Names and badges	label_case	pick	as is	as is|lower|upper	Letter case
+shore	Names and badges	label_shadow	bool	false		Shadow behind names
+shore	Names and badges	badge	pick	number	none|dot|number	Notification badge
+shore	Names and badges	badge_side	pick	right	left|right	Badge side
+shore	Names and badges	badge_color	color	#D9573B		Badge colour
+shore	Clock and facts	glance	bool	true		Show the clock area
+shore	Clock and facts	glance_style	pick	big	big|minimal|stack|words|analog	Clock style
+shore	Clock and facts	glance_size	int	72	36..120	Clock size
+shore	Clock and facts	glance_align	pick	left	left|centre|right	Alignment
+shore	Clock and facts	glance_24	pick	auto	auto|12|24	Hours
+shore	Clock and facts	glance_seconds	bool	false		Show seconds
+shore	Clock and facts	glance_date	bool	true		Date
+shore	Clock and facts	glance_battery	bool	true		Battery
+shore	Clock and facts	glance_storage	bool	false		Free storage
+shore	Clock and facts	glance_alarm	bool	true		Next alarm
+shore	Clock and facts	glance_greet	bool	false		Greeting
+shore	Clock and facts	glance_name	text			Your name
+shore	Clock and facts	glance_zone	text			Second time zone, like Asia/Tokyo
+shore	Dock	dock	bool	true		Show the dock
+shore	Dock	dock_slots	int	5	3..8	Places
+shore	Dock	dock_icon	int	52	36..80	Icon size
+shore	Dock	dock_style	pick	pearl	pearl|line|none	Background
+shore	Dock	dock_radius	int	30	0..44	Roundness
+shore	Dock	dock_margin	int	14	0..40	Space around it
+shore	Dock	dock_label	bool	false		Names in the dock
+shore	Dock	dock_guess	bool	true		Fill empty places with apps you use most
+shore	Dock	dock_search	bool	false		Search bar above the dock
+shore	Folders	folder_look	pick	grid	grid|stack|fan	Folder icon
+shore	Folders	folder_cols	int	4	2..5	Columns inside
+shore	Folders	folder_open	pick	spring	spring|fade	Opening motion
+shore	Folders	folder_first	bool	false		Tap opens the first app
+shore	Folders	folder_close	bool	true		Close after opening an app
+shore	Folders	folder_name	bool	true		Name new folders by what is inside
+shore	App drawer	drawer_style	pick	grid	grid|list|groups	Layout
+shore	App drawer	drawer_cols	int	4	3..8	Columns
+shore	App drawer	drawer_icon	int	52	32..80	Icon size
+shore	App drawer	drawer_label	bool	true		Names
+shore	App drawer	drawer_sort	pick	name	name|most used|recent|newest|colour|reverse	Order
+shore	App drawer	drawer_letters	bool	false		Letter headings
+shore	App drawer	drawer_index	bool	true		Letter strip at the side
+shore	App drawer	drawer_often	bool	true		Row of apps you use most
+shore	App drawer	drawer_solid	int	100	60..100	Background solidity
+shore	App drawer	drawer_top	bool	true		Search box at the top
+shore	App drawer	drawer_keys	bool	false		Open the keyboard straight away
+shore	App drawer	drawer_pull	bool	true		Pull down to close
+shore	App drawer	drawer_close	bool	true		Close after opening an app
+shore	Search	find_sum	bool	true		Work out sums and conversions
+shore	Search	find_settings	bool	true		Find phone settings
+shore	Search	find_helm	bool	true		Find Helm options
+shore	Search	find_store	bool	true		Offer the app store
+shore	Search	find_web	bool	true		Offer a web search
+shore	Search	find_engine	pick	duckduckgo	duckduckgo|google|brave|startpage|wikipedia	Web search with
+shore	Search	find_enter	bool	true		Enter opens the first result
+shore	Search	find_history	bool	false		Remember searches
+shore	Gestures	g_up	pick	a_drawer	@	Swipe up
+shore	Gestures	g_down	pick	a_notifications	@	Swipe down
+shore	Gestures	g_up2	pick	a_recents	@	Swipe up with two fingers
+shore	Gestures	g_down2	pick	a_quick	@	Swipe down with two fingers
+shore	Gestures	g_double	pick	a_lock	@	Double tap
+shore	Gestures	g_long	pick	a_menu	a_menu|@	Press and hold empty space
+shore	Gestures	g_pinch	pick	a_next_look	@	Pinch in
+shore	Gestures	g_spread	pick	a_helm	@	Spread out
+shore	Gestures	g_dock_up	pick	a_search	@	Swipe up on the dock
+shore	Gestures	g_home	pick	a_search	@	Home button when already home
+shore	Gestures	g_clock	pick	a_none	@	Tap the clock
+shore	Gestures	g_first	pick	a_fathom	@	Swipe past the first page
+shore	Multitasking	float_on	bool	false		Open every app in a floating window
+shore	Multitasking	float_w	int	86	40..100	Floating window width
+shore	Multitasking	float_h	int	62	30..95	Floating window height
+shore	Multitasking	float_cascade	bool	true		Step new windows aside
+shore	Multitasking	pair_layout	pick	tiles	tiles|split|cascade	App group layout
+shore	Multitasking	panel	bool	true		Side panel in every app
+shore	Multitasking	panel_side	pick	right	left|right	Panel side
+shore	Multitasking	panel_y	int	30	5..80	Panel height on screen
+shore	Multitasking	panel_size	int	110	50..260	Handle length
+shore	Multitasking	panel_alpha	int	45	10..100	Handle visibility
+shore	Multitasking	panel_apps	pick	recent	recent|often|dock	Apps in the panel
+shore	Focus and safety	focus	bool	false		Focus hours: only chosen apps open
+shore	Focus and safety	focus_from	int	22	0..23	Focus from this hour
+shore	Focus and safety	focus_to	int	7	0..23	Focus until this hour
+shore	Focus and safety	kids	bool	false		Kid mode: show only chosen apps
+shore	Focus and safety	pin	text			PIN for locked apps
+shore	Gesture action	a_none	act			Nothing
+shore	Gesture action	a_drawer	act			Open all apps
+shore	Gesture action	a_search	act			Search
+shore	Gesture action	a_helm	act			Open Helm
+shore	Gesture action	a_home_page	act			Go to the home page
+shore	Gesture action	a_notifications	act			Notifications
+shore	Gesture action	a_quick	act			Quick settings
+shore	Gesture action	a_recents	act			Recent apps
+shore	Gesture action	a_lock	act			Lock the screen
+shore	Gesture action	a_screenshot	act			Take a screenshot
+shore	Gesture action	a_power	act			Power menu
+shore	Gesture action	a_flash	act			Flashlight
+shore	Gesture action	a_silent	act			Sound or vibrate
+shore	Gesture action	a_volume	act			Volume slider
+shore	Gesture action	a_dark	act			Switch light and dark
+shore	Gesture action	a_surprise	act			Surprise look
+shore	Gesture action	a_next_look	act			Next look
+shore	Gesture action	a_last_app	act			Open the last app
+shore	Gesture action	a_float_last	act			Float the last app
+shore	Gesture action	a_fathom	act			Ask Fathom
+shore	Gesture action	a_console	act			Open PyCmd
+shore	Gesture action	a_lock_board	act			Lock the layout
+shore	Gesture action	a_wifi	act			Internet panel
+shore	Gesture action	a_menu	act			Home screen menu
+shore	App menu	x_float	act			Open in a floating window
+shore	App menu	x_split	act			Open beside the last app
+shore	App menu	x_add	act			Add to the home screen
+shore	App menu	x_folder	act			Start a folder
+shore	App menu	x_rename	act			Rename
+shore	App menu	x_skin	act			Change the icon style
+shore	App menu	x_color	act			Change the icon colour
+shore	App menu	x_hide	act		Stop hiding	Hide
+shore	App menu	x_lock	act		Remove the PIN lock	Lock with a PIN
+shore	App menu	x_limit	act			Limit opens per day
+shore	App menu	x_note	act			Add search words
+shore	App menu	x_info	act			App info
+shore	App menu	x_share	act			Share the name
+shore	App menu	x_remove	act			Remove from the home screen
+shore	App menu	x_uninstall	act			Uninstall

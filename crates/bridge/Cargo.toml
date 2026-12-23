@@ -1,0 +1,30 @@
+[package]
+name = "bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Each app ships only the engine it uses.
+[features]
+default = ["shore", "harbor", "reef", "tide", "fathom", "beacon"]
+shore = ["dep:shore"]
+harbor = ["dep:harbor", "dep:zipkit"]
+reef = ["dep:reef"]
+tide = ["dep:tide", "dep:harbor"]
+fathom = ["dep:fathom", "dep:beacon"]
+beacon = ["dep:beacon"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni-sys.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+shore = { path = "../shore", optional = true }
+harbor = { path = "../harbor", optional = true }
+zipkit = { path = "../zipkit", optional = true }
+reef = { path = "../reef", optional = true }
+tide = { path = "../tide", optional = true }
+fathom = { path = "../fathom", optional = true }
+beacon = { path = "../beacon", optional = true }

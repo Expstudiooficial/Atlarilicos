@@ -1,0 +1,9 @@
+<resources>
+    <style name="Screen" parent="android:Theme.DeviceDefault.Light.NoActionBar"/>
+    <style name="Home" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+    <string name="hands_about">Lets Shore open notifications and recent apps, lock the screen and show the side panel. It does not read what is on your screen.</string>
+</resources>
