@@ -18,7 +18,7 @@ A phone system built on Android 17, by Exp_Studio. White, calm, and changeable d
 
 ## Try it on a Windows PC
 
-Download `AtlarilicOS.exe` from [Releases](../../releases) and open it. It gets the rest by itself (about 2.5 GB, 12 GB of free space) and starts the phone in a window. You need 64-bit Windows 10 or 11 with an Intel or AMD processor. If Windows' virtual machine support is off, the program offers to turn it on.
+Download `AtlarilicOS.exe` from [Releases](../../releases) and open it. It gets the rest by itself (about 2.5 GB, 16 GB of free space) and starts the phone in a window. You need 64-bit Windows 10 or 11 with an Intel or AMD processor. If Windows' virtual machine support is off, the program offers to turn it on.
 
 Windows may warn that the program is from an unknown publisher, because it is not signed with a paid certificate.
 

@@ -19,7 +19,7 @@ case $abi in
   *) echo "Unknown phone type $abi"; exit 2;; esac
 say() { echo "[$(date +%T)] $*"; }
 mkdir -p "$out" "$cache"; out=$(realpath "$out"); cache=$(realpath "$cache"); work=$(mktemp -d "$out/work.XXXX"); mkdir "$work"/{base,new,pycmd}
-cleanup() { mountpoint -q "$work/base" && umount "$work/base"; mountpoint -q "$work/new" && umount "$work/new"; rm -rf --one-file-system "$work"; }
+cleanup() { mountpoint -q "$work/base" && umount "$work/base"; mountpoint -q "$work/new" && umount "$work/new"; mountpoint -q "$work/fit" && umount "$work/fit"; rm -rf --one-file-system "$work"; }
 trap cleanup EXIT
 
 say "Getting Android"
@@ -37,9 +37,9 @@ unzip -q "$work/pycmd/PyCmd.apk" "lib/$lib/*" -d "$work/pycmd"
 
 say "Unpacking"
 mount -o loop,ro "$work/system.img" "$work/base"
-truncate -s 5G "$work/new.img"
+room=400; [ -z "$gapps" ] || room=2900; truncate -s "$(($(du -sm "$work/base" | cut -f1) + room))M" "$work/new.img"
 # Only features that old phone kernels know too.
-mkfs.ext4 -q -b 4096 -I 256 -m 0 -O ^has_journal,^metadata_csum,^64bit,^orphan_file,^resize_inode -E lazy_itable_init=0 -L / -M / "$work/new.img"
+mkfs.ext4 -q -b 4096 -I 256 -m 0 -N 16000 -O ^has_journal,^metadata_csum,^64bit,^orphan_file,^resize_inode -E lazy_itable_init=0 -L / -M / "$work/new.img"
 mount -o loop "$work/new.img" "$work/new"
 N=$work/new; S=$N/system
 # Apps that Atlarilic replaces or that nobody needs.
@@ -106,8 +106,17 @@ P
 [ $abi != x86_64 ] || printf 'ro.hw_timeout_multiplier=10\n' >> "$B"
 [ -z "$open" ] || printf 'ro.adb.secure=0\npersist.sys.usb.config=adb\n' >> "$B"
 
+# Editing a file in place drops its label.
+setfattr -n security.selinux -v u:object_r:system_file:s0 "$S/build.prop" "$S/product/etc/build.prop"
+bare=$(find "$N" -mindepth 1 ! -name lost+found -print0 | xargs -0 getfattr -h -n security.selinux 2>&1 > /dev/null | grep 'No such' || true); [ -z "$bare" ] || { echo "Files without a security label: $bare"; exit 1; }
+
 say "Packing"
 name=$out/atlarilic-$VERSION-$abi.img; rm -f "$name"
 if [ "$fs" = erofs ]; then mkfs.erofs -zlz4hc -C65536 -T1230768000 --mount-point=/ "$name" "$N" > /dev/null
-else umount "$N"; e2fsck -fyq "$work/new.img" > /dev/null || [ $? -le 1 ]; resize2fs -M "$work/new.img" 2>/dev/null; e2fsck -fnq "$work/new.img" > /dev/null; mv "$work/new.img" "$name"; fi
+else
+  # ext4 images shrink badly, so the files move once more into one that fits them exactly.
+  mb=$(($(stat -f -c '(%b - %f) * %S / 1048576 + 32' "$N"))); rm -rf "$N/lost+found"; mkdir "$work/fit"
+  truncate -s "${mb}M" "$name"; mkfs.ext4 -q -b 4096 -I 256 -m 0 -N 8000 -O ^has_journal,^metadata_csum,^64bit,^orphan_file,^resize_inode -E lazy_itable_init=0 -L / -M / "$name"
+  mount -o loop "$name" "$work/fit"; rsync -aHAX --exclude=/lost+found "$N/" "$work/fit/"; umount "$work/fit"; e2fsck -fy "$name" > /dev/null || [ $? -le 1 ]
+fi
 say "Done: $name, $(($(stat -c %s "$name") >> 20)) MB, PyCmd $pver, was $(($(stat -c %s "$work/system.img") >> 20)) MB"

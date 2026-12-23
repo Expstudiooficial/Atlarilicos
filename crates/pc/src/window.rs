@@ -63,7 +63,7 @@ unsafe fn paint(h: HWND, a: &App) { unsafe {
     let mid = DT_CENTER | DT_WORDBREAK; let one = DT_CENTER | DT_SINGLELINE | DT_VCENTER;
     text(mem, a.fonts[0], INK, "Atlarilic OS", (0.0, 172.0, W, 44.0), s, one);
     let (head, body) = match &page {
-        Page::Welcome => ("The whole phone, in a window".to_string(), "This downloads about 2.5 GB and needs 12 GB of free space.\n\nThe emulator and base parts come from Google. By installing, you accept Google's Android SDK licence.".to_string()),
+        Page::Welcome => ("The whole phone, in a window".to_string(), "This downloads about 2.5 GB and needs 16 GB of free space.\n\nThe emulator and base parts come from Google. By installing, you accept Google's Android SDK licence.".to_string()),
         Page::Work => (v.line.clone(), String::new()), Page::Slow(_) => ("Windows is missing a feature".into(), "Phones in a window need the Windows Hypervisor Platform, which is off on this computer. Turning it on needs your permission and one restart.\n\nIf it is already on, switch on virtualization in the computer's BIOS.".into()),
         Page::Starting => ("Starting your phone".into(), String::new()), Page::Restart => ("Restart Windows".into(), "The feature is on. Restart Windows, then open Atlarilic OS again.".into()), Page::Failed(e) => ("That did not work".into(), e.clone()) };
     let l = if matches!(page, Page::Work | Page::Starting) { 288.0 } else { 224.0 }; text(mem, a.fonts[1], INK, &head, (30.0, l, W - 60.0, 32.0), s, one);

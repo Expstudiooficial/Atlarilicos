@@ -199,7 +199,11 @@ fn run() -> io::Result<()> {
     }
     let (state, watch, mounts) = (all("--state").pop().unwrap_or("/data/keel".into()), all("--watch"), all("--mount"));
     if watch.is_empty() { println!("keel --scan PATH\nkeel --watch DIR [--watch DIR] [--mount DIR] [--state DIR]"); return Ok(()); }
-    fs::create_dir_all(state.join("db"))?;
+    // Android starts services with a private file mode, but Reef has to read the status and the log. Quarantine stays closed.
+    // SAFETY: plain syscall.
+    unsafe { libc::umask(0o022) };
+    fs::create_dir_all(state.join("db"))?; fs::create_dir_all(state.join("vault"))?;
+    fs::set_permissions(state.join("vault"), std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
     let hook = hook::Hook::new(); let why = hook.as_ref().err().map(|e| e.to_string());
     let c = Arc::new(Ctx { hook: hook.ok(), blocked: Default::default(), scan: Scanner::new(Some(&state.join("db"))).map_err(io::Error::other)?, vault: Vault::open(&state.join("vault"))?, log: Mutex::new(File::options().create(true).append(true).open(state.join("events.jsonl"))?), state, watch, bursts: Default::default() });
     if let Some(w) = why { c.say("fallback", json!({ "why": format!("this kernel cannot block files by itself: {w}") })); }
