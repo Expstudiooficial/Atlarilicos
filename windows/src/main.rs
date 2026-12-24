@@ -1,5 +1,6 @@
 //! Maker for Windows: the same screens as on the phone, in a window of their own.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod update;
 use include_dir::{Dir, include_dir};
 use maker_printer::Hub;
 use serde_json::{Value, json};
@@ -84,6 +85,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .with_url(HOME).build(&win)?;
     std::thread::spawn(move || loop { if let Some(v) = hub.news(Duration::from_secs(1)) && post.send_event(format!("window.__host(0, {v})")).is_err() { break; } });
+    let up = ev.create_proxy(); update::look(folder(), move |t| { let _ = up.send_event(format!("(function f() {{ window.__say ? window.__say({}) : setTimeout(f, 500); }})()", json!(t))); });
     ev.run(move |e, _, flow| { *flow = ControlFlow::Wait; match e { Event::UserEvent(js) => { let _ = view.evaluate_script(&js); } Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => { let _ = &win; *flow = ControlFlow::Exit; } _ => {} } });
 }
 fn q_is_quick(b: &str) -> bool { b.get(..60).unwrap_or(b).contains("\"file.begin\"") || b.get(..60).unwrap_or(b).contains("\"file.more\"") }

@@ -98,6 +98,6 @@ Under **All settings** you find everything else: walls, filling, brim, temperatu
 
 ## Files
 
-Maker opens and saves **STL**, **OBJ** and **3MF**, and has its own **.maker** files, which keep every step changeable. Your projects stay on your device. Maker has no account, sends nothing to the internet and has no ads.
+Maker opens and saves **STL**, **OBJ** and **3MF**, and has its own **.maker** files, which keep every step changeable. Your projects stay on your device. Maker has no account and no ads. The Windows program looks for new versions of itself in our own repository on GitHub, and says nothing about you or your models there.
 
 Maker is made by Exp_Studio. It is not made, checked or supported by Bambu Lab.

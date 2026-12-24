@@ -6,15 +6,15 @@ Design something and print it on a Bambu Lab printer, even if you never did that
 - **Or make anything.** Put shapes together, cut holes, bend, copy, sculpt like clay, draw, turn a picture into 3D, open STL, OBJ and 3MF files.
 - **Printing is one button.** Maker finds out what needs supports, says how long it takes and what it costs, and warns before something goes wrong.
 - **For experts too.** Its own slicer with walls, seams, speeds, temperatures and a view of every layer.
-- No account, no ads, nothing is sent to the internet.
+- No account, no ads. Your models and projects stay with you.
+- The Windows program keeps itself new. It gets new versions from this repository and from nowhere else.
 
 ## Get it
 
 | For | Take |
 |---|---|
-| Windows 10 and 11 | `Maker-Windows.zip` from the [Maker release](https://github.com/Expstudiooficial/Atlarilicos/releases/tag/maker-v0.1.0). Unpack it and open `Maker.exe` |
-| Android 9 or newer | `Maker.apk` from the same release, as soon as it is listed there |
-| Atlarilic OS | It is coming with version 1.3 |
+| Windows 10 and 11 | `Maker-Windows.zip` from the [Maker release](https://github.com/Expstudiooficial/Atlarilicos/releases/tag/maker-v0.1.1). Unpack it and open `Maker.exe` |
+| Atlarilic OS | It comes with the phone from version 1.3 on, and is renewed with it |
 
 New to 3D printing? The [guide](GUIDE.md) gets you to your first print in about ten minutes.
 

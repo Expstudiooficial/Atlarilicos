@@ -16,6 +16,7 @@ wry = { version = "0.58", features = ["devtools"] }
 tao = "0.38"
 rfd = "0.18"
 include_dir = "0.7"
+sha2 = "0.10"
 windows-registry = "0.101"
 
 [build-dependencies]
