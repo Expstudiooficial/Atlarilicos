@@ -12,8 +12,8 @@ Design something and print it on a Bambu Lab printer, even if you never did that
 
 | For | Take |
 |---|---|
-| Windows 10 and 11 | `Maker.exe` from [Releases](../../releases). No installation, just open it |
-| Android 9 or newer | `Maker.apk` from [Releases](../../releases) |
+| Windows 10 and 11 | `Maker-Windows.zip` or `Maker.exe` from the [Maker release](https://github.com/Expstudiooficial/Atlarilicos/releases/tag/maker-v0.1.0). No installation, just open it |
+| Android 9 or newer | Built, but not released before it is tested |
 | Atlarilic OS | It is coming with version 1.3 |
 
 New to 3D printing? The [guide](GUIDE.md) gets you to your first print in about ten minutes.
@@ -23,6 +23,10 @@ New to 3D printing? The [guide](GUIDE.md) gets you to your first print in about 
 Printing **through Bambu Studio** is the safe way: Maker only hands over the model. Printing **straight from Maker** (over Wi-Fi, by Bambu Connect or from a memory card) is experimental. A computer checked every movement, and the connection was tested with a stand-in printer, but not yet with a real one. Stay with the printer.
 
 Straight printing works for the A1 mini, A1, P1P, P1S and X1 Carbon with a 0.4 mm nozzle. Through Bambu Studio every Bambu printer works.
+
+## Where it lives
+
+Maker has the branch `maker` of the Atlarilic OS repository for itself. Its releases must never be marked as the latest one: phones and PCs with Atlarilic OS look for system updates there.
 
 ## Build it
 

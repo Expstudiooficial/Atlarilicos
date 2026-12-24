@@ -1,12 +1,9 @@
 name: Maker
 # Builds Maker for Windows and Android and uses both like a person.
-# To publish a version: Actions, Maker, Run workflow, and type a tag such as v0.1.0.
+# Only the branch "maker" holds this program. Its releases are named maker-v0.1.0 and so on, and are made by hand.
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
-    inputs:
-      tag: { description: "Publish as (empty = only test)", default: "" }
+    branches: [maker]
 permissions:
   contents: read
 concurrency: { group: "maker-${{ github.ref }}", cancel-in-progress: true }
@@ -67,22 +64,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: maker-android, path: dist, if-no-files-found: ignore }
-  publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.tag != ''
-    needs: [windows, android]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions: { contents: write }
-    env: { TAG: "${{ inputs.tag }}", GH_TOKEN: "${{ github.token }}" }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: maker-windows, path: got/windows }
-      - uses: actions/download-artifact@v4
-        with: { name: maker-android, path: got/android }
-      - name: The tag fits the version
-        run: v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); [ "$TAG" = "v$v" ] || { echo "The tag $TAG does not fit version $v"; exit 1; }
-      - name: Publish
-        run: |
-          mkdir out; cp got/windows/Maker.exe got/android/Maker.apk Maker-guide.pdf out/; (cd out; sha256sum * > SHA256SUMS)
-          gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Maker ${TAG#v}" --notes-file .github/release-notes.md
