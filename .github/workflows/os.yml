@@ -34,7 +34,7 @@ jobs:
         run: |
           # One app gets a wrong key in the list, to see that it is refused.
           sed -i -E '/\torg\.oxycblt\.auxio\t/ s/[0-9a-f]{64}$/0000000000000000000000000000000000000000000000000000000000000000/' android/reef/src/main/assets/apps.tsv
-          tools/apps.sh x86_64; tools/maker.sh; cargo build -q --release -p disk
+          tools/apps.sh x86_64; tools/maker.sh x86_64; cargo build -q --release -p disk
           sudo -E image/build.sh --abi x86_64 --open-adb; sudo chown -R "$USER" out
       - name: Start the phone
         timeout-minutes: 12
