@@ -58,9 +58,12 @@ step("all tabs", lambda: (tap("Tabs", scroll=False), time.sleep(1), wait("Exampl
 def typed(): tap("Search or type", scroll=False) if find("Search or type") else tap("en.wikipedia.org", scroll=False); sh("input text heise.de"); time.sleep(1.5); shot("typing"); sh("input keyevent ENTER"); time.sleep(9); check(any("heise" in x[0].lower() for x in screen()), "the address does not show")
 step("typing an address, with ads and a cookie question", typed)
 def piece():
-    go("https://en.wikipedia.org/wiki/Main_Page"); time.sleep(6); tap("Menu", scroll=False); tap("Put it on the home screen"); time.sleep(2); shot("frame"); tap("Put it on", scroll=False); wait("Add it", 12); shot("question"); tap("Add it", scroll=False); time.sleep(2); sh("input keyevent HOME"); time.sleep(14)
+    go("https://en.wikipedia.org/wiki/Main_Page"); time.sleep(6); tap("Menu", scroll=False); tap("Put it on the home screen"); time.sleep(2); shot("frame"); tap("Put it on", scroll=False); wait("Add it", 12); shot("question"); tap("Add it", scroll=False); time.sleep(2); sh("input keyevent HOME"); time.sleep(2)
+    end = time.time() + 60
+    while find("Loading…") and time.time() < end: time.sleep(2)
+    check(not find("Loading…") and not find("This page does not answer"), "the widget stays empty"); check(any("Wikipedia" in x[0] for x in screen()), "no picture of the page")
 step("a piece of a website on the home screen", piece)
-def app(): go("https://en.m.wikipedia.org/wiki/Rust"); time.sleep(5); tap("Menu", scroll=False); tap("Turn it into an app"); time.sleep(2); shot("app-question"); [tap(t, scroll=False) for t in ("Add", "Add it") if find(t)]; time.sleep(1); sh("input keyevent HOME"); time.sleep(3)
+def app(): go("https://en.m.wikipedia.org/wiki/Rust"); time.sleep(5); tap("Menu", scroll=False); tap("Turn it into an app"); time.sleep(2); tap("Put it on the home screen", scroll=False); wait("Add it", 12); shot("app-question"); tap("Add it", scroll=False); time.sleep(1); sh("input keyevent HOME"); time.sleep(2); wait("Rust", 8)
 step("a website as an app", app)
 def private(): sh(f"am start -n {WEB}/.Main"); time.sleep(2); tap("Menu", scroll=False); tap("New private tab"); time.sleep(4); check("Private" in top(), top())
 step("private tabs", private); sh("input keyevent HOME"); time.sleep(1)

@@ -91,7 +91,7 @@ P=$S/etc/selinux; cat image/files/keel.cil image/files/forge.cil >> "$P/plat_sep
 [ -z "${ATLARILIC_LEARN:-}" ] || for d in $ATLARILIC_LEARN; do echo "(typepermissive $d)" >> "$P/plat_sepolicy.cil"; done
 printf '%s\n' '/system/bin/keel	u:object_r:keel_exec:s0' '/system/bin/atlarilic-setup	u:object_r:atlarilic_setup_exec:s0' '/data/keel(/.*)?	u:object_r:keel_data_file:s0' '/data/keel/ask(/.*)?	u:object_r:keel_ask_file:s0' '/system/bin/forge	u:object_r:forge_exec:s0' '/data/forge(/.*)?	u:object_r:forge_data_file:s0' '/dev/socket/forge	u:object_r:forge_socket:s0' >> "$P/plat_file_contexts"
 # Every app may ask which version this is. The word for talking to the PC program is for the system only.
-printf '%s\n' 'ro.atlarilic.	u:object_r:build_prop:s0 prefix string' 'ro.boot.atlarilic	u:object_r:default_prop:s0 exact string' >> "$P/plat_property_contexts"
+printf '%s\n' 'ro.atlarilic.	u:object_r:build_prop:s0 prefix string' 'ro.boot.atlarilic	u:object_r:default_prop:s0 exact string' 'persist.windowing_	u:object_r:build_prop:s0 prefix string' >> "$P/plat_property_contexts"
 map=$(ls "$P/mapping" | grep -E '^[0-9.]+\.cil$' | sort -V | tail -1)
 # A new fingerprint makes the phone rebuild its policy instead of using the vendor's ready-made one.
 cat "$P/plat_sepolicy.cil" "$P/mapping/$map" | sha256sum | cut -d' ' -f1 > "$work/sum"; put 644 system_file "$work/sum" "$P/plat_sepolicy_and_mapping.sha256"
@@ -115,6 +115,8 @@ ro.config.wallpaper=/system/product/media/wallpaper.png
 P
 # PCs without virtual machine support start slowly. Give them time instead of restarting halfway.
 [ $abi != x86_64 ] || printf 'ro.hw_timeout_multiplier=10\n' >> "$B"
+# Android explains its window handle with a purple bubble over every app. Its waiting time is ten years now.
+printf 'persist.windowing_app_handle_education_delay=315360000000\npersist.windowing_shared_app_handle_education_delay=315360000000\n' >> "$B"
 [ -z "$open" ] || printf 'ro.adb.secure=0\npersist.sys.usb.config=adb\n' >> "$B"
 
 # Editing a file in place drops its label.

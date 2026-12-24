@@ -5,7 +5,7 @@
 **Only the apps:** the `.apk` files install on any Android 8 or newer phone. If one does not go over the older version, remove that first.
 
 ### New
-- **Aluminium**, our own browser. Blocks ads, trackers and cookie questions, has tabs with groups, two pages side by side, reading view, private tabs, passwords, offline pages and your own scripts. **Put a frame around any piece of a website and it becomes a widget** on the home screen
+- **Aluminium**, our own browser. Blocks ads, trackers and most cookie questions, has tabs with groups, two pages side by side, reading view, private tabs, passwords, offline pages and your own scripts. **Put a frame around any piece of a website and it becomes a widget** on the home screen
 - **Files works like the explorer on a computer**: tabs, folder tree, address bar, command bar, columns, preview, right-click and keyboard shortcuts. Also new: undo, compare and sync two folders, sort files into folders, split and join, resize pictures, and search words such as `kind:image size:>10mb`
 - **The phone as a computer**: plug in a monitor or TV and it gets a desktop with windows, a taskbar and a start menu. The phone becomes its mouse and keyboard. No monitor? Control, *Phone as a computer*, *Try it on this screen*. This part is new and was not tried with real monitors yet
 - **Computer mode on Windows**: a button beside the phone's window, or F11, turns the phone into a full screen desktop and back
