@@ -210,7 +210,7 @@ fn make_zip(part: &Path, dest: &Path, list: &[(PathBuf, String, bool)], on: &mut
         }
         let size = crc.amount() as u64;
         let size = if *is_dir { 0 } else { size.max(fs::metadata(p)?.len()) };
-        if size >= u32::MAX as u64 || packed >= u32::MAX as u64 || at >= u32::MAX as u64 { return bad("ZIP files from Harbor are limited to 4 GB. Use .tar.gz for this one"); }
+        if size >= u32::MAX as u64 || packed >= u32::MAX as u64 || at >= u32::MAX as u64 { return bad("ZIP files made here are limited to 4 GB. Use .tar.gz for this one"); }
         let h = head(crc.sum(), packed as u32, size as u32, m);
         w.flush()?;
         let f = w.get_mut();

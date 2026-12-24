@@ -43,7 +43,7 @@ class Main : Activity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); receive(i) }
     fun layout(dirs: List<String>?) {
         root.removeAllViews(); panes.clear()
-        if (!canFiles(this)) { root.addView(ScrollView(this).apply { addView(Col(this@Main).apply { needFiles(this@Main, "Harbor needs access to your files to show and move them. Nothing leaves the phone.") }) }, -1, -1); return }
+        if (!canFiles(this)) { root.addView(ScrollView(this).apply { addView(Col(this@Main).apply { needFiles(this@Main, "Files needs access to your storage to show and move them. Nothing leaves the phone.") }) }, -1, -1); return }
         val two = P.s("panes") == "two" || P.s("panes") == "auto" && resources.configuration.screenWidthDp >= 600
         val start = intent.getStringExtra("dir") ?: P.data("dir")?.takeIf { P.b("remember") && File(it).isDirectory } ?: home
         for (n in 0..if (two) 1 else 0) { val p = Pane(this, n, dirs?.getOrNull(n) ?: if (n == 0) start else home); panes.add(p); root.addView(p, LinearLayout.LayoutParams(0, -1, 1f)); p.load() }
@@ -106,7 +106,7 @@ class Pane(private val a: Main, private val n: Int, var dir: String) : LinearLay
         head.removeAllViews(); a.touch(this)
         val bar = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(4), a.dp(10), 0, a.dp(2)) }
         if (dir != a.home || found || sel.isNotEmpty()) bar.addView(a.iconButton(if (sel.isEmpty()) R.drawable.ic_back else R.drawable.ic_close, if (sel.isEmpty()) "Back" else "Clear the selection") { back() }, a.dp(44), a.dp(44))
-        val title = when { sel.isNotEmpty() -> "${sel.size} selected"; found -> "Found ${items.size}"; dir == a.home -> "Harbor"; else -> File(dir).name.ifEmpty { "/" } }
+        val title = when { sel.isNotEmpty() -> "${sel.size} selected"; found -> "Found ${items.size}"; dir == a.home -> "Files"; else -> File(dir).name.ifEmpty { "/" } }
         bar.addView(a.label(title, 24f, l.ink, true).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }, LayoutParams(0, -2, 1f))
         if (sel.isEmpty()) { bar.addView(a.iconButton(R.drawable.ic_search, "Search") { search() }, a.dp(44), a.dp(44)); bar.addView(a.iconButton(R.drawable.ic_more, "Folder menu") { menu() }, a.dp(44), a.dp(44)) }
         head.addView(bar)
@@ -232,4 +232,4 @@ object Thumbs {
             Native.ui.post { c.put(k, b); if (v.tag == k) set(b) } }
     }
 }
-class Options : Screen() { override fun home() = Page("Harbor options") { settings(this) } }
+class Options : Screen() { override fun home() = Page("Files options") { settings(this) } }

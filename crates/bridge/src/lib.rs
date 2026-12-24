@@ -145,7 +145,7 @@ fn beacon_(f: &str, a: &Value) -> R {
         "interfaces" => return Ok(json!(net::interfaces())),
         _ => {}
     }
-    let b = B.get().ok_or("Beacon has not been started")?;
+    let b = B.get().ok_or("The server engine has not been started")?;
     Ok(match f {
         "apply" => json!(b.apply(&arg::<Config>(a, "config")?)),
         "status" => b.status(), "log" => json!(b.log()), "inbox" => json!(b.inbox()),

@@ -42,6 +42,7 @@ shore	Home screen grid	hide_nav	bool	false		Hide the navigation bar
 shore	Icons	icon_shape	pick	pebble	circle|pebble|squircle|rounded|square|shell|flower|hexagon|octagon|diamond|drop|shield|leaf|gem	Shape
 shore	Icons	icon_corner	int	40	0..100	Corner of the rounded shape
 shore	Icons	icon_skin	pick	original	original|pearl|tinted|mono|outline	Style
+shore	Icons	icon_system	bool	true		New logos for Phone, Camera and others
 shore	Icons	icon_size	int	56	36..88	Size
 shore	Icons	icon_inset	int	0	0..20	Shrink the picture
 shore	Icons	icon_shadow	int	25	0..100	Shadow
@@ -91,7 +92,7 @@ shore	App drawer	drawer_label	bool	true		Names
 shore	App drawer	drawer_sort	pick	name	name|most used|recent|newest|colour|reverse	Order
 shore	App drawer	drawer_letters	bool	false		Letter headings
 shore	App drawer	drawer_index	bool	true		Letter strip at the side
-shore	App drawer	drawer_often	bool	true		Row of apps you use most
+shore	App drawer	drawer_often	bool	false		Row of apps you use most
 shore	App drawer	drawer_solid	int	100	60..100	Background solidity
 shore	App drawer	drawer_top	bool	true		Search box at the top
 shore	App drawer	drawer_keys	bool	false		Open the keyboard straight away
@@ -99,7 +100,7 @@ shore	App drawer	drawer_pull	bool	true		Pull down to close
 shore	App drawer	drawer_close	bool	true		Close after opening an app
 shore	Search	find_sum	bool	true		Work out sums and conversions
 shore	Search	find_settings	bool	true		Find phone settings
-shore	Search	find_helm	bool	true		Find Helm options
+shore	Search	find_helm	bool	true		Find Control options
 shore	Search	find_store	bool	true		Offer the app store
 shore	Search	find_web	bool	true		Offer a web search
 shore	Search	find_engine	pick	duckduckgo	duckduckgo|google|brave|startpage|wikipedia	Web search with
@@ -136,7 +137,7 @@ shore	Focus and safety	pin	text			PIN for locked apps
 shore	Gesture action	a_none	act			Nothing
 shore	Gesture action	a_drawer	act			Open all apps
 shore	Gesture action	a_search	act			Search
-shore	Gesture action	a_helm	act			Open Helm
+shore	Gesture action	a_helm	act			Open Control
 shore	Gesture action	a_home_page	act			Go to the home page
 shore	Gesture action	a_notifications	act			Notifications
 shore	Gesture action	a_quick	act			Quick settings
@@ -152,12 +153,13 @@ shore	Gesture action	a_surprise	act			Surprise look
 shore	Gesture action	a_next_look	act			Next look
 shore	Gesture action	a_last_app	act			Open the last app
 shore	Gesture action	a_float_last	act			Float the last app
-shore	Gesture action	a_fathom	act			Ask Fathom
+shore	Gesture action	a_fathom	act			Ask the AI
 shore	Gesture action	a_console	act			Open PyCmd
 shore	Gesture action	a_lock_board	act			Lock the layout
 shore	Gesture action	a_wifi	act			Internet panel
 shore	Gesture action	a_menu	act			Home screen menu
 shore	App menu	x_float	act			Open in a floating window
+shore	App menu	x_back	act			Keep running on a hidden screen
 shore	App menu	x_split	act			Open beside the last app
 shore	App menu	x_add	act			Add to the home screen
 shore	App menu	x_folder	act			Start a folder
@@ -335,3 +337,9 @@ beacon	Tools	n_backup	act			Scheduled backup
 beacon	Tools	n_block	act			Update the ad block list
 beacon	Tools	n_export	act			Copy the configuration
 beacon	Tools	n_import	act			Paste a configuration
+macros	Recording	countdown	int	3	0..10	Seconds before recording starts
+macros	Playing	settle	int	3	1..30	Seconds to wait for an app to open
+macros	Playing	awake	bool	true		Keep going with the screen off
+macros	Hidden screens	bg_size	pick	three_quarters	full|three_quarters|small	Picture size, smaller is faster
+macros	Hidden screens	bg_turn	pick	auto	auto|portrait|landscape	Which way up
+macros	Hidden screens	bg_close	bool	false		Close the screen when the macro ends

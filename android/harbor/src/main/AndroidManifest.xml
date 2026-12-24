@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <application android:label="Harbor" android:icon="@mipmap/icon_harbor" android:theme="@style/Screen" android:requestLegacyExternalStorage="true" android:enableOnBackInvokedCallback="true" android:resizeableActivity="true">
+    <application android:label="Files" android:icon="@mipmap/icon_harbor" android:theme="@style/Screen" android:requestLegacyExternalStorage="true" android:enableOnBackInvokedCallback="true" android:resizeableActivity="true">
         <activity android:name=".Main" android:exported="true" android:launchMode="standard" android:documentLaunchMode="intoExisting" android:windowSoftInputMode="adjustResize" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.APP_FILES"/></intent-filter>
             <intent-filter><action android:name="android.intent.action.SEND"/><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="*/*"/></intent-filter>

@@ -53,9 +53,10 @@ class Drawer(private val h: Home, private val type: Boolean) : LinearLayout(h) {
     private fun show(t: String) {
         extra.removeAllViews()
         if (t.isEmpty()) {
-            if (P.b("drawer_often")) Apps.often(cols.coerceAtLeast(4)).takeIf { it.size > 2 }?.let { extra.head("Often"); extra.put(line(it.take(cols.coerceAtLeast(4)), cols.coerceAtLeast(4))) }
+            // An app is shown once: in the top row, or in the list, never in both.
+            val n = cols.coerceAtLeast(4); val top = if (P.b("drawer_often")) Apps.often(n).takeIf { it.size > 2 } ?: emptyList() else emptyList(); if (top.isNotEmpty()) { extra.head("Often"); extra.put(line(top, n)) }
             if (P.b("find_history") && type) P.data("finds")?.split('\n')?.filter { it.isNotEmpty() }?.take(3)?.forEach { s -> extra.row(s, icon = R.drawable.ic_clock) { q.setText(s); q.setSelection(s.length) } }
-            val a = sorted()
+            val a = sorted().filter { x -> top.none { it.id == x.id } }
             rows = when { P.s("drawer_style") == "groups" -> a.groupBy { Groups.of(h, it) }.toSortedMap().flatMap { (g, x) -> listOf<Any>(g) + x.chunked(cols) }; P.b("drawer_letters") && P.s("drawer_sort") == "name" -> a.groupBy { it.name.first().uppercaseChar().let { c -> if (c.isLetter()) "$c" else "#" } }.flatMap { (g, x) -> listOf<Any>(g) + x.chunked(cols) }; else -> a.chunked(cols) }
             rail.letters = a.map { it.name.first().uppercaseChar() }.filter { it.isLetter() }.distinct().sorted().joinToString("")
         } else {
@@ -63,7 +64,7 @@ class Drawer(private val h: Home, private val type: Boolean) : LinearLayout(h) {
             if (P.b("find_sum") && sum != null) extra.row("= $sum", "Tap to copy", R.drawable.ic_copy) { h.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("", sum)) }
             rows = apps.chunked(cols)
             if (P.b("find_settings")) PAGES.filter { p -> t.length > 2 && p.first.contains(t, true) }.take(3).forEach { (n, a) -> extra.row(n, "Phone settings", R.drawable.ic_sliders) { runCatching { h.startActivity(Intent(a)) } } }
-            if (P.b("find_helm") && t.length > 2) P.all.filter { it.app == "shore" && it.type != "act" && it.title.contains(t, true) }.take(3).forEach { f -> extra.row(f.title, "Helm, ${f.group}", R.drawable.ic_sliders) { h.startActivity(Intent(h, Helm::class.java).putExtra("group", f.group)) } }
+            if (P.b("find_helm") && t.length > 2) P.all.filter { it.app == "shore" && it.type != "act" && it.title.contains(t, true) }.take(3).forEach { f -> extra.row(f.title, "Control, ${f.group}", R.drawable.ic_sliders) { h.startActivity(Intent(h, Helm::class.java).putExtra("group", f.group)) } }
             if (P.b("find_store")) extra.row("Find \"$t\" in the app store", icon = R.drawable.ic_download) { runCatching { h.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=" + Uri.encode(t)))) }.onFailure { h.note("No app store is installed") } }
             if (P.b("find_web")) extra.row("Search the web for \"$t\"", icon = R.drawable.ic_globe) { web(t) }
         }

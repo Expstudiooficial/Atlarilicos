@@ -16,8 +16,9 @@ import org.json.JSONObject
 
 class App(val id: String, val info: LauncherActivityInfo) {
     val pkg: String get() = info.componentName.packageName
-    val real = info.label.toString()
+    val real: String = SystemApps.names[pkg] ?: info.label.toString()
     val name: String get() = Apps.over(id, "name") ?: real
+    val system: Boolean get() = info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
     val since: Long get() = info.firstInstallTime
     val uses: Int get() = Apps.uses.optInt(id)
     val hidden: Boolean get() = Apps.over(id, "hide") == "1"
@@ -38,7 +39,7 @@ object Apps {
         fun j(k: String) = runCatching { JSONObject(P.data(k) ?: "{}") }.getOrDefault(JSONObject())
         uses = j("uses"); last = j("last"); overs = j("overs")
         val la = c.getSystemService(LauncherApps::class.java)
-        list = la.getActivityList(null, Process.myUserHandle()).map { App(it.componentName.flattenToShortString(), it) }.filter { it.info.componentName.className != "com.expstudio.atlarilic.shore.Home" }.sortedBy { it.name.lowercase() }
+        list = la.getActivityList(null, Process.myUserHandle()).map { App(it.componentName.flattenToShortString(), it) }.filter { it.info.componentName.className != "com.expstudio.atlarilic.shore.Home" && it.pkg !in SystemApps.gone }.sortedBy { it.name.lowercase() }
         by = list.associateBy { it.id }
     }
     operator fun get(id: String) = by[id]
@@ -47,17 +48,27 @@ object Apps {
     fun setOver(id: String, k: String, v: String?) { val o = overs.optJSONObject(id) ?: JSONObject().also { overs.put(id, it) }; if (v.isNullOrEmpty()) o.remove(k) else o.put(k, v); P.save("overs", overs.toString()); icons.evictAll() }
     fun used(id: String) { uses.put(id, uses.optInt(id) + 1); last.put(id, System.currentTimeMillis()); P.save("uses", uses.toString()); P.save("last", last.toString()) }
     fun lastUse(id: String) = last.optLong(id)
-    fun recent(n: Int) = list.filter { !it.hidden && lastUse(it.id) > 0 }.sortedByDescending { lastUse(it.id) }.take(n)
-    fun often(n: Int) = list.filter { !it.hidden && it.uses > 0 }.sortedByDescending { it.uses }.take(n)
+    fun recent(n: Int) = visible().filter { lastUse(it.id) > 0 }.sortedByDescending { lastUse(it.id) }.take(n)
+    fun often(n: Int) = visible().filter { it.uses > 0 }.sortedByDescending { it.uses }.take(n)
     fun visible() = list.filter { !it.hidden && (!P.b("kids") || it.id in kids()) }
     fun kids(): Set<String> = (P.data("kids")?.split('\n') ?: emptyList()).toSet()
     fun search(q: String): Pair<List<App>, String?> {
-        val r = Native.obj("shore.search", "q" to q, "limit" to 24, "apps" to visible().map { mapOf("id" to it.id, "name" to it.name, "uses" to it.uses, "also" to (over(it.id, "note") ?: "")) })
+        val r = Native.obj("shore.search", "q" to q, "limit" to 24, "apps" to visible().map { mapOf("id" to it.id, "name" to it.name, "uses" to it.uses, "also" to listOfNotNull(over(it.id, "note"), SystemApps.also[it.pkg.substringAfterLast('.')]).joinToString(" ")) })
         return r.getJSONArray("apps").strings().mapNotNull { by[it] } to (if (r.isNull("answer")) null else r.getString("answer"))
     }
     fun forgetIcons() = icons.evictAll()
     fun icon(c: Context, a: App, px: Int): Bitmap = icons.get("${a.id}@$px") ?: Forge.make(c, a, px).also { icons.put("${a.id}@$px", it) }
     fun startIntent(a: App) = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName.unflattenFromString(a.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+}
+
+/** Android's own apps, made to fit in: clear names, and logos from the same family as ours. */
+object SystemApps {
+    /** Replaced by Control and Files, or of no use without a SIM menu. They still open when something needs them. */
+    val gone = setOf("com.android.settings", "com.android.documentsui", "com.android.stk")
+    val names = mapOf("com.android.messaging" to "Messages", "com.android.gallery3d" to "Photos", "com.android.dialer" to "Phone", "org.chromium.webview_shell" to "Browser", "com.android.deskclock" to "Clock", "com.android.camera2" to "Camera", "com.expstudio.pycmd.debug" to "PyCmd")
+    /** Words that also find an app, old names among them. */
+    val also = mapOf("shore" to "settings options preferences helm setup", "harbor" to "harbor explorer folders storage documents downloads", "reef" to "reef security virus shield scan", "tide" to "tide clean storage space junk", "fathom" to "fathom chatbot assistant local ai model", "beacon" to "beacon web server host", "macros" to "roblox auto clicker jump record", "forge" to "forge compiler python rust c program")
+    val icons = mapOf("com.android.calendar" to R.mipmap.icon_sys_calendar, "com.android.camera2" to R.mipmap.icon_sys_camera, "com.android.contacts" to R.mipmap.icon_sys_contacts, "com.android.deskclock" to R.mipmap.icon_sys_clock, "com.android.dialer" to R.mipmap.icon_sys_phone, "com.android.gallery3d" to R.mipmap.icon_sys_photos, "com.android.messaging" to R.mipmap.icon_sys_messages, "org.chromium.webview_shell" to R.mipmap.icon_sys_browser, "com.android.music" to R.mipmap.icon_sys_music, "com.android.virtualization.terminal" to R.mipmap.icon_sys_terminal)
 }
 
 /** Redraws every app's icon in the user's chosen shape and skin. */
@@ -70,7 +81,7 @@ object Forge {
         val skin = Apps.over(a.id, "skin") ?: P.s("icon_skin")
         val sh = P.i("icon_shadow"); val pad = px * 0.03f + if (sh > 0) px * 0.03f else 0f
         val out = Path().also { val m = Matrix(); m.setRectToRect(RectF(0f, 0f, 1f, 1f), RectF(pad, pad, px - pad, px - pad), Matrix.ScaleToFit.FILL); shapeNow().transform(m, it) }
-        val d: Drawable = a.info.getIcon(0) ?: c.packageManager.defaultActivityIcon
+        val d: Drawable = (if (P.b("icon_system")) SystemApps.icons[a.pkg]?.let { c.getDrawable(it) } else null) ?: a.info.getIcon(0) ?: c.packageManager.defaultActivityIcon
         val own = Apps.over(a.id, "color")?.let { runCatching { Color.parseColor(it) }.getOrNull() }
         val fill = own ?: when (skin) { "pearl" -> l.raised; "tinted" -> l.soft; "mono" -> l.ink; else -> l.raised }
         val glyph = when (skin) { "tinted", "outline" -> l.accent; "mono" -> l.ground; else -> l.ink }

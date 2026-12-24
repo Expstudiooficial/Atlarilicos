@@ -11,7 +11,7 @@
     <!-- Granted only when Reef is part of the system. -->
     <uses-permission android:name="android.permission.PACKAGE_VERIFICATION_AGENT" tools:ignore="ProtectedPermissions"/>
     <uses-permission android:name="android.permission.INSTALL_PACKAGES" tools:ignore="ProtectedPermissions"/>
-    <application android:label="Reef" android:icon="@mipmap/icon_reef" android:theme="@style/Screen" android:requestLegacyExternalStorage="true" android:enableOnBackInvokedCallback="true">
+    <application android:label="Antivirus" android:icon="@mipmap/icon_reef" android:theme="@style/Screen" android:requestLegacyExternalStorage="true" android:enableOnBackInvokedCallback="true">
         <activity android:name=".Main" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
         <receiver android:name=".Gate" android:exported="true" android:permission="android.permission.BIND_PACKAGE_VERIFIER">
             <intent-filter><action android:name="android.intent.action.PACKAGE_NEEDS_VERIFICATION"/><data android:mimeType="application/vnd.android.package-archive"/></intent-filter>

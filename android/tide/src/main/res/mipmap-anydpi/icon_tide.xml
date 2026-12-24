@@ -1,1 +1,1 @@
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/pearl_tide"/><foreground android:drawable="@drawable/mark_tide"/><monochrome android:drawable="@drawable/mark_tide"/></adaptive-icon>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/fade_tide"/><foreground android:drawable="@drawable/mark_tide"/><monochrome android:drawable="@drawable/mark_tide"/></adaptive-icon>

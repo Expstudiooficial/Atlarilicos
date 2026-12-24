@@ -16,25 +16,70 @@ L = {
  "edit": "M4 20l1-4.500L16 4.500 19.500 8 8.500 19zM14 6.500l3.500 3.500", "info": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v5.500M12 7.500v.01", "download": "M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14", "clock": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5.500l3.500 2", "window": "M3 4h13v11H3zM8 15v5h13V9h-5M3 7.500h13", "split": "M4 4h16v16H4zM12 4v16",
  "refresh": "M20 12a8 8 0 1 1-2.500-5.800M20 3.500V8h-4.500", "play": "M7 4.500l12 7.500-12 7.500z", "drive": "M4 13l2.500-8h11L20 13v6H4zM4 13h16M16 16v.01", "warn": "M12 4l9.500 16h-19zM12 10v4.500M12 17v.01",
 }
-# App marks: (path, stroke width) drawn on a 108 grid, in the sea family.
+# App logos: a colour fade behind, a bold white picture in front, on a 108 grid whose middle 66 always shows.
+# Each part is (path, how): "f" filled, "f.5" filled at half strength, "s6" a line 6 wide.
+import math
+def gear(teeth, r1, r2, hole):
+    p = []
+    for i in range(teeth):
+        a = 2 * math.pi * i / teeth; w = math.pi / teeth
+        for r, d in ((r1, -.98), (r2, -.52), (r2, .52), (r1, .98)): p.append((54 + r * math.sin(a + d * w), 54 - r * math.cos(a + d * w)))
+    d = "M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in p) + "z"
+    return d + f"M54 {54 - hole}a{hole} {hole} 0 1 0 0 {2 * hole}a{hole} {hole} 0 1 0 0-{2 * hole}z"
+def disc(x, y, r): return f"M{x} {y - r}a{r} {r} 0 1 0 0 {2 * r}a{r} {r} 0 1 0 0-{2 * r}z"
+def spark(x, y, r): k = r * .16; return f"M{x} {y - r}Q{x + k} {y - k} {x + r} {y}Q{x + k} {y + k} {x} {y + r}Q{x - k} {y + k} {x - r} {y}Q{x - k} {y - k} {x} {y - r}z"
+def box(x, y, w, h, r): return f"M{x + r} {y}h{w - 2 * r}a{r} {r} 0 0 1 {r} {r}v{h - 2 * r}a{r} {r} 0 0 1 -{r} {r}h-{w - 2 * r}a{r} {r} 0 0 1 -{r}-{r}v-{h - 2 * r}a{r} {r} 0 0 1 {r}-{r}z"
 A = {
- "shore": ("#0B6E78", ["M34 62c7-7 13-7 20 0s13 7 20 0", "M34 73c7-7 13-7 20 0s13 7 20 0", "M41 50a13 13 0 0 1 26 0"]),
- "harbor": ("#2F6FDE", ["M54 44v32M44 51h20M36 62c1 10 9 14 18 14s17-4 18-14", "M54 34a5 5 0 1 0 0 10a5 5 0 1 0 0-10"]),
- "reef": ("#D9573B", ["M54 76V56M54 66c-10 0-14-6-14-15M54 60c9 0 13-5 13-13M54 56V36M40 51c-4-1-6-5-6-9M40 51c3-3 4-7 3-11M67 47c-2-3-2-7-1-10M67 47c4-1 7-4 7-8"]),
- "tide": ("#1E8E7A", ["M34 46c8-9 15-9 21-2s11 7 19 0", "M34 58c8-9 15-9 21-2s11 7 19 0", "M34 70c8-9 15-9 21-2s11 7 19 0"]),
- "fathom": ("#16324F", ["M54 34a20 20 0 1 0 0 40a20 20 0 1 0 0-40", "M54 42a12 12 0 1 0 0 24a12 12 0 1 0 0-24", "M54 50a4 4 0 1 0 0 8a4 4 0 1 0 0-8"]),
- "beacon": ("#D98E04", ["M48 76l3-26h6l3 26zM49 50v-7h10v7M50 43l4-5 4 5M47 62h14", "M42 44l-9-3M42 49l-9 3M66 44l9-3M66 49l9 3"]),
- "helm": ("#0B6E78", ["M54 41a13 13 0 1 0 0 26a13 13 0 1 0 0-26M54 33v42M33 54h42M39.200 39.200l29.600 29.600M68.800 39.200L39.200 68.800"]),
+ "shore": ("#19B8C4", "#0A6472", [("M54 31L76 50.500V72a4 4 0 0 1-4 4H60V61H48v15H36a4 4 0 0 1-4-4V50.500z", "f")]),
+ "harbor": ("#45A8FF", "#1259E0", [("M31 41a5 5 0 0 1 5-5h12l6 6h18a5 5 0 0 1 5 5v5H31z", "f.55"), ("M31 50a4 4 0 0 1 4-4h38a4 4 0 0 1 4 4v18a5 5 0 0 1-5 5H36a5 5 0 0 1-5-5z", "f")]),
+ "reef": ("#2FD68A", "#07865A", [("M54 30l21 8v15c0 12.500-8.500 20.500-21 25c-12.500-4.500-21-12.500-21-25V38z", "f"), ("M44.500 54l7 7L64.500 47", "x5.5")]),
+ "tide": ("#36D6E0", "#0A8AA8", [(spark(50, 57, 21), "f"), (spark(70, 39, 9), "f"), (spark(71.5, 67, 5.5), "f.7")]),
+ "fathom": ("#A06BFF", "#4B22CC", [("M54 34c13 0 23 8.200 23 18.500S67 71 54 71c-2.500 0-5-.3-7.200-.9L37 76l2.200-9.600C34 63 31 58 31 52.500C31 42.200 41 34 54 34z", "f"), (spark(54, 52.5, 12), "x")]),
+ "beacon": ("#FFB53D", "#EE6A0C", [(box(33, 33, 42, 18.5, 5), "f"), (box(33, 56, 42, 18.5, 5), "f"), (disc(42, 42.2, 3), "x"), (disc(42, 65.2, 3), "x"), ("M52 42.200h15M52 65.200h15", "x3.6")]),
+ "helm": ("#7A8CA3", "#27364A", [(gear(8, 17.5, 24.5, 8.5), "e")]),
+ "macros": ("#FF6A94", "#D3165A", [("M54 32a22 22 0 1 1-19.500 11.800", "s5.6"), ("M34 34v10h10", "s5.2"), ("M50 46.500v17a1.500 1.500 0 0 0 2.300 1.300L65.500 56.300a1.500 1.500 0 0 0 0-2.600L52.300 45.200A1.500 1.500 0 0 0 50 46.500z", "f")]),
+ "forge": ("#4C6FFF", "#1A1F6B", [("M43.500 40L30.500 54l13 14M64.500 40l13 14-13 14", "s6.2"), ("M58.500 36.500L49.500 71.500", "s6.2")]),
+}
+# Android's own apps get logos from the same family, drawn by the home screen.
+S = {
+ "calendar": ("#FF7A6B", "#D92F3A", [(box(33, 35, 42, 40, 6), "f"), ("M33 47.500h42", "x3"), ("M43.500 30v9M64.500 30v9", "s5"), (disc(45, 57, 2.8), "x"), (disc(54, 57, 2.8), "x"), (disc(63, 57, 2.8), "x"), (disc(45, 66, 2.8), "x"), (disc(54, 66, 2.8), "x")]),
+ "camera": ("#5B6B80", "#1C2633", [("M44 38l3.500-5h13L64 38h7a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H37a6 6 0 0 1-6-6V44a6 6 0 0 1 6-6z", "f"), (disc(54, 55.5, 11.5), "x"), (disc(54, 55.5, 6.5), "f")]),
+ "contacts": ("#4FC3F7", "#0277BD", [(disc(54, 44, 11), "f"), ("M33 74c0-11.500 9.400-17 21-17s21 5.500 21 17a2 2 0 0 1-2 2H35a2 2 0 0 1-2-2z", "f")]),
+ "clock": ("#8E7CFF", "#3A2BB0", [(disc(54, 54, 23), "f"), ("M54 41v13.500l9 6", "x5")]),
+ "phone": ("#5BE37D", "#119944", [("M42.500 33.500l6.500 1.200 3 11-5.500 4.800c2.500 5.300 6 8.800 11.200 11.200l4.800-5.500 11 3 1.200 6.500c.6 4-3.200 8.600-7.700 8.100C48.500 72 36.200 59.500 34.400 41.200c-.5-4.500 4.100-8.300 8.100-7.700z", "f")]),
+ "photos": ("#FFC94D", "#E8622A", [(box(31, 35, 46, 38, 6), "f"), ("M36 68l12-14 8 9 6-6.500L72 68z", "x"), (disc(63, 45.5, 4), "x")]),
+ "messages": ("#3DDC97", "#0B8F7A", [("M37 34h34a7 7 0 0 1 7 7v20a7 7 0 0 1-7 7H52l-11 9v-9h-4a7 7 0 0 1-7-7V41a7 7 0 0 1 7-7z", "f"), ("M41 46.500h26M41 55.500h17", "x4")]),
+ "browser": ("#4AB8FF", "#1540B8", [(disc(54, 54, 23), "f"), ("M31.500 54h45M54 31.500c10 9 10 36 0 45M54 31.500c-10 9-10 36 0 45", "x3.4")]),
+ "music": ("#FF7EC8", "#8B2FC9", [("M45 66V37.500l28-6V60", "s5.6"), (disc(39.5, 66, 6.8), "f"), (disc(67.500, 60, 6.8), "f")]),
+ "terminal": ("#3A4656", "#0C1118", [("M36 42l12 12-12 12", "s6"), ("M54 67h18", "s6")]),
 }
 NS = 'xmlns:android="http://schemas.android.com/apk/res/android"'
 def vec(size, view, paths, color, w):
     p = "".join(f'<path android:pathData="{d}" android:strokeColor="{color}" android:strokeWidth="{w}" android:strokeLineCap="round" android:strokeLineJoin="round"/>' for d in paths)
     return f'<vector {NS} android:width="{size}dp" android:height="{size}dp" android:viewportWidth="{view}" android:viewportHeight="{view}">{p}</vector>\n'
+def mark(parts, dark):
+    """The white picture. Parts marked x are cut out of it: they show the dark end of the fade."""
+    o = ""
+    for d, k in parts:
+        c = "#" + format(int(255 * float(k[1:] or 1)), "02X") + "FFFFFF" if k[0] == "f" else "#FFFFFFFF" if k[0] in "se" else dark
+        if k[0] == "s" or k[0] == "x" and len(k) > 1: o += f'<path android:pathData="{d}" android:strokeColor="{c}" android:strokeWidth="{k[1:]}" android:strokeLineCap="round" android:strokeLineJoin="round"/>'
+        else: o += f'<path android:pathData="{d}" android:fillColor="{c}"' + (' android:fillType="evenOdd"' if k == "e" else "") + "/>"
+    return f'<vector {NS} android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">{o}</vector>\n'
+def fade(a, b):
+    return (f'<vector {NS} xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:pathData="M0 0h108v108H0z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="30" android:startY="14" android:endX="78" android:endY="94" android:startColor="{a}" android:endColor="{b}"/></aapt:attr></path>'
+        f'<path android:pathData="M0 0h108v40Q54 62 0 50z" android:fillColor="#1AFFFFFF"/></vector>\n')
 out = ROOT / "kit/src/main/res/drawable"; out.mkdir(parents=True, exist_ok=True)
 for n, d in L.items(): (out / f"ic_{n}.xml").write_text(vec(24, 24, [d], "#FF000000", 1.9))
-for n, (c, ps) in A.items():
-    r = ROOT / ("shore" if n == "helm" else n) / "src/main/res"
+for n, (a, b, ps) in list(A.items()) + [("sys_" + k, v) for k, v in S.items()]:
+    r = ROOT / ("shore" if n == "helm" or n.startswith("sys_") else n) / "src/main/res"
     for d in ("drawable", "mipmap-anydpi"): (r / d).mkdir(parents=True, exist_ok=True)
-    (r / f"drawable/mark_{n}.xml").write_text(vec(108, 108, ps, c, 4.2))
-    (r / f"drawable/pearl_{n}.xml").write_text(f'<shape {NS}><gradient android:type="linear" android:angle="315" android:startColor="#FFFFFFFF" android:centerColor="#FFFBFCFB" android:endColor="#FFE9F0EF"/></shape>\n')
-    (r / f"mipmap-anydpi/icon_{n}.xml").write_text(f'<adaptive-icon {NS}><background android:drawable="@drawable/pearl_{n}"/><foreground android:drawable="@drawable/mark_{n}"/><monochrome android:drawable="@drawable/mark_{n}"/></adaptive-icon>\n')
+    (r / f"drawable/mark_{n}.xml").write_text(mark(ps, b)); (r / f"drawable/fade_{n}.xml").write_text(fade(a, b))
+    (r / f"mipmap-anydpi/icon_{n}.xml").write_text(f'<adaptive-icon {NS}><background android:drawable="@drawable/fade_{n}"/><foreground android:drawable="@drawable/mark_{n}"/><monochrome android:drawable="@drawable/mark_{n}"/></adaptive-icon>\n')
+# A picture of them all, to look at while drawing: tools/icons.py preview.html
+import sys
+if len(sys.argv) > 1:
+    h = "<body style='margin:30px;background:#eef2f5;display:grid;grid-template-columns:repeat(7,150px);gap:26px;font:16px sans-serif;text-align:center'>"
+    for i, (n, (a, b, ps)) in enumerate(list(A.items()) + list(S.items())):
+        g = "".join((f'<path d="{d}" fill="none" stroke="{"#fff" if k[0] == "s" else b}" stroke-width="{k[1:]}" stroke-linecap="round" stroke-linejoin="round"/>' if k[0] == "s" or k[0] == "x" and len(k) > 1 else f'<path d="{d}" fill="{b if k[0] == "x" else "#fff"}" fill-rule="{"evenodd" if k == "e" else "nonzero"}" opacity="{k[1:] if k[0] == "f" and k[1:] else 1}"/>') for d, k in ps)
+        h += f'<div><svg width="150" height="150" viewBox="18 18 72 72"><defs><linearGradient id="g{i}" gradientUnits="userSpaceOnUse" x1="30" y1="14" x2="78" y2="94"><stop stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient><clipPath id="c{i}"><rect x="18" y="18" width="72" height="72" rx="21"/></clipPath></defs><g clip-path="url(#c{i})"><path d="M0 0h108v108H0z" fill="url(#g{i})"/><path d="M0 0h108v40Q54 62 0 50z" fill="#fff" opacity=".1"/>{g}</g></svg>{n}</div>'
+    pathlib.Path(sys.argv[1]).write_text(h)

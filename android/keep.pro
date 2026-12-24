@@ -1,2 +1,4 @@
 -keep class com.expstudio.atlarilic.kit.Native { native <methods>; }
 -dontwarn kotlin.**
+-keep class com.expstudio.atlarilic.macros.Crew { public static void main(java.lang.String[]); }
+-keepclassmembers class * extends android.content.ContextWrapper { public *; }

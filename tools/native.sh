@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 NDK=${ANDROID_NDK_HOME:-$(ls -d "${ANDROID_HOME:?set ANDROID_HOME}"/ndk/* | sort -V | tail -1)}
 BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$BIN/aarch64-linux-android26-clang CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=$BIN/x86_64-linux-android26-clang
-for app in ${1:-shore harbor reef tide fathom beacon}; do for abi in ${2:-arm64-v8a x86_64}; do
+for app in ${1:-shore harbor reef tide fathom beacon macros forge}; do for abi in ${2:-arm64-v8a x86_64}; do
   case $abi in arm64-v8a) t=aarch64-linux-android;; x86_64) t=x86_64-linux-android;; *) echo "unknown abi $abi"; exit 1;; esac
   f=shore; [ "$app" = shore ] || f=shore,$app
   cargo build -q --release -p bridge --lib --target $t --no-default-features --features $f

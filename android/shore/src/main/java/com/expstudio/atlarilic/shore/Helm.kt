@@ -13,7 +13,7 @@ import java.io.File
 
 /** Every option, searchable. */
 class Helm : Screen() {
-    override fun home() = Page("Helm") {
+    override fun home() = Page("Control") {
         val q = field("Search ${P.all.count { it.app == "shore" && it.type != "act" }} options") ; val hits = put(Col(context)) { setPadding(0, 0, 0, 0) }
         q.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: android.text.Editable) { hits.removeAllViews(); if (s.length > 1) P.all.filter { it.app == "shore" && it.type != "act" && (it.title + " " + it.group).contains(s.toString(), true) }.take(8).forEach { settingRow(hits, it, ::changed) } } })
@@ -27,7 +27,7 @@ class Helm : Screen() {
         row("Apps allowed during focus", count(Focus.apps().count { it.isNotEmpty() }, "app"), R.drawable.ic_moon) { Act2.pick(this@Helm, "Allowed during focus", Focus.apps()) { P.save("focus", it.joinToString("\n")); refresh() } }
         row("Apps shown in kid mode", count(Apps.kids().count { it.isNotEmpty() }, "app"), R.drawable.ic_lock) { Act2.pick(this@Helm, "Shown in kid mode", Apps.kids()) { P.save("kids", it.joinToString("\n")); refresh() } }
         head("Permissions")
-        row("Make Shore the home app", icon = R.drawable.ic_check) { homeRole(this@Helm) }
+        row("Make this the home app", icon = R.drawable.ic_check) { homeRole(this@Helm) }
         row("Gestures and side panel", if (Hands.now != null) "On" else "Off", R.drawable.ic_app) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         row("Notification badges", if (Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true) "On" else "Off", R.drawable.ic_bell) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         head("Backup")
@@ -50,17 +50,17 @@ class Helm : Screen() {
         } }.onFailure { note("That file could not be used") }
     }
     companion object { fun homeRole(a: Activity) { if (Build.VERSION.SDK_INT >= 29) { val m = a.getSystemService(RoleManager::class.java); if (m.isRoleHeld(RoleManager.ROLE_HOME)) Toast(a) else @Suppress("DEPRECATION") a.startActivityForResult(m.createRequestRoleIntent(RoleManager.ROLE_HOME), 9) } else a.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
-        private fun Toast(a: Activity) = android.widget.Toast.makeText(a, "Shore already is your home app", 0).show() }
+        private fun Toast(a: Activity) = android.widget.Toast.makeText(a, "This already is your home app", 0).show() }
 }
 
 /** First start: white, short, and every step can be skipped. */
 class Setup : Screen() {
     private var step = 0
     override fun home() = Page("") { when (step) {
-        0 -> { space(110); mark(); big("Atlarilic OS"); text("Your phone, arranged your way. Four short steps, and everything can be changed later in Helm."); space(28); button("Get started") { next() }; button("Skip setup", false) { done() } }
+        0 -> { space(110); mark(); big("Atlarilic OS"); text("Your phone, arranged your way. Four short steps, and everything can be changed later in Control."); space(28); button("Get started") { next() }; button("Skip setup", false) { done() } }
         1 -> { big("Choose a look"); text("Tap one to try it on."); for (l in Looks.all) row(l.name, icon = if (P.data("look") == l.name) R.drawable.ic_check else 0) { Looks.use(l); restyle() }; row("Surprise me", icon = R.drawable.ic_star) { Looks.surprise(); P.save("look", "Surprise"); restyle() }; button("Next") { next() } }
         2 -> { big("How much fits on a page?"); for ((n, s, g) in listOf(Triple("Roomy", "4 across, large icons", listOf(4, 5, 64)), Triple("Balanced", "4 across", listOf(4, 6, 56)), Triple("Dense", "5 across, small icons", listOf(5, 7, 48)))) row(n, s, if (P.i("cols") == g[0] && P.i("rows") == g[1]) R.drawable.ic_check else 0) { P.set("cols", g[0]); P.set("rows", g[1]); P.set("icon_size", g[2]); refresh() }; head("What should we call you?"); field("Your name, if you like", P.s("glance_name")).addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(s: android.text.Editable) { P.set("glance_name", s.trim()); P.set("glance_greet", s.isNotBlank()) }; override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} }); button("Next") { next() } }
-        3 -> { big("Finishing touches"); row("Use Shore as the home app", icon = R.drawable.ic_check) { Helm.homeRole(this@Setup) }; row("Turn on gestures and the side panel", "Opens Android's accessibility list. Pick Shore gestures.", R.drawable.ic_app) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }; row("Turn on notification badges", icon = R.drawable.ic_bell) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }; button("Next") { next() } }
+        3 -> { big("Finishing touches"); row("Use the Atlarilic home screen", icon = R.drawable.ic_check) { Helm.homeRole(this@Setup) }; row("Turn on gestures and the side panel", "Opens Android's accessibility list. Pick Atlarilic gestures.", R.drawable.ic_app) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }; row("Turn on notification badges", icon = R.drawable.ic_bell) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }; button("Next") { next() } }
         else -> { space(70); mark(); big("You're set"); text("Swipe up for all your apps. Press and hold empty space for widgets, app groups and looks. Hold an app to float it, lock it or restyle it."); space(20); button("Go to my home screen") { done() } }
     } }
     private fun Col.space(n: Int) = put(View(context), 0, context.dp(n))

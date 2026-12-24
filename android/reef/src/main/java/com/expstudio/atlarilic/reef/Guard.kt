@@ -41,7 +41,7 @@ class Gate : BroadcastReceiver() {
         val id = i.getIntExtra(PackageManager.EXTRA_VERIFICATION_ID, -1); val path = i.data?.path; val pending = goAsync(); P.init(c)
         fun say(ok: Boolean) { runCatching { c.packageManager.verifyPendingInstall(id, if (ok) PackageManager.VERIFICATION_ALLOW else PackageManager.VERIFICATION_REJECT) }; pending.finish() }
         if (!P.b("install_check") || path == null) return say(true)
-        Native.run({ val f = File(path); (if (f.isDirectory) f.walk().filter { it.isFile && it.name.endsWith(".apk") }.toList() else listOf(f)).map { Native.obj("reef.scan", "db" to Guard.db(c), "path" to it.path) }.filter { it.getString("level") != "clean" } }, { say(true); notify(c, 3, "An app could not be checked", "Reef could not read it: $it", R.drawable.mark_reef, Main::class.java) }) { bad ->
+        Native.run({ val f = File(path); (if (f.isDirectory) f.walk().filter { it.isFile && it.name.endsWith(".apk") }.toList() else listOf(f)).map { Native.obj("reef.scan", "db" to Guard.db(c), "path" to it.path) }.filter { it.getString("level") != "clean" } }, { say(true); notify(c, 3, "An app could not be checked", "Antivirus could not read it: $it", R.drawable.mark_reef, Main::class.java) }) { bad ->
             val stop = bad.any(Guard::blocks); say(!stop); val r = bad.firstOrNull() ?: return@run; val n = r.getString("package").ifEmpty { "An app" }
             notify(c, r.getString("sha256").hashCode(), if (stop) "Blocked $n" else "$n looks risky", r.getJSONArray("why").strings().take(3).joinToString(". "), R.drawable.mark_reef, Main::class.java)
         }
@@ -61,7 +61,7 @@ class Daily : JobService() {
             val bad = r.getJSONArray("reports").objects(); Guard.keep(bad, r.getLong("bytes"), r.getLong("done")); P.save("day", today)
             val known = bad.filter { it.getString("level") == "malicious" }; var moved = 0
             if (P.b("auto_vault")) for (b in known) if (!b.getString("path").startsWith("/data/")) if (runCatching { Native.ask("reef.quarantine", "db" to Guard.db(this), "vault" to Guard.vault(this), "path" to b.getString("path")) }.isSuccess) moved++
-            if (bad.isNotEmpty()) notify(this, 1, "Reef found ${count(bad.size, "thing")} to look at", if (moved > 0) "${count(moved, "file")} moved to quarantine." else "Tap to see them.", R.drawable.mark_reef, Main::class.java) else if (!P.b("quiet")) notify(this, 1, "Nothing harmful found", "${r.getLong("done")} files checked.", R.drawable.mark_reef, Main::class.java)
+            if (bad.isNotEmpty()) notify(this, 1, "Antivirus found ${count(bad.size, "thing")} to look at", if (moved > 0) "${count(moved, "file")} moved to quarantine." else "Tap to see them.", R.drawable.mark_reef, Main::class.java) else if (!P.b("quiet")) notify(this, 1, "Nothing harmful found", "${r.getLong("done")} files checked.", R.drawable.mark_reef, Main::class.java)
             jobFinished(j, false)
         }
         return true

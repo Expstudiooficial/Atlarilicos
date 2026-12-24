@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Runs once per system version, on the first start. Everything here can be changed later in Settings or Helm.
+# Runs once per system version, on the first start. Everything here can be changed later in Control.
 done=/data/keel/setup-$(getprop ro.atlarilic.version)
 [ -e "$done" ] && exit 0
 log() { echo "$*" >> /data/keel/setup.log; }

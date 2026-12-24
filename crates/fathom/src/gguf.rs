@@ -112,7 +112,7 @@ impl Gguf {
         let base = r.r.stream_position()?.div_ceil(align) * align;
         let mut tensors = HashMap::new();
         for (name, d, tid, off) in infos {
-            let Some(ty) = Ty::from_id(tid) else { return bad(format!("tensor {name} uses quantisation type {tid}, which Fathom does not support. Use a Q4_0, Q4_1, Q4_K, Q5_K, Q6_K, Q8_0 or F16 file")) };
+            let Some(ty) = Ty::from_id(tid) else { return bad(format!("tensor {name} uses quantisation type {tid}, which AI Chat does not support. Use a Q4_0, Q4_1, Q4_K, Q5_K, Q6_K, Q8_0 or F16 file")) };
             let (e, b) = ty.block();
             let total = d.iter().try_fold(1u64, |a, &x| a.checked_mul(x)).filter(|n| n % e as u64 == 0 && d[0] % e as u64 == 0);
             let end = total.and_then(|n| (n / e as u64).checked_mul(b as u64)).and_then(|n| n.checked_add(base)?.checked_add(off));

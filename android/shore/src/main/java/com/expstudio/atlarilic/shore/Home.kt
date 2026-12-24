@@ -179,7 +179,7 @@ class Home : Activity() {
     }
     /** First arrangement: the dock and first page get the apps people reach for. */
     private fun fill() {
-        val want = listOf("dialer", "messag", "browser", "camera", "harbor", "fathom", "pycmd", "beacon", "tide", "reef", "settings", "helm", "photo", "gallery", "music", "calendar", "clock", "contacts")
+        val want = listOf("dialer", "messag", "browser", "camera", "harbor", "helm", "macros", "pycmd", "fathom", "forge", "reef", "tide", "beacon", "gallery", "music", "calendar", "clock", "contacts")
         val pick = want.mapNotNull { w -> Apps.visible().firstOrNull { w in it.id.lowercase() } }.distinct()
         pick.take(P.i("dock_slots").coerceAtMost(4)).forEach { Board.dock.add(Item.app(it.id)) }
         val page = Board.pages[start()]; pick.drop(4).take(P.i("cols") * 2).forEachIndexed { n, a -> val i = Item.app(a.id); i.x = n % P.i("cols"); i.y = P.i("rows") - 2 + n / P.i("cols"); if (Board.free(page, i.x, i.y, 1, 1)) page.add(i) }
@@ -206,6 +206,7 @@ object Groups {
 }
 
 /** Long-press menus. */
+private const val MACROS = "com.expstudio.atlarilic.macros"
 object Act2 {
     fun long(h: Home) { val a = P.s("g_long"); if (a != "a_menu") return Act.run(h, a); h.sheet("Home screen") { d ->
         row("Add a widget", icon = R.drawable.ic_window) { d.dismiss(); h.addWidget() }
@@ -213,7 +214,7 @@ object Act2 {
         row("Add a page", icon = R.drawable.ic_plus) { d.dismiss(); Board.pages.add(ArrayList()); Board.save(); h.build() }
         row("Change the look", icon = R.drawable.ic_image) { d.dismiss(); h.choose("Looks", Looks.all.map { it.name }, P.data("look")) { Looks.use(Looks.all[it]); h.restyle() } }
         row("Surprise me", "A random look", R.drawable.ic_star) { d.dismiss(); Act.run(h, "a_surprise") }
-        row("Helm", "Every option", R.drawable.ic_sliders) { d.dismiss(); Act.run(h, "a_helm") }
+        row("Control", "Every option", R.drawable.ic_sliders) { d.dismiss(); Act.run(h, "a_helm") }
     } }
     fun widget(h: Home, i: Item) = h.sheet("Widget") { d ->
         fun size(w: Int, hh: Int) { val p = Board.pages.first { i in it }; if (Board.free(p, i.x, i.y, w, hh, i)) { i.o.put("w", w); i.o.put("h", hh); Board.save(); d.dismiss(); h.build() } else h.note("There is no room for that") }
@@ -232,7 +233,7 @@ object Act2 {
     fun app(h: Home, a: App, i: Item?) = h.sheet(a.name) { d ->
         runCatching { val la = h.getSystemService(android.content.pm.LauncherApps::class.java); if (la.hasShortcutHostPermission()) la.getShortcuts(android.content.pm.LauncherApps.ShortcutQuery().setPackage(a.pkg).setQueryFlags(9), android.os.Process.myUserHandle())?.take(4)?.forEach { s -> row((s.longLabel ?: s.shortLabel ?: "").toString(), icon = R.drawable.ic_play) { d.dismiss(); la.startShortcut(s, null, null) } } }
         for (f in P.all.filter { it.app == P.app && it.group == "App menu" }) {
-            if (i == null && f.key in listOf("x_remove", "x_folder") || i != null && f.key == "x_add") continue
+            if (i == null && f.key in listOf("x_remove", "x_folder") || i != null && f.key == "x_add" || f.key == "x_uninstall" && a.system || f.key == "x_back" && Apps.byPkg(MACROS) == null) continue
             val on = when (f.key) { "x_lock" -> a.locked; "x_hide" -> a.hidden; else -> false }
             row(if (on) f.options else f.title, when (f.key) { "x_limit" -> Apps.over(a.id, "limit")?.let { "$it times a day" } ?: ""; "x_note" -> Apps.over(a.id, "note") ?: ""; else -> "" }) { d.dismiss(); menu(h, a, i, f.key) }
         }
@@ -241,6 +242,7 @@ object Act2 {
         fun set(key: String, v: String?) { Apps.setOver(a.id, key, v); h.reload() }
         when (k) {
             "x_float" -> Open.app(h, a, true)
+            "x_back" -> h.startActivity(Intent().setClassName(MACROS, "$MACROS.Main").putExtra("hide", a.info.componentName.flattenToString()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "x_split" -> { val o = Apps.recent(6).firstOrNull { it.id != a.id }; Open.app(h, a, false); o?.let { Native.ui.postDelayed({ Open.app(h, it, false, adjacent = true) }, 700) } }
             "x_add" -> { Board.add(Item.app(a.id)); h.build() }
             "x_remove" -> { i?.let(Board::remove); h.build() }

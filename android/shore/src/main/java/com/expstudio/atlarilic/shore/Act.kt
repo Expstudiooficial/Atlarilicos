@@ -63,13 +63,13 @@ object Act {
             "a_screenshot" -> hands(h, AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
             "a_power" -> hands(h, AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
             "a_flash" -> runCatching { val m = h.getSystemService(CameraManager::class.java); torch = !torch; m.setTorchMode(m.cameraIdList.first(), torch) }.onFailure { h.note("The flashlight is not available") }
-            "a_silent" -> { val a = h.getSystemService(AudioManager::class.java); runCatching { a.ringerMode = if (a.ringerMode == AudioManager.RINGER_MODE_NORMAL) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL }.onFailure { h.note("Allow Shore to change Do Not Disturb first") } }
+            "a_silent" -> { val a = h.getSystemService(AudioManager::class.java); runCatching { a.ringerMode = if (a.ringerMode == AudioManager.RINGER_MODE_NORMAL) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL }.onFailure { h.note("Allow Home to change Do Not Disturb first") } }
             "a_volume" -> h.getSystemService(AudioManager::class.java).adjustSuggestedStreamVolume(AudioManager.ADJUST_SAME, AudioManager.STREAM_MUSIC, AudioManager.FLAG_SHOW_UI)
             "a_dark" -> { P.set("theme", if (Pearl.look.dark) "light" else "dark"); h.restyle() }
             "a_surprise" -> { Looks.surprise(); h.restyle() }
             "a_next_look" -> { Looks.next(); h.restyle() }
             "a_last_app" -> Apps.recent(1).firstOrNull()?.let { Open.app(h, it) }
-            "a_fathom" -> Apps.byPkg("com.expstudio.atlarilic.fathom")?.let { Open.app(h, it) } ?: h.note("Fathom is not installed")
+            "a_fathom" -> Apps.byPkg("com.expstudio.atlarilic.fathom")?.let { Open.app(h, it) } ?: h.note("AI Chat is not installed")
             "a_console" -> Apps.list.firstOrNull { "pycmd" in it.pkg }?.let { Open.app(h, it) } ?: h.note("PyCmd is not installed")
             "a_float_last" -> Apps.recent(1).firstOrNull()?.let { Open.app(h, it, true) }
             "a_lock_board" -> { P.set("lock_board", !P.b("lock_board")); h.note(if (P.b("lock_board")) "Home screen locked" else "Home screen unlocked") }
@@ -78,7 +78,7 @@ object Act {
     }
     private fun hands(h: Home, action: Int, other: (() -> Boolean)? = null) {
         if (Hands.now?.performGlobalAction(action) == true || other?.invoke() == true) return
-        h.confirm("Turn on Shore gestures", "Android only lets an accessibility service do this. Find Shore gestures in the list and switch it on. It cannot read your screen.", "Open settings") { h.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        h.confirm("Turn on Atlarilic gestures", "Android only lets an accessibility service do this. Find Atlarilic gestures in the list and switch it on. It cannot read your screen.", "Open settings") { h.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
     }
     @android.annotation.SuppressLint("WrongConstant", "PrivateApi")
     private fun shade(h: Home, m: String) = runCatching { Class.forName("android.app.StatusBarManager").getMethod(m).invoke(h.getSystemService("statusbar")) }.isSuccess

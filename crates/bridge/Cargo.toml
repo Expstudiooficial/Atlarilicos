@@ -13,6 +13,8 @@ reef = ["dep:reef"]
 tide = ["dep:tide", "dep:harbor"]
 fathom = ["dep:fathom", "dep:beacon"]
 beacon = ["dep:beacon"]
+macros = []
+forge = ["dep:reef"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]

@@ -18,7 +18,7 @@ import java.time.temporal.ChronoUnit
 
 class Main : Screen() {
     private val keel: JSONObject? get() = runCatching { JSONObject(File("/data/keel/status.json").readText()) }.getOrNull()
-    override fun home() = Page("Reef") {
+    override fun home() = Page("Antivirus") {
         val last = P.data("last")?.let { runCatching { JSONObject(it) }.getOrNull() }; val bad = last?.getJSONArray("found")?.objects()?.filter { File(it.getString("path")).exists() } ?: emptyList(); val worst = bad.any { it.getString("level") == "malicious" }; val l = Pearl.look
         ring(when { last == null -> "Not scanned"; bad.isEmpty() -> "Clean"; worst -> "Act now"; else -> "Look" }, if (last == null) "Run a quick scan" else "Checked ${day(last.getLong("when"))}", if (last == null) 0f else 1f, when { last == null -> l.muted; worst -> l.danger; bad.isNotEmpty() -> l.warn; else -> l.good })
         if (bad.isNotEmpty()) row("See what was found", count(bad.size, "result"), R.drawable.ic_bug, tint = if (worst) l.danger else l.warn) { found(bad) }
@@ -27,10 +27,10 @@ class Main : Screen() {
         when (k?.optString("mode")) {
             "kernel" -> row("On, in the kernel", "Every program is checked before it is allowed to run, and harmful files cannot be opened.", R.drawable.ic_shield, tint = l.good, f = null)
             "watch" -> row(if (k.optBoolean("blocks")) "On, blocking in the kernel" else "On, watching files", if (k.optBoolean("blocks")) "New files are checked as they appear. The kernel then refuses to open harmful ones, for every app." else "New files are checked as they appear, and harmful ones go to quarantine.", R.drawable.ic_shield, tint = l.good, f = null)
-            else -> row("Not running", "The Keel guard is part of Atlarilic OS. On other phones Reef scans when asked and every day.", R.drawable.ic_shield, tint = l.muted, f = null)
+            else -> row("Not running", "The Keel guard is part of Atlarilic OS. On other phones Antivirus scans when asked and every day.", R.drawable.ic_shield, tint = l.muted, f = null)
         }
         val gate = checkSelfPermission("android.permission.PACKAGE_VERIFICATION_AGENT") == PackageManager.PERMISSION_GRANTED
-        row(if (gate && P.b("install_check")) "New apps are checked before they install" else "New apps are not checked first", if (gate) "" else "Only Atlarilic OS can give Reef this right.", R.drawable.ic_app, tint = if (gate && P.b("install_check")) l.good else l.muted, f = null)
+        row(if (gate && P.b("install_check")) "New apps are checked before they install" else "New apps are not checked first", if (gate) "" else "Only Atlarilic OS can give Antivirus this right.", R.drawable.ic_app, tint = if (gate && P.b("install_check")) l.good else l.muted, f = null)
         head("Scan"); acts("Scan", { when (it) { "r_file" -> R.drawable.ic_file; "r_update", "r_pycmd" -> R.drawable.ic_download; "r_vault" -> R.drawable.ic_lock; "r_events" -> R.drawable.ic_clock; else -> R.drawable.ic_scan } }, { if (it == "r_update") P.data("updated")?.let { t -> "Updated ${day(t.toLong())}" } ?: "Built-in rules only so far" else "" }, { it != "r_quick" }) { run(it) }
         head("Privacy check"); acts("Privacy check", { R.drawable.ic_eye }, ::state) { check(it) }
         head("Options"); settings(this) { if (it.startsWith("daily")) { getSystemService(android.app.job.JobScheduler::class.java).cancel(1); Guard.plan(this@Main) }; if (it == "pycmd_auto") PyCmd.plan(this@Main) }
@@ -43,17 +43,17 @@ class Main : Screen() {
         "r_file" -> @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 4)
         "r_pycmd" -> { note("Looking for a newer PyCmd"); Native.run({ PyCmd.update(this) }, ::note) { note(if (it) "Installing the newest PyCmd" else "PyCmd is up to date") } }
         "r_update" -> { note("Updating"); Native.run({ Guard.update(this) }, ::note) { note("$it fingerprints ready"); refresh() } }
-        "r_vault" -> open("Quarantine") { val v = runCatching { Native.arr("reef.vault", "vault" to Guard.vault(this@Main)).objects() }.getOrDefault(emptyList()); text(if (v.isEmpty()) "Nothing here. Files Reef moves here are scrambled so they cannot run." else "These files are scrambled and cannot run.")
+        "r_vault" -> open("Quarantine") { val v = runCatching { Native.arr("reef.vault", "vault" to Guard.vault(this@Main)).objects() }.getOrDefault(emptyList()); text(if (v.isEmpty()) "Nothing here. Files moved here are scrambled so they cannot run." else "These files are scrambled and cannot run.")
             for (i in v) row(i.getString("name"), "${size(i.getLong("size"))}  ·  ${day(i.getLong("when"))}", R.drawable.ic_lock) { sheet(i.getString("name")) { d -> text(i.getJSONArray("why").strings().joinToString("\n")); text("From ${i.getString("path")}"); val a = arrayOf("vault" to Guard.vault(this@Main), "id" to i.getString("id")); button("Delete for good") { d.dismiss(); Native.run({ Native.ask("reef.erase", *a) }, ::note) { refresh() } }; button("Put it back", false) { d.dismiss(); confirm("Put it back?", "It can run again after this.", "Put it back") { Native.run({ Native.ask("reef.restore", *a) }, ::note) { refresh() } } } } } }
         "r_events" -> open("Protection log") { val e = runCatching { File("/data/keel/events.jsonl").readLines().takeLast(200).reversed().map { JSONObject(it) } }.getOrDefault(emptyList()); if (e.isEmpty()) text(if (keel == null) "The Keel guard is not running on this phone." else "Nothing has needed attention."); for (x in e) { val v = x.optJSONObject("data") ?: JSONObject(); row(x.optString("event").replaceFirstChar { it.uppercase() }, listOf(day(x.optLong("time")), v.optString("path").ifEmpty { v.optString("program") }, v.optString("name"), v.optString("why").trim('[', ']')).filter { it.isNotEmpty() }.joinToString("\n"), R.drawable.ic_shield, f = undo(v)) } }
         else -> error("No code for $k")
     } }
     /** Keel guards its own records. Reef leaves it a note naming what the user decided. */
     private fun undo(v: JSONObject): (() -> Unit)? { val sha = v.optString("sha256"); val id = if (v.isNull("quarantined")) "" else v.optString("quarantined"); if (v.optString("level") != "malicious" || sha.length != 64) return null
-        return { sheet(v.optString("name")) { d -> text(v.optString("path")); text(v.optJSONArray("why")?.strings()?.joinToString("\n") ?: ""); button("This file is safe, allow it", false) { d.dismiss(); confirm("Allow this file?", "Only do this if you know where it came from. Reef will stop warning about it.", "Allow it") { val ok = runCatching { File("/data/keel/ask/trust-$sha").writeText(""); if (id.isNotEmpty()) { Thread.sleep(300); File("/data/keel/ask/restore-$id").writeText("") } }.isSuccess; note(if (ok) "Allowed" else "Keel is not running"); Native.ui.postDelayed(::refresh, 800) } } } }
+        return { sheet(v.optString("name")) { d -> text(v.optString("path")); text(v.optJSONArray("why")?.strings()?.joinToString("\n") ?: ""); button("This file is safe, allow it", false) { d.dismiss(); confirm("Allow this file?", "Only do this if you know where it came from. Antivirus will stop warning about it.", "Allow it") { val ok = runCatching { File("/data/keel/ask/trust-$sha").writeText(""); if (id.isNotEmpty()) { Thread.sleep(300); File("/data/keel/ask/restore-$id").writeText("") } }.isSuccess; note(if (ok) "Allowed" else "Keel is not running"); Native.ui.postDelayed(::refresh, 800) } } } }
     }
     private fun scan(full: Boolean) {
-        if (full && !canFiles(this)) { sheet("Full scan") { d -> text("A full scan reads every file on the phone. Reef only reads them here; nothing is sent anywhere."); button("Allow file access") { d.dismiss(); askFiles() } }; return }
+        if (full && !canFiles(this)) { sheet("Full scan") { d -> text("A full scan reads every file on the phone. Antivirus only reads them here; nothing is sent anywhere."); button("Allow file access") { d.dismiss(); askFiles() } }; return }
         runCatching { Native.ask("reef.start", "db" to Guard.db(this), "roots" to Guard.roots(this, full)) }.onFailure { return note(it.message ?: "The scan did not start") }
         lateinit var ring: Ring; lateinit var now: android.widget.TextView; var hid = false
         val d = sheet(if (full) "Full scan" else "Quick scan") { d -> ring = ring("0", "files checked", 0f); now = text(""); button("Stop", false) { Native.ask("reef.progress", "stop" to true) } }; d.setOnDismissListener { hid = true }

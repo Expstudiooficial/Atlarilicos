@@ -87,7 +87,7 @@ pub fn inspect(z: &mut Zip) -> (Option<Manifest>, Vec<Finding>) {
     if z.entries.iter().any(|e| zipkit::safe_join(std::path::Path::new("/x"), &e.name).is_none()) { add(60, false, "Holds files with names that try to escape their folder."); }
     let me = z.find("AndroidManifest.xml");
     let m = me.as_ref().and_then(|e| z.read(e, 8 << 20).ok()).and_then(|b| manifest(&b));
-    let Some(m) = m else { add(40, false, "Its manifest is damaged or hidden, so Reef cannot tell what it is allowed to do."); return (None, f) };
+    let Some(m) = m else { add(40, false, "Its manifest is damaged or hidden, so the antivirus cannot tell what it is allowed to do."); return (None, f) };
     let p = |s: &str| m.permissions.contains(&format!("android.permission.{s}"));
     let g = |s: &str| m.guards.contains(&format!("android.permission.{s}"));
     let (net, sms, screen, overlay) = (p("INTERNET"), p("RECEIVE_SMS") || p("READ_SMS"), g("BIND_ACCESSIBILITY_SERVICE"), p("SYSTEM_ALERT_WINDOW"));

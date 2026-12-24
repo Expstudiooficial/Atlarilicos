@@ -5,5 +5,5 @@
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
-    <string name="hands_about">Lets Shore open notifications and recent apps, lock the screen and show the side panel. It does not read what is on your screen.</string>
+    <string name="hands_about">Lets the home screen open notifications and recent apps, lock the screen and show the side panel. It does not read what is on your screen.</string>
 </resources>

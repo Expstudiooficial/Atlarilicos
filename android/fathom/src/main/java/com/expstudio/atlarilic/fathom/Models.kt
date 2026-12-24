@@ -57,7 +57,7 @@ class Work : Service() {
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         P.init(this); if (i?.action == "stop") { Models.stop = true; runCatching { Native.ask("fathom.unserve") }; runCatching { Native.ask("fathom.stop") }; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY }
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("work", "Working", NotificationManager.IMPORTANCE_LOW))
-        val n = Notification.Builder(this, "work").setSmallIcon(R.drawable.mark_fathom).setContentTitle("Fathom is working").setContentText(i?.getStringExtra("what") ?: "").setOngoing(true).setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, Main::class.java), 67108864)).addAction(Notification.Action.Builder(null, "Stop", PendingIntent.getService(this, 1, Intent(this, Work::class.java).setAction("stop"), 67108864)).build()).build()
+        val n = Notification.Builder(this, "work").setSmallIcon(R.drawable.mark_fathom).setContentTitle("AI Chat is working").setContentText(i?.getStringExtra("what") ?: "").setOngoing(true).setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, Main::class.java), 67108864)).addAction(Notification.Action.Builder(null, "Stop", PendingIntent.getService(this, 1, Intent(this, Work::class.java).setAction("stop"), 67108864)).build()).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, n)
         if (lock == null) lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "fathom:work").apply { acquire(12 * 3_600_000L) }
         return START_NOT_STICKY
