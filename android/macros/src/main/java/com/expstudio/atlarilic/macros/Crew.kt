@@ -90,6 +90,8 @@ object Crew {
         "swipe" -> touch(q.optInt("display"), q.optLong("time", 300), listOf(q.getDouble("x").toFloat() to q.getDouble("y").toFloat(), q.getDouble("x2").toFloat() to q.getDouble("y2").toFloat()))
         // One finger on a live picture of a screen
         "finger" -> { val a = q.getInt("a"); val d = q.optInt("display"); if (a == 0) held = SystemClock.uptimeMillis(); val (x, y) = point(q); motion(held, a, d, listOf(Triple(0, x, y)), size(d)); null }
+        // The phone as a mouse for another screen
+        "mouse" -> { val (x, y) = point(q); mouse(q.getInt("display"), q.getString("do"), x, y, q.optDouble("v", 0.0).toFloat(), q.optDouble("h", 0.0).toFloat()); null }
         "key" -> key(q.getInt("code"), q.optInt("display"), q.optLong("hold", 40))
         "text" -> text(q.getString("text"), q.optInt("display"))
         // Recording and playing
@@ -106,6 +108,9 @@ object Crew {
         "open" -> { val c = q.getString("app"); require(Regex("[\\w.]+/[\\w.$]+").matches(c)) { "Not an app name" }; run("cmd", "activity", "start-activity", "--display", "${q.optInt("display")}", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-f", "0x10200000", "-n", c) }
         "move" -> { run("cmd", "activity", "display", "move-stack", "${q.getInt("task")}", "${q.getInt("display")}"); null }
         "tasks" -> JSONArray(tasks().map { it.json() })
+        "front" -> { run("cmd", "activity", "task", "focus", "${q.getInt("task")}"); null }
+        "place" -> { run("cmd", "activity", "task", "resize", "${q.getInt("task")}", "${q.getInt("l")}", "${q.getInt("t")}", "${q.getInt("r")}", "${q.getInt("b")}"); null }
+        "end" -> { val am = Class.forName("android.app.ActivityTaskManager").getDeclaredMethod("getService").invoke(null)!!; am.javaClass.getMethod("removeTask", Int::class.java).invoke(am, q.getInt("task")); null }
         // Android's own switches
         "setting" -> { val n = space(q); val k = word(q, "key"); if (q.isNull("value")) run("cmd", "settings", "delete", n, k) else run("cmd", "settings", "put", n, k, q.getString("value")); null }
         "settings" -> run("cmd", "settings", "list", space(q))
@@ -136,12 +141,13 @@ object Crew {
         if (p.waitFor() != 0) error(t.trim().lines().lastOrNull { it.isNotBlank() }?.take(300) ?: "${c[0]} did not work"); return t
     }
 
-    private class Task(val id: Int, val display: Int, val app: String) { fun json(): JSONObject = JSONObject().put("task", id).put("display", display).put("app", app) }
+    private class Task(val id: Int, val display: Int, val app: String, val seen: Boolean, val mode: Int, val box: android.graphics.Rect?) { fun json(): JSONObject = JSONObject().put("task", id).put("display", display).put("app", app).put("seen", seen).put("mode", mode).put("box", box?.let { JSONArray(listOf(it.left, it.top, it.right, it.bottom)) }) }
     private fun tasks(): List<Task> {
         val am = Class.forName("android.app.ActivityTaskManager").getDeclaredMethod("getService").invoke(null)!!; val m = am.javaClass.methods.first { it.name == "getTasks" }
         val r = m.invoke(am, *m.parameterTypes.mapIndexed { i, t -> if (t == Int::class.java) (if (i == 0) 60 else -1) else false }.toTypedArray()) as List<*>
         return r.mapNotNull { t -> val c = t!!.javaClass; fun f(n: String) = generateSequence<Class<*>>(c) { it.superclass }.firstNotNullOfOrNull { k -> runCatching { k.getDeclaredField(n).apply { isAccessible = true } }.getOrNull() }?.get(t)
-            val b = f("baseActivity") as? android.content.ComponentName ?: return@mapNotNull null; Task(f("taskId") as Int, f("displayId") as Int, b.flattenToShortString()) }
+            val b = f("baseActivity") as? android.content.ComponentName ?: return@mapNotNull null; val w = runCatching { f("configuration")!!.let { it.javaClass.getField("windowConfiguration").get(it)!! } }.getOrNull()
+            Task(f("taskId") as Int, f("displayId") as Int, b.flattenToShortString(), f("isVisible") as? Boolean ?: false, w?.let { runCatching { it.javaClass.getMethod("getWindowingMode").invoke(it) as Int }.getOrNull() } ?: 0, w?.let { runCatching { it.javaClass.getMethod("getBounds").invoke(it) as android.graphics.Rect }.getOrNull() }) }
     }
 
     // --- screens ---
@@ -175,6 +181,20 @@ object Crew {
         try { if (path.size == 1) Thread.sleep(time) else { val n = (time / 12).toInt().coerceAtLeast(2); for (i in 1..n) { Thread.sleep(time / n); val k = i.toFloat() / n; last = path[0].first + (path[1].first - path[0].first) * k to path[0].second + (path[1].second - path[0].second) * k; motion(t, 2, display, listOf(Triple(0, last.first, last.second)), z) } } }
         finally { motion(t, 1, display, listOf(Triple(0, last.first, last.second)), z) }
         return null
+    }
+    private var pressed = 0L
+    /** What a mouse does. Places are parts of the screen from 0 to 1. */
+    private fun mouse(display: Int, what: String, fx: Float, fy: Float, v: Float, h: Float) {
+        val z = size(display); val pr = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }); val pc = arrayOf(MotionEvent.PointerCoords().apply { x = (fx * z.first).coerceIn(0f, z.first - 1f); y = (fy * z.second).coerceIn(0f, z.second - 1f); setAxisValue(MotionEvent.AXIS_VSCROLL, v); setAxisValue(MotionEvent.AXIS_HSCROLL, h) })
+        fun e(action: Int, buttons: Int = 0, down: Long = SystemClock.uptimeMillis(), button: Int = 0) { val m = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, pr, pc, 0, buttons, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0); try { if (button != 0) MotionEvent::class.java.getMethod("setActionButton", Int::class.java).invoke(m, button); send(m, display) } finally { m.recycle() } }
+        fun press(b: Int) { pressed = SystemClock.uptimeMillis(); e(MotionEvent.ACTION_DOWN, b, pressed); e(MotionEvent.ACTION_BUTTON_PRESS, b, pressed, b) }
+        fun release(b: Int) { e(MotionEvent.ACTION_BUTTON_RELEASE, 0, pressed, b); e(MotionEvent.ACTION_UP, 0, pressed) }
+        when (what) {
+            "move" -> e(MotionEvent.ACTION_HOVER_MOVE); "scroll" -> e(MotionEvent.ACTION_SCROLL); "drag" -> e(MotionEvent.ACTION_MOVE, MotionEvent.BUTTON_PRIMARY, pressed)
+            "down" -> press(MotionEvent.BUTTON_PRIMARY); "up" -> release(MotionEvent.BUTTON_PRIMARY)
+            "click", "right" -> { val b = if (what == "click") MotionEvent.BUTTON_PRIMARY else MotionEvent.BUTTON_SECONDARY; press(b); try { Thread.sleep(30) } finally { release(b) } }
+            else -> error("Mice do not $what")
+        }
     }
     fun key(code: Int, display: Int, hold: Long): Any? {
         val t = SystemClock.uptimeMillis(); fun e(a: Int) = KeyEvent(t, SystemClock.uptimeMillis(), a, code, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD)

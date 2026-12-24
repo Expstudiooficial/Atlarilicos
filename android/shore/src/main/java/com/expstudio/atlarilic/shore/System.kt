@@ -54,8 +54,9 @@ class Badges : NotificationListenerService() {
 /** System actions, and the side panel that opens apps in floating windows from anywhere. */
 class Hands : AccessibilityService() {
     private var handle: View? = null; private var open: View? = null; private val wm by lazy { getSystemService(WindowManager::class.java) }
-    override fun onServiceConnected() { now = this; P.init(this); Theme.apply(this); Apps.load(this); panel() }
-    override fun onUnbind(i: Intent?): Boolean { now = null; shut(); handle?.let { wm.removeView(it) }; handle = null; return false }
+    val mouse by lazy { Mouse(this) }
+    override fun onServiceConnected() { now = this; P.init(this); Theme.apply(this); Apps.load(this); panel(); mouse.listen() }
+    override fun onUnbind(i: Intent?): Boolean { now = null; runCatching { mouse.stop() }; Arrow.hide(); shut(); handle?.let { wm.removeView(it) }; handle = null; return false }
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
     override fun onInterrupt() {}
     private fun shut() { open?.let { runCatching { wm.removeView(it) } }; open = null }

@@ -123,6 +123,14 @@ shore	Multitasking	float_w	int	86	40..100	Floating window width
 shore	Multitasking	float_h	int	62	30..95	Floating window height
 shore	Multitasking	float_cascade	bool	true		Step new windows aside
 shore	Multitasking	pair_layout	pick	tiles	tiles|split|cascade	App group layout
+shore	Phone as a computer	desk_bar	int	56	44..80	Height of the taskbar
+shore	Phone as a computer	desk_icons	bool	true		Icons on the desktop
+shore	Phone as a computer	desk_hide	bool	true		Taskbar hides under full screen apps
+shore	Phone as a computer	desk_w	int	62	30..100	Width of new windows
+shore	Phone as a computer	desk_h	int	78	30..100	Height of new windows
+shore	Phone as a computer	desk_speed	int	130	40..400	Speed of the pointer
+shore	Phone as a computer	desk_phone	bool	false		Taskbar on the phone while a mouse is plugged in
+shore	Phone as a computer	desk_tell	bool	true		Offer the touchpad when a screen is plugged in
 shore	Multitasking	panel	bool	true		Side panel in every app
 shore	Multitasking	panel_side	pick	right	left|right	Panel side
 shore	Multitasking	panel_y	int	30	5..80	Panel height on screen

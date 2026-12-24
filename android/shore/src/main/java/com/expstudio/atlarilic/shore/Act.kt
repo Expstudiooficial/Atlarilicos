@@ -22,14 +22,15 @@ object Open {
         return freeform(Rect(x, y, x + w, y + h))
     }
     /** 5 is Android's freeform window mode. Systems without it ignore the request and open full screen. */
-    private fun freeform(r: Rect): Bundle = ActivityOptions.makeBasic().setLaunchBounds(r).toBundle().apply { putInt("android.activity.windowingMode", 5) }
-    fun app(c: Context, a: App, float: Boolean = P.b("float_on"), bounds: Rect? = null, adjacent: Boolean = false) {
+    private fun freeform(r: Rect, screen: Int = -1): Bundle = ActivityOptions.makeBasic().setLaunchBounds(r).apply { if (screen >= 0) launchDisplayId = screen }.toBundle().apply { putInt("android.activity.windowingMode", 5) }
+    fun app(c: Context, a: App, float: Boolean = P.b("float_on"), bounds: Rect? = null, adjacent: Boolean = false, screen: Int = -1) {
         val lim = Apps.over(a.id, "limit")?.toIntOrNull(); val day = java.time.LocalDate.now().toString()
         if (lim != null) { val (d, n) = (P.data("opens.${a.id}") ?: "$day 0").split(' '); val k = if (d == day) n.toInt() else 0; if (k >= lim) { android.widget.Toast.makeText(c, "You have opened ${a.name} $lim times today. That was your limit.", 1).show(); return }; P.save("opens.${a.id}", "$day ${k + 1}") }
         if (Focus.on() && a.id !in Focus.apps()) { android.widget.Toast.makeText(c, "${a.name} is resting until ${P.i("focus_to")}:00", 1).show(); return }
         val i = Apps.startIntent(c, a); if (adjacent) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-        val go = { Apps.used(a.id); runCatching { c.startActivity(i, if (bounds != null) freeform(bounds) else if (float) floating(c, cascade++) else null) }.onFailure { android.widget.Toast.makeText(c, "${a.name} could not be opened", 0).show() }; Unit }
-        if (a.locked && P.s("pin").isNotEmpty() && c is Activity) c.ask("Enter your PIN to open ${a.name}", "PIN", ok = "Open", secret = true) { if (it == P.s("pin")) go() else android.widget.Toast.makeText(c, "Wrong PIN", 0).show() } else go()
+        val go = { Apps.used(a.id); runCatching { c.startActivity(i, if (bounds != null) freeform(bounds, screen) else if (float) floating(c, cascade++) else null) }.onFailure { android.widget.Toast.makeText(c, "${a.name} could not be opened", 0).show() }; Unit }
+        if (a.locked && P.s("pin").isNotEmpty() && c !is Activity) android.widget.Toast.makeText(c, "${a.name} is locked. Open it from the home screen.", 1).show()
+        else if (a.locked && P.s("pin").isNotEmpty() && c is Activity) c.ask("Enter your PIN to open ${a.name}", "PIN", ok = "Open", secret = true) { if (it == P.s("pin")) go() else android.widget.Toast.makeText(c, "Wrong PIN", 0).show() } else go()
     }
     /** Several apps at once: side by side, in a grid, or cascading. */
     fun group(c: Context, apps: List<App>) {

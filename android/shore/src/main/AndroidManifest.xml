@@ -24,6 +24,12 @@
             <!-- The gear in quick settings and other apps open Control instead of Android's settings. -->
             <intent-filter android:priority="10"><action android:name="android.settings.SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
         </activity>
+        <!-- What a monitor or TV shows. Android starts it for every screen that is plugged in. -->
+        <activity android:name=".Desk" android:exported="true" android:label="Desktop" android:theme="@style/Home" android:taskAffinity="com.expstudio.atlarilic.desk" android:excludeFromRecents="true" android:stateNotNeeded="true" android:windowSoftInputMode="adjustNothing"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.SECONDARY_HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+        </activity>
+        <activity android:name=".Pad" android:exported="false" android:label="Touchpad" android:theme="@style/Screen" android:launchMode="singleTask" android:taskAffinity="com.expstudio.atlarilic.pad" android:windowSoftInputMode="adjustResize" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"/>
         <activity android:name=".Setup" android:exported="false" android:label="Welcome" android:theme="@style/Screen"/>
         <activity android:name=".Ready" android:exported="false" android:theme="@style/Clear" android:excludeFromRecents="true" android:taskAffinity="" android:showWhenLocked="false"/>
         <service android:name=".Watch" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
