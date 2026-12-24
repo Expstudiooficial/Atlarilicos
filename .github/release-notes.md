@@ -7,4 +7,4 @@ Design something and print it on a Bambu Lab printer. No experience needed.
 
 **Please know:** printing through Bambu Studio is the safe way. Printing straight from Maker is experimental and was not yet tried on a real printer, so stay with yours when you try it.
 
-Looking for the phone system? Take [Atlarilic OS 1.2](https://github.com/Expstudiooficial/Atlarilicos/releases/tag/v1.2).
+Looking for the phone system? Take [Atlarilic OS 1.3](https://github.com/Expstudiooficial/Atlarilicos/releases/latest).
