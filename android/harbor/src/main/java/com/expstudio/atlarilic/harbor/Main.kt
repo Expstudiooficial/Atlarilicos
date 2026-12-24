@@ -58,14 +58,16 @@ open class Main : Activity() {
     }
     private fun start(saved: String?, now: Int) {
         runCatching { val a = org.json.JSONArray(saved ?: return@runCatching); for (i in 0 until minOf(a.length(), 20)) tabs += Tab(a.getJSONArray(i).strings().map { d -> if (File(d).isDirectory) d else "" }) }
-        if (tabs.isEmpty()) tabs += Tab(listOf(intent.getStringExtra("dir") ?: "", home)); tab = now.coerceIn(tabs.indices)
+        if (tabs.isEmpty()) tabs += Tab(listOf(real(intent.getStringExtra("dir") ?: ""), home)); tab = now.coerceIn(tabs.indices)
     }
     private fun kept() = org.json.JSONArray(tabs.map { t -> org.json.JSONArray(t.places.map { it.dir }) }).toString()
     override fun onResume() { super.onResume(); shown = true; Tilt.start(this); if (asked != canFiles(this)) { asked = canFiles(this); layout() } else { reload(); if (::shelf.isInitialized) shelf.draw() } }
     override fun onPause() { super.onPause(); shown = false; Tilt.stop(this); panes.forEach { it.rest() }; if (!isChangingConfigurations) Sound.stop() }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putString("tabs", kept()); o.putInt("tab", tab) }
     override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); layout() }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); i.getStringExtra("dir")?.let { if (panes.firstOrNull()?.dir != it) open(it) }; receive(i) }
+    /** The phone's storage has several names. One is enough. */
+    fun real(p: String): String { for (o in listOf("/sdcard", "/mnt/sdcard", "/storage/self/primary")) if (p == o || p.startsWith("$o/")) return home + p.removePrefix(o); return p }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); i.getStringExtra("dir")?.let(::real)?.let { if (panes.firstOrNull()?.dir != it) open(it) }; receive(i) }
     fun layout() {
         root.removeAllViews(); panes.forEach { it.rest() }; panes.clear(); strip = null; side = null; preview = null; close(); at = 0
         if (!canFiles(this)) { root.addView(ScrollView(this).apply { addView(Col(this@Main).apply { needFiles(this@Main, "Files needs access to your storage to show and move them. Nothing leaves the phone.") }) }, -1, -1); return }
