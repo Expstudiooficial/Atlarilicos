@@ -110,8 +110,8 @@ class Getting : Service() {
     private fun phone() {
         val n = Updates.known() ?: throw EngineError("There is no new version"); if (n.url.isEmpty() || n.sum.length != 64) throw EngineError("This version has no file for phones"); line = "Downloading Atlarilic OS ${n.version}"
         val d = File(getExternalFilesDir(null), "updates").apply { mkdirs() }; val f = File(d, "atlarilic-${n.version}-arm64.img.xz"); val t = File(d, f.name + ".part")
-        if (!f.exists()) { val c = URL(n.url).openConnection() as HttpURLConnection; c.connectTimeout = 15000; c.readTimeout = 30000; if (t.exists()) c.setRequestProperty("Range", "bytes=${t.length()}-")
-            java.io.FileOutputStream(t, c.responseCode == 206).use { o -> c.inputStream.use { i -> val b = ByteArray(1 shl 18); var at = if (c.responseCode == 206) t.length() else 0L; var said = 0L; while (true) { val k = i.read(b); if (k < 0) break; o.write(b, 0, k); at += k; part = at.toFloat() / n.size; if (System.currentTimeMillis() - said > 1000) { said = System.currentTimeMillis(); show() } } } }
+        if (!f.exists()) { if (t.length() < n.size) { val c = URL(n.url).openConnection() as HttpURLConnection; c.connectTimeout = 15000; c.readTimeout = 30000; if (t.exists()) c.setRequestProperty("Range", "bytes=${t.length()}-")
+            java.io.FileOutputStream(t, c.responseCode == 206).use { o -> c.inputStream.use { i -> val b = ByteArray(1 shl 18); var at = if (c.responseCode == 206) t.length() else 0L; var said = 0L; while (true) { val k = i.read(b); if (k < 0) break; o.write(b, 0, k); at += k; part = at.toFloat() / n.size; if (System.currentTimeMillis() - said > 1000) { said = System.currentTimeMillis(); show() } } } } }
             line = "Checking the file"; show(); val h = java.security.MessageDigest.getInstance("SHA-256"); t.inputStream().use { i -> val b = ByteArray(1 shl 18); while (true) { val k = i.read(b); if (k < 0) break; h.update(b, 0, k) } }
             if (h.digest().joinToString("") { "%02x".format(it) } != n.sum) { t.delete(); throw EngineError("The file arrived damaged") }; t.renameTo(f) }
         P.save("file", f.path)
