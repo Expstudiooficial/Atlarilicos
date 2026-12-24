@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["engine"]
+members = ["engine", "printer", "windows"]
+default-members = ["engine", "printer"]
 
 [workspace.package]
 version = "0.1.0"
