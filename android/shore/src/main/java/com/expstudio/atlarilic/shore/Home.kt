@@ -45,13 +45,15 @@ class Home : Activity() {
     override fun onStop() { super.onStop(); runCatching { host.stopListening() }; if (shown === this) shown = null }
     override fun onResume() {
         // In computer mode the desktop is the home screen.
-        if (PcMode.on && Desk.open[0]?.isDestroyed != true) window.decorView.post { PcMode.front(this) }
+        window.decorView.post(desk)
         super.onResume(); Tilt.start(this)
         // Pressing Home must not leave a half set up phone behind.
         if (P.data("ready") == null) { startActivity(Intent(this, Setup::class.java)); return }
         val s = P.sp.all.filterKeys { !it.startsWith("data.uses") && !it.startsWith("data.last") && !it.startsWith("data.opens") }.hashCode().toString() + Theme.night(this); if (s != stamp) { stamp = s; Apps.load(this); restyle() }
     }
-    override fun onPause() { super.onPause(); Tilt.stop(this) }
+    override fun onPause() { super.onPause(); Tilt.stop(this); window.decorView.removeCallbacks(desk) }
+    /** Closing windows can bring this screen back over the desktop, so it asks again until the desktop is there. */
+    private val desk = object : Runnable { override fun run() { if (!PcMode.on || P.data("ready") == null) return; PcMode.front(this@Home); window.decorView.postDelayed(this, 700) } }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); restyle() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); val busy = drawer != null || folder != null; close(); if (!busy) if (pager.page == start()) Act.run(this, P.s("g_home")) else goHome() }
     @Deprecated("Deprecated in Java") override fun onBackPressed() = back()

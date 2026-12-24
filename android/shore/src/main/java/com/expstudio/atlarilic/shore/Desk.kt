@@ -53,7 +53,7 @@ class Desk : Activity() {
         root.setOnApplyWindowInsetsListener { _, i -> i }
         // Some systems bring a taskbar of their own for big screens. Two would be one too many.
         root.post { val theirs = if (Build.VERSION.SDK_INT >= 30) root.rootWindowInsets?.getInsets(WindowInsets.Type.navigationBars())?.bottom ?: 0 else 0
-            if (bar == null && !isDestroyed && root.isAttachedToWindow && (id == 0 || theirs < dp(40))) bar = Taskbar(this, id).also { it.show() } }
+            if (id == 0 && PcMode.on) PcMode.show() else if (bar == null && !isDestroyed && root.isAttachedToWindow && (id == 0 || theirs < dp(40))) bar = Taskbar(this, id).also { it.show() } }
     }
     companion object {
         val open = HashMap<Int, Desk>(); private var step = 0
@@ -106,7 +106,10 @@ class Taskbar(private val host: Context, private val id: Int) {
         val m = c.getSystemService(BatteryManager::class.java); power.text = m.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 1..100 }?.let { "$it%" } ?: ""
         Native.run({ (Grip.ask("tasks") as JSONArray).objects().map(::Win).filter { it.display == id && !it.app.startsWith("${c.packageName}/.Desk") && !it.app.contains(".Home") && !it.pkg.startsWith("com.android.launcher") } }) { w ->
             val change = w.map { it.task } != wins.map { it.task } || w.map { it.seen } != wins.map { it.seen }; wins = w; if (change) fill()
-            val tall = c.resources.displayMetrics.heightPixels; val top = w.firstOrNull { it.seen }; hide(P.b("desk_hide") && menu == null && top?.mode == 1 && SystemClock.uptimeMillis() > peek)
+            val tall = c.resources.displayMetrics.heightPixels; val top = w.firstOrNull { it.seen }; 
+            // On the phone's own screen Android keeps room for a bar, and gives it up only for films and games.
+            val whole = if (id == 0 && Build.VERSION.SDK_INT >= 30) runCatching { !wm.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.navigationBars()) }.getOrDefault(false) else top?.mode == 1
+            hide(P.b("desk_hide") && menu == null && whole && SystemClock.uptimeMillis() > peek)
             // A window as high as the screen ends where the bar begins.
             for (x in w) { val b = x.box ?: continue; if (x.seen && x.mode == 5 && b.top <= c.dp(8) && b.bottom > tall - high + c.dp(2)) Native.run({ Grip.ask("place", "task" to x.task, "l" to b.left, "t" to b.top, "r" to b.right, "b" to tall - high) }) {} }
         }
@@ -238,13 +241,16 @@ class Mouse(private val s: Hands) : InputManager.InputDeviceListener {
 /** Computer mode of the program on a PC: its button and F11 turn the phone on its side and into a desktop, and back. */
 object PcMode {
     @Volatile var on = false; private set; @Volatile private var running = false
+    /** In computer mode the taskbar stays while windows come and go. It covers the one that Android draws for big screens. */
+    private var bar: Taskbar? = null
+    fun show() { if (on && bar == null && Hands.now != null) bar = Taskbar(Hands.now!!, 0).also { it.show() } }
     fun listen(c: Context) {
         if (!Updates.onPc || running) return; running = true
         kotlin.concurrent.thread(isDaemon = true, name = "pc") { var n = 0L; while (Hands.now != null) runCatching { val o = Updates.pc("wait $n", 60_000); n = o.getLong("n"); val yes = o.getBoolean("on"); if (yes != on) turn(c, yes) }.onFailure { SystemClock.sleep(if (it is EngineError) 60_000 else 3000) }; running = false }
     }
     private fun turn(c: Context, yes: Boolean) {
         on = yes; P.save("pcmode", if (yes) "1" else null); runCatching { Grip.ask("density", "dpi" to if (yes) 240 else 0) }
-        Native.ui.postDelayed({ if (yes) front(c) else Desk.open[0]?.away(); Hands.now?.panel() }, 500)
+        Native.ui.postDelayed({ bar?.gone(); bar = null; if (yes) { show(); front(c) } else Desk.open[0]?.away(); Hands.now?.panel() }, 500)
     }
     fun front(c: Context) = runCatching { c.startActivity(Intent(c, Desk::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
     fun ask(yes: Boolean) = Native.run({ Updates.pc(if (yes) "desk on" else "desk off", 20_000) }, { Desk.open[0]?.away() }) {}
