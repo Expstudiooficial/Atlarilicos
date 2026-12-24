@@ -1,0 +1,27 @@
+name: Test the Windows program
+# Only when "[pc]" is in the message: installs and starts the phone on a real Windows, and tries computer mode.
+on:
+  push:
+    branches: [v1.3]
+permissions: { contents: read }
+concurrency: { group: "pc-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  windows:
+    if: contains(github.event.head_commit.message, '[pc]')
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: bash
+        run: |
+          cargo build --release -p pc; mkdir -p dist; cp target/release/AtlarilicOS.exe dist/
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          curl -fsSL --retry 4 -o "dist/atlarilic-$v-x86_64.img" https://github.com/Expstudiooficial/Atlarilicos/releases/download/v1.3-beta1/atlarilic-1.2.90-x86_64.img
+      - name: Use it
+        timeout-minutes: 17
+        shell: pwsh
+        run: tests\pc.ps1 "$PWD\dist\AtlarilicOS.exe" "$PWD\pictures"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows, path: pictures, if-no-files-found: ignore }
