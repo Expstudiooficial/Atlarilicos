@@ -5,4 +5,9 @@
     <initial-package-state package="com.expstudio.atlarilic.reef" stopped="false"/>
     <initial-package-state package="com.expstudio.atlarilic.tide" stopped="false"/>
     <initial-package-state package="com.expstudio.atlarilic.beacon" stopped="false"/>
+    <initial-package-state package="com.expstudio.atlarilic.calls" stopped="false"/>
+    <initial-package-state package="com.expstudio.atlarilic.texts" stopped="false"/>
+    <initial-package-state package="com.expstudio.atlarilic.planner" stopped="false"/>
+    <!-- Android has the code for picture messages inside but shows it to no app. Texts uses it. -->
+    <hidden-api-whitelisted-app package="com.expstudio.atlarilic.texts"/>
 </config>

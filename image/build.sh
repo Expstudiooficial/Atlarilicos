@@ -46,6 +46,9 @@ N=$work/new; S=$N/system
 rsync -aHAX --exclude='/lost+found' --exclude='/system/app/'{EasterEgg,Traceur} --exclude='/system/product/app/'{PhotoTable,QuickSearchBox,WebViewShell,Browser2} \
   --exclude='/system/fonts/NotoColorEmoji.ttf' "$work/base/" "$N/"
 
+# Texts, People and Planner take the place of these. Android's phone app stays, unseen: it steps in for emergency calls if ours ever fails.
+for a in messaging Contacts Calendar; do d=$(find "$S" -type d -path "*app/$a" -prune); [ -n "$d" ] && [ "$(wc -l <<< "$d")" = 1 ] || { echo "Where is Android's $a now? Found: $d"; exit 1; }; rm -rf "$d"; done
+
 # put MODE LABEL SOURCE TARGET: adds a file with the owner and security label Android expects.
 put() { mkdir -p "$(dirname "$4")"; install -o 0 -g "${5:-0}" -m "$1" "$3" "$4"; setfattr -n security.selinux -v "u:object_r:$2:s0" "$4"; }
 dirs() { find "$1" -type d -exec chmod 755 {} + -exec chown 0:0 {} + -exec setfattr -n security.selinux -v u:object_r:system_file:s0 {} +; }
@@ -56,7 +59,7 @@ emoji=$cache/emoji-$(sha256sum "$ROOT/image/emoji.py" | cut -c1-8)-${sum:0:8}.tt
 put 644 system_file "$emoji" "$S/fonts/NotoColorEmoji.ttf"
 
 say "Adding Atlarilic"
-for a in shore reef tide harbor beacon fathom macros forge aluminium; do
+for a in shore reef tide harbor beacon fathom macros forge aluminium calls texts planner people; do
   apk=out/apks/$a-$lib.apk; [ -f "$apk" ] || { echo "Missing $apk: run tools/apps.sh first"; exit 1; }
   d=$S/priv-app/Atlarilic${a^}; put 644 system_file "$apk" "$d/Atlarilic${a^}.apk"; dirs "$d"
 done

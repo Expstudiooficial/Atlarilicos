@@ -7,4 +7,6 @@
     <bool name="config_supportsSplitScreenMultiWindow">true</bool>
     <!-- Links open in Aluminium until the user picks another browser. -->
     <string name="config_defaultBrowser" translatable="false">com.expstudio.atlarilic.aluminium</string>
+    <!-- Messages go to Texts. For calls Android's own phone app stays named here, as the one that steps in when ours cannot; the first start gives the job to Calls. -->
+    <string name="config_defaultSms" translatable="false">com.expstudio.atlarilic.texts</string>
 </resources>

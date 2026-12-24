@@ -21,4 +21,8 @@
         <permission name="android.permission.PACKAGE_USAGE_STATS"/>
         <permission name="android.permission.CLEAR_APP_CACHE"/>
     </privapp-permissions>
+    <!-- For *#06#, which has to show the number of the phone itself. -->
+    <privapp-permissions package="com.expstudio.atlarilic.calls">
+        <permission name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
+    </privapp-permissions>
 </permissions>

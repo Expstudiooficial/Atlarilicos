@@ -7,4 +7,8 @@
     <exception package="com.expstudio.atlarilic.shore"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
     <exception package="com.expstudio.atlarilic.macros"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
     <exception package="com.expstudio.atlarilic.aluminium"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
+    <exception package="com.expstudio.atlarilic.calls"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
+    <exception package="com.expstudio.atlarilic.texts"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
+    <exception package="com.expstudio.atlarilic.planner"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/><permission name="android.permission.READ_CALENDAR" fixed="false"/><permission name="android.permission.WRITE_CALENDAR" fixed="false"/><permission name="android.permission.READ_CONTACTS" fixed="false"/></exception>
+    <exception package="com.expstudio.atlarilic.people"><permission name="android.permission.READ_CONTACTS" fixed="false"/><permission name="android.permission.WRITE_CONTACTS" fixed="false"/></exception>
 </exceptions>

@@ -101,10 +101,11 @@ const val PYCMD = "com.expstudio.pycmd"; const val MAKER = "com.expstudio.maker"
 fun mayGo(pkg: String) = pkg.startsWith(PYCMD) || pkg == MAKER
 object SystemApps {
     /** Replaced by Control and Files, or of no use without a SIM menu. They still open when something needs them. */
-    val gone = setOf("com.android.settings", "com.android.documentsui", "com.android.stk")
-    val names = mapOf("com.android.messaging" to "Messages", "com.android.gallery3d" to "Photos", "com.android.dialer" to "Phone", "com.android.deskclock" to "Clock", "com.android.camera2" to "Camera", "com.expstudio.pycmd.debug" to "PyCmd")
+    val gone = setOf("com.android.settings", "com.android.documentsui", "com.android.stk", "com.android.dialer")
+    val names = mapOf("com.android.gallery3d" to "Photos", "com.android.deskclock" to "Clock", "com.android.camera2" to "Camera", "com.expstudio.pycmd.debug" to "PyCmd")
+    val now = mapOf("org.chromium.webview_shell" to "aluminium", "com.android.dialer" to "calls", "com.android.messaging" to "texts", "com.android.calendar" to "planner", "com.android.contacts" to "people")
     /** Words that also find an app, old names among them. */
-    val also = mapOf("shore" to "settings options preferences helm setup", "harbor" to "harbor explorer folders storage documents downloads", "reef" to "reef security virus shield scan", "tide" to "tide clean storage space junk", "fathom" to "fathom chatbot assistant local ai model", "beacon" to "beacon web server host", "macros" to "roblox auto clicker jump record", "forge" to "forge compiler python rust c program", "aluminium" to "browser internet web chrome aluminum surf")
+    val also = mapOf("shore" to "settings options preferences helm setup", "harbor" to "harbor explorer folders storage documents downloads", "reef" to "reef security virus shield scan", "tide" to "tide clean storage space junk", "fathom" to "fathom chatbot assistant local ai model", "calls" to "phone dialer telephone call", "texts" to "messages messaging sms chat", "planner" to "calendar dates events reminder", "people" to "contacts address book", "beacon" to "beacon web server host", "macros" to "roblox auto clicker jump record", "forge" to "forge compiler python rust c program", "aluminium" to "browser internet web chrome aluminum surf")
     val icons = mapOf("com.android.calendar" to R.mipmap.icon_sys_calendar, "com.android.camera2" to R.mipmap.icon_sys_camera, "com.android.contacts" to R.mipmap.icon_sys_contacts, "com.android.deskclock" to R.mipmap.icon_sys_clock, "com.android.dialer" to R.mipmap.icon_sys_phone, "com.android.gallery3d" to R.mipmap.icon_sys_photos, "com.android.messaging" to R.mipmap.icon_sys_messages, "com.android.music" to R.mipmap.icon_sys_music, "com.android.virtualization.terminal" to R.mipmap.icon_sys_terminal)
 }
 
@@ -173,8 +174,8 @@ object Board {
     fun load() {
         pages.clear(); dock.clear()
         runCatching { val o = JSONObject(P.data("board") ?: return@runCatching); o.getJSONArray("pages").let { a -> for (i in 0 until a.length()) pages.add(ArrayList(a.getJSONArray(i).objects().map(::Item))) }; dock.addAll(o.getJSONArray("dock").objects().map(::Item)) }
-        // Aluminium takes the place that the bare browser of 1.2 had.
-        for (i in pages.flatten() + dock) if (i.ids.any { it.startsWith("org.chromium.webview_shell") }) i.o.put("ids", JSONArray(i.ids.map { if (it.startsWith("org.chromium.webview_shell")) "${Apps.OURS}/.Main" else it }.distinct()))
+        // Our own apps take the places that Android's had: the bare browser of 1.2, and phone, messages, calendar and contacts of 1.3.
+        for (i in pages.flatten() + dock) if (i.ids.any { it.substringBefore('/') in SystemApps.now }) i.o.put("ids", JSONArray(i.ids.map { id -> SystemApps.now[id.substringBefore('/')]?.let { "com.expstudio.atlarilic.$it/.Main" } ?: id }.distinct()))
         if (pages.isEmpty()) { pages.add(ArrayList()); pages.add(ArrayList()) }
     }
     val empty get() = pages.all { it.isEmpty() } && dock.isEmpty()
