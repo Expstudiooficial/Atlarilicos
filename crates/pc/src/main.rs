@@ -1,5 +1,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 //! Atlarilic OS on a PC: installs and starts the phone in a window.
+#[cfg(windows)]
+mod button;
+mod desk;
 mod engine;
 mod host;
 #[cfg(windows)]
@@ -23,5 +26,5 @@ fn main() {
     }
     let slow = h.slow(); if let Some(w) = &slow { eprintln!("\nThis computer will run it slowly: {w}"); }
     let host = match host::Host::open(&h) { Ok(x) => x, Err(e) => { eprintln!("{e}"); std::process::exit(1) } };
-    match h.start(slow.is_none(), (host.port, &host.token), &a).and_then(|mut c| host.stay(&mut c)) { _ if host.restarting() => {} Ok(s) if s.success() => {} Ok(_) => { eprintln!("{}", h.complaint()); std::process::exit(1) } Err(e) => { eprintln!("{e}"); std::process::exit(1) } }
+    match h.start(slow.is_none(), (host.port, &host.token, host.desk.console), &a).and_then(|mut c| host.stay(&mut c)) { _ if host.restarting() => {} Ok(s) if s.success() => {} Ok(_) => { eprintln!("{}", h.complaint()); std::process::exit(1) } Err(e) => { eprintln!("{e}"); std::process::exit(1) } }
 }

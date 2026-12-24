@@ -39,7 +39,9 @@ class Desk : Activity() {
     override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); draw() }
     override fun onDestroy() { super.onDestroy(); bar?.gone(); bar = null; if (open[id] === this) open.remove(id); if (id != 0) getSystemService(android.app.NotificationManager::class.java).cancel(71) }
     @Deprecated("Deprecated in Java") override fun onBackPressed() { if (id == 0) leave() }
-    fun leave() { bar?.gone(); bar = null; finish(); startActivity(Intent(this, Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    /** On a PC its program turns the phone back, and tells us when. */
+    fun leave() { if (PcMode.on) PcMode.ask(false) else away() }
+    fun away() { bar?.gone(); bar = null; finish(); startActivity(Intent(this, Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     private fun draw() {
         root.removeAllViews(); val low = dp(P.i("desk_bar")); val m = resources.displayMetrics
         if (P.b("desk_icons")) {
@@ -233,12 +235,29 @@ class Mouse(private val s: Hands) : InputManager.InputDeviceListener {
     companion object { fun here() = InputDevice.getDeviceIds().any { i -> InputDevice.getDevice(i)?.let { d -> !d.isVirtual && (Build.VERSION.SDK_INT < 29 || d.isExternal) && d.supportsSource(InputDevice.SOURCE_MOUSE) } == true } }
 }
 
+/** Computer mode of the program on a PC: its button and F11 turn the phone on its side and into a desktop, and back. */
+object PcMode {
+    @Volatile var on = false; private set; @Volatile private var running = false
+    fun listen(c: Context) {
+        if (!Updates.onPc || running) return; running = true
+        kotlin.concurrent.thread(isDaemon = true, name = "pc") { var n = 0L; while (Hands.now != null) runCatching { val o = Updates.pc("wait $n", 60_000); n = o.getLong("n"); val yes = o.getBoolean("on"); if (yes != on) turn(c, yes) }.onFailure { SystemClock.sleep(if (it is EngineError) 60_000 else 3000) }; running = false }
+    }
+    private fun turn(c: Context, yes: Boolean) {
+        on = yes; P.save("pcmode", if (yes) "1" else null); runCatching { Grip.ask("density", "dpi" to if (yes) 240 else 0) }
+        Native.ui.postDelayed({ if (yes) front(c) else Desk.open[0]?.away(); Hands.now?.panel() }, 500)
+    }
+    fun front(c: Context) = runCatching { c.startActivity(Intent(c, Desk::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+    fun ask(yes: Boolean) = Native.run({ Updates.pc(if (yes) "desk on" else "desk off", 20_000) }, { Desk.open[0]?.away() }) {}
+    /** The phone was switched off as a computer and wakes as a phone. */
+    fun mend() { if (P.data("pcmode") != null && !on) Native.run({ Grip.ask("density", "dpi" to 0) }) { P.save("pcmode", null) } }
+}
+
 /** The page about it in Control. */
 internal fun Helm.computer() = open("Phone as a computer") {
     val big = Desk.open.keys.filter { it != 0 }
     text(if (big.isEmpty()) "Plug in a monitor or a TV with a USB-C to HDMI cable. It gets a desktop with windows, a taskbar and a start menu, and the phone stays a phone. Not every phone can send a picture through its cable." else "A big screen is connected.")
     if (big.isNotEmpty()) button("Use this phone as mouse and keyboard", icon = R.drawable.ic_app) { startActivity(Intent(this@computer, Pad::class.java)) }
-    row("Try it on this screen", "Turns the phone on its side. The start menu brings you back", R.drawable.ic_window) { startActivity(Intent(this@computer, Desk::class.java)) }
+    row("Try it on this screen", "Turns the phone on its side. The start menu brings you back", R.drawable.ic_window) { if (Updates.onPc) PcMode.ask(true) else startActivity(Intent(this@computer, Desk::class.java)) }
     val cast = Intent(Settings.ACTION_CAST_SETTINGS); if (cast.resolveActivity(packageManager) != null) row("A TV without a cable", "Shows the phone's screen on a TV that can receive it", R.drawable.ic_send) { runCatching { startActivity(cast) }.onFailure { note("This phone does not have that page") } }
     head("Options"); P.all.filter { it.app == "shore" && it.group == "Phone as a computer" }.forEach { f -> settingRow(this, f) { Hands.now?.mouse?.look(); refresh() } }
 }

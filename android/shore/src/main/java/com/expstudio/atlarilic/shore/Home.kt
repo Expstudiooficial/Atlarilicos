@@ -44,6 +44,8 @@ class Home : Activity() {
     override fun onStart() { super.onStart(); runCatching { host.startListening() }; shown = this }
     override fun onStop() { super.onStop(); runCatching { host.stopListening() }; if (shown === this) shown = null }
     override fun onResume() {
+        // In computer mode the desktop is the home screen.
+        if (PcMode.on && Desk.open[0]?.isDestroyed != true) window.decorView.post { PcMode.front(this) }
         super.onResume(); Tilt.start(this)
         // Pressing Home must not leave a half set up phone behind.
         if (P.data("ready") == null) { startActivity(Intent(this, Setup::class.java)); return }

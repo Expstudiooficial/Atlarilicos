@@ -82,11 +82,11 @@ fn work(page: Arc<Mutex<Page>>, ui: Ui, anyway: bool, window: isize) {
         if !home.ready() { set(Page::Work); ui.stop.store(false, std::sync::atomic::Ordering::Relaxed); let me = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())); if let Err(e) = home.install(&ui, me.as_deref()) { return set(if e.to_string() == "Stopped" { Page::Welcome } else { Page::Failed(e.to_string()) }); } }
         set(Page::Starting); let slow = home.slow(); if let (Some(w), false) = (&slow, anyway) { return set(Page::Slow(w.clone())); }
         let host = match host::Host::open(&home) { Ok(x) => x, Err(e) => return set(Page::Failed(e.to_string())) };
-        match home.start(slow.is_none(), (host.port, &host.token), &[]) { Err(e) => set(Page::Failed(e.to_string())), Ok(mut c) => {
+        match home.start(slow.is_none(), (host.port, &host.token, host.desk.console), &[]) { Err(e) => set(Page::Failed(e.to_string())), Ok(mut c) => {
             for _ in 0..80 { std::thread::sleep(Duration::from_millis(250)); if let Ok(Some(s)) = c.try_wait() { if s.success() { break; } let w = home.complaint(); return set(Page::Failed(if w.is_empty() { "The emulator closed by itself. Update your graphics driver, then try again.".into() } else { w })); } }
             // This program stays, unseen, while the phone runs: it gets updates for it.
             // SAFETY: only posts messages to our own window.
-            unsafe { PostMessageW(window as HWND, WM_APP, 0, 0); } let r = host.stay(&mut c); if let Err(e) = r { unsafe { PostMessageW(window as HWND, WM_APP + 1, 0, 0); } return set(Page::Failed(format!("The new version could not be started: {e}"))); }
+            unsafe { PostMessageW(window as HWND, WM_APP, 0, Arc::into_raw(host.clone()) as LPARAM); } let r = host.stay(&mut c); if let Err(e) = r { unsafe { PostMessageW(window as HWND, WM_APP + 1, 0, 0); } return set(Page::Failed(format!("The new version could not be started: {e}"))); }
             unsafe { PostMessageW(window as HWND, WM_CLOSE, 0, 0); } } }
     });
 }
@@ -104,7 +104,7 @@ unsafe extern "system" fn handle(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRE
     match m {
         WM_PAINT => { APP.with_borrow(|a| if let Some(a) = a { paint(h, a) } else { ValidateRect(h, null()); }); 0 }
         WM_ERASEBKGND => 1,
-        WM_APP => { KillTimer(h, 1); ShowWindow(h, SW_HIDE); 0 }
+        WM_APP => { KillTimer(h, 1); ShowWindow(h, SW_HIDE); if lp != 0 { crate::button::show(Arc::from_raw(lp as *const host::Host)); } 0 }
         x if x == WM_APP + 1 => { SetTimer(h, 1, 33, None); ShowWindow(h, SW_SHOW); 0 }
         WM_TIMER => { InvalidateRect(h, null(), 0); 0 }
         WM_MOUSEMOVE | WM_LBUTTONUP => {

@@ -108,6 +108,7 @@ object Crew {
         "open" -> { val c = q.getString("app"); require(Regex("[\\w.]+/[\\w.$]+").matches(c)) { "Not an app name" }; run("cmd", "activity", "start-activity", "--display", "${q.optInt("display")}", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-f", "0x10200000", "-n", c) }
         "move" -> { run("cmd", "activity", "display", "move-stack", "${q.getInt("task")}", "${q.getInt("display")}"); null }
         "tasks" -> JSONArray(tasks().map { it.json() })
+        "density" -> { val d = q.getInt("dpi"); if (d == 0) run("cmd", "window", "density", "reset") else { require(d in 120..640) { "That size does not work" }; run("cmd", "window", "density", "$d") }; null }
         "front" -> { run("cmd", "activity", "task", "focus", "${q.getInt("task")}"); null }
         "place" -> { run("cmd", "activity", "task", "resize", "${q.getInt("task")}", "${q.getInt("l")}", "${q.getInt("t")}", "${q.getInt("r")}", "${q.getInt("b")}"); null }
         "end" -> { val am = Class.forName("android.app.ActivityTaskManager").getDeclaredMethod("getService").invoke(null)!!; am.javaClass.getMethod("removeTask", Int::class.java).invoke(am, q.getInt("task")); null }

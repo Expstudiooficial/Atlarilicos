@@ -51,7 +51,7 @@ object Updates {
         P.save("new", JSONObject().put("v", v).put("n", o.optString("body").take(6000)).put("u", a?.getString("browser_download_url") ?: "").put("s", a?.optLong("size") ?: 0).put("h", a?.optString("digest")?.removePrefix("sha256:") ?: "").toString()); return known()
     }
     /** One question to the PC program. */
-    fun pc(q: String): JSONObject { val (port, word) = host ?: throw EngineError("This phone does not run on a PC"); return Socket().use { s -> s.connect(InetSocketAddress("10.0.2.2", port.toInt()), 4000); s.soTimeout = 8000; s.getOutputStream().write("$word $q\n".toByteArray()); JSONObject(s.getInputStream().bufferedReader().readLine() ?: throw EngineError("The PC program did not answer")) }.also { if (it.has("error") && !it.has("state")) throw EngineError(it.getString("error")) } }
+    fun pc(q: String, wait: Int = 8000): JSONObject { val (port, word) = host ?: throw EngineError("This phone does not run on a PC"); return Socket().use { s -> s.connect(InetSocketAddress("10.0.2.2", port.toInt()), 4000); s.soTimeout = wait; s.getOutputStream().write("$word $q\n".toByteArray()); JSONObject(s.getInputStream().bufferedReader().readLine() ?: throw EngineError("The PC program did not answer")) }.also { if (it.has("error") && !it.has("state")) throw EngineError(it.getString("error")) } }
 
     fun plan(c: Context) {
         val m = c.getSystemService(JobScheduler::class.java); if (m.getPendingJob(1) != null) return

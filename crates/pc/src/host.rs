@@ -10,7 +10,7 @@ fn feed() -> String { #[cfg(not(windows))] if let Ok(u) = std::env::var("ATLARIL
 
 #[derive(Clone)]
 enum State { Idle, Busy, Ready { version: String, program: PathBuf }, Failed(String) }
-pub struct Host { pub port: u16, pub token: String, state: Mutex<State>, ui: Ui, home: PathBuf, again: AtomicBool }
+pub struct Host { pub port: u16, pub token: String, state: Mutex<State>, ui: Ui, home: PathBuf, again: AtomicBool, pub desk: crate::desk::Desk }
 /// "1.10.0" is newer than "1.9.2".
 pub fn newer(a: &str, b: &str) -> bool { let n = |s: &str| s.trim_start_matches('v').split('.').map(|x| x.parse::<u32>().unwrap_or(0)).chain([0, 0]).take(3).collect::<Vec<_>>(); n(a) > n(b) }
 
@@ -20,13 +20,16 @@ impl Host {
         let keep = home.0.join("host.txt"); let last = fs::read_to_string(&keep).unwrap_or_default(); let mut last = last.split_whitespace(); let (port, token) = (last.next().and_then(|p| p.parse::<u16>().ok()), last.next().filter(|t| t.len() == 32).map(String::from));
         let old = port.zip(token).and_then(|(p, t)| Some((TcpListener::bind((Ipv4Addr::LOCALHOST, p)).ok()?, t))); let word = || { let mut h = std::collections::hash_map::RandomState::new().build_hasher(); h.write_u32(std::process::id()); h.finish() };
         let (l, token) = match old { Some(x) => x, None => { let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?; let t = format!("{:016x}{:016x}", word(), word()); fs::create_dir_all(&home.0)?; fs::write(&keep, format!("{} {t}", l.local_addr()?.port()))?; home.wake_fresh(); (l, t) } };
-        let h = Arc::new(Host { port: l.local_addr()?.port(), token, state: Mutex::new(State::Idle), ui: Ui::default(), home: home.0.clone(), again: AtomicBool::new(false) });
+        let h = Arc::new(Host { port: l.local_addr()?.port(), token, state: Mutex::new(State::Idle), ui: Ui::default(), home: home.0.clone(), again: AtomicBool::new(false), desk: crate::desk::Desk::new() });
         let me = h.clone(); std::thread::spawn(move || for s in l.incoming().flatten() { let h = me.clone(); std::thread::spawn(move || h.answer(s)); }); Ok(h)
     }
     fn answer(self: Arc<Host>, mut s: TcpStream) {
         let _ = s.set_read_timeout(Some(Duration::from_secs(3))); let mut line = String::new(); if BufReader::new((&s).take(200)).read_line(&mut line).is_err() { return; }
         let (word, ask) = line.trim().split_once(' ').unwrap_or(("", "")); if word.len() != self.token.len() || word.bytes().zip(self.token.bytes()).fold(0, |a, (x, y)| a | (x ^ y)) != 0 { return; }
         let r = match ask { "status" => Ok(self.status()), "get" => { self.clone().get(); Ok(self.status()) } "cancel" => { self.ui.stop.store(true, Relaxed); Ok(self.status()) }
+            "desk on" | "desk off" => { self.desk.set(ask == "desk on"); Ok(json!({ "state": "done" })) }
+            // The phone hears about computer mode this way: the answer comes when there is something new.
+            q if q.starts_with("wait ") => { let (on, n) = self.desk.wait(q[5..].parse().unwrap_or(0)); Ok(json!({ "state": "news", "on": on, "n": n })) }
             "restart" => if let State::Ready { .. } = *self.state.lock().unwrap() { self.again.store(true, Relaxed); Ok(json!({ "state": "restarting" })) } else { Err(fail("Nothing is ready yet")) }, _ => Err(fail("Unknown question")) };
         let _ = s.write_all(format!("{}\n", r.unwrap_or_else(|e| json!({ "error": e.to_string() }))).as_bytes());
     }
