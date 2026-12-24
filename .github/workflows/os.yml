@@ -1,0 +1,61 @@
+name: Test the system
+# Builds Atlarilic OS for the emulator, starts it and uses it like a person. Nothing is published.
+on:
+  push:
+    branches: [v1.3]
+    paths: ["android/**", "crates/**", "image/**", "features/**", "tests/**", "tools/**", ".github/workflows/os.yml"]
+  workflow_dispatch:
+concurrency: { group: "os-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  phone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "target\n~/.cargo/registry", key: "os-${{ hashFiles('Cargo.lock') }}" }
+      - uses: actions/cache@v4
+        with: { path: out/cache, key: "gsi-${{ hashFiles('image/build.sh', 'image/emoji.py') }}" }
+      - name: Tools
+        env: { DEBIAN_FRONTEND: noninteractive }
+        run: |
+          for d in /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL; do sudo rm -rf "$d"; done
+          sudo apt-get update -q < /dev/null; sudo -E apt-get install -y -q --no-install-recommends attr secilc erofs-utils e2fsprogs rsync < /dev/null
+          sudo pip3 install --break-system-packages -q fonttools==4.69.1 pillow < /dev/null
+          rustup target add x86_64-linux-android x86_64-unknown-linux-musl
+          curl -fsSL --retry 4 --max-time 200 -o "$RUNNER_TEMP/gradle.zip" https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+          echo "bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531  $RUNNER_TEMP/gradle.zip" | sha256sum -c
+          unzip -qo "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP" && echo "GRADLE=$RUNNER_TEMP/gradle-8.14.3/bin/gradle" >> "$GITHUB_ENV"
+          # A key for this test only.
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass testtest -alias atlarilic -keyalg RSA -keysize 2048 -validity 30 -dname CN=Test 2> /dev/null
+          { echo "ATLARILIC_KEYSTORE=$RUNNER_TEMP/test.jks"; echo "ATLARILIC_KEYSTORE_PASSWORD=testtest"; } >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          # One app gets a wrong key in the list, to see that it is refused.
+          sed -i -E '/\torg\.oxycblt\.auxio\t/ s/[0-9a-f]{64}$/0000000000000000000000000000000000000000000000000000000000000000/' android/reef/src/main/assets/apps.tsv
+          tools/apps.sh x86_64; cargo build -q --release -p disk
+          sudo -E image/build.sh --abi x86_64 --open-adb; sudo chown -R "$USER" out
+      - name: Start the phone
+        timeout-minutes: 12
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"; I="system-images;android-37.0;default;x86_64"
+          (yes || true) | sdkmanager --install emulator platform-tools "$I" > /dev/null
+          echo no | avdmanager create avd -n t -k "$I" -d pixel_5 --force
+          D=$ANDROID_HOME/system-images/android-37.0/default/x86_64; mv "$D/system.img" "$D/stock.img"; target/release/disk install "$D/stock.img" out/atlarilic-*-x86_64.img "$D/system.img" > /dev/null; rm "$D/stock.img"; printf 'major_version: 2\nparam: "androidboot.verifiedbootstate=orange"\n' > "$D/VerifiedBootParams.textproto"
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -partition-size 8000 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          for i in $(seq 160); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; adb shell getprop ro.atlarilic.version | grep . || { tail -40 "$RUNNER_TEMP/emu.log"; exit 1; }
+      - name: Use it
+        timeout-minutes: 25
+        env: { SPOILED: org.oxycblt.auxio, ALL: "${{ contains(github.event.head_commit.message, '[all apps]') }}" }
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"; apps=(); [ "$ALL" != true ] || mapfile -t apps < <(awk -F'\t' '!/^#/ && $7 != "arm" && $2 != "org.oxycblt.auxio" { print $2 }' android/reef/src/main/assets/apps.tsv)
+          python3 tests/os.py out/pictures "${apps[@]}"
+      - name: Log
+        if: failure()
+        run: |
+          $ANDROID_HOME/platform-tools/adb logcat -d | grep -iE "atlarilic|AndroidRuntime|avc: .*expstudio" | tail -150
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: phone, path: out/pictures, if-no-files-found: ignore }
