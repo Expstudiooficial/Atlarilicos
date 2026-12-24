@@ -40,12 +40,13 @@ jobs:
         timeout-minutes: 12
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"; I="system-images;android-37.0;default;x86_64"
           (yes || true) | sdkmanager --install emulator platform-tools "$I" > /dev/null
           echo no | avdmanager create avd -n t -k "$I" -d pixel_5 --force
           D=$ANDROID_HOME/system-images/android-37.0/default/x86_64; mv "$D/system.img" "$D/stock.img"; target/release/disk install "$D/stock.img" out/atlarilic-*-x86_64.img "$D/system.img" > /dev/null; rm "$D/stock.img"; printf 'major_version: 2\nparam: "androidboot.verifiedbootstate=orange"\n' > "$D/VerifiedBootParams.textproto"
           nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -partition-size 8000 > "$RUNNER_TEMP/emu.log" 2>&1 &
-          for i in $(seq 160); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; adb shell getprop ro.atlarilic.version | grep . || { tail -40 "$RUNNER_TEMP/emu.log"; exit 1; }
+          for i in $(seq 160); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; kill -0 $! || { cat "$RUNNER_TEMP/emu.log"; exit 1; }; sleep 3; done; adb shell getprop ro.atlarilic.version | grep . || { tail -40 "$RUNNER_TEMP/emu.log"; exit 1; }
       - name: Use it
         timeout-minutes: 25
         env: { SPOILED: org.oxycblt.auxio, ALL: "${{ contains(github.event.head_commit.message, '[all apps]') }}" }
