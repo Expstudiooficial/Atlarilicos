@@ -89,6 +89,9 @@ class Setup : Screen() {
     private val steps = listOf("hello", "internet", "look", "read", "home", "apps", "sites", "safe", "finish", "end")
     private var step = 0
     override fun onCreate(b: android.os.Bundle?) { P.init(this); Phone.load(this); step = P.data("step")?.toIntOrNull()?.coerceIn(steps.indices) ?: 0; super.onCreate(b); Apps.load(this) }
+    /** A new phone greets its user instead of showing a lock screen. As soon as there is a PIN, the lock is in front again. */
+    override fun onResume() { super.onResume(); val k = getSystemService(android.app.KeyguardManager::class.java); val free = !k.isDeviceSecure
+        if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(free); setTurnScreenOn(free) }; if (free && k.isKeyguardLocked) k.requestDismissKeyguard(this, null) }
     private fun online(): Boolean { val m = getSystemService(android.net.ConnectivityManager::class.java); return m.getNetworkCapabilities(m.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
     private fun page(action: String, or: String = "This phone does not have that page") { runCatching { startActivity(Intent(action)) }.onFailure { note(or) } }
     private fun put(space: String, key: String, v: String) = Native.run({ Phone.put(this, space, key, v) }, ::note) { }
