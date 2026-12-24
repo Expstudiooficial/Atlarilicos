@@ -18,3 +18,12 @@ fn every_listed_feature_has_code() {
     for (a, s) in &code { for f in ["P.b(\"", "P.i(\"", "P.s(\""] { for part in s.split(f).skip(1) { let k = part.split('"').next().unwrap(); assert!(keys.iter().any(|x| x.1 == k && (*a == "kit" || x.0 == *a)), "{a} uses {k:?}, which is not in the list"); } } }
     assert!(keys.len() >= 300, "only {}", keys.len()); println!("{} features", keys.len());
 }
+
+/// Choices are written "value=text" with commas between them, so a comma inside a text would break the list on the phone.
+#[test]
+fn every_choice_has_a_value_and_a_text() {
+    for (n, l) in include_str!("../../../features/android.tsv").lines().enumerate().skip(1) {
+        let c: Vec<&str> = l.split('\t').collect(); let (Some(kind), Some(o)) = (c.get(2), c.get(6)) else { continue }; if o.is_empty() { continue; }
+        if *kind == "timeout" || o.contains('=') { for x in o.split(',') { let (v, t) = x.split_once('=').unwrap_or_else(|| panic!("line {}: \"{x}\" has no value", n + 1)); assert!(!t.trim().is_empty(), "line {}: {x}", n + 1); if *kind == "timeout" { v.parse::<u64>().unwrap(); } } }
+    }
+}

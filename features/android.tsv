@@ -1,5 +1,5 @@
 group	title	kind	space	key	default	options	note	words
-Screen	Turn the screen off after	timeout	system	screen_off_timeout	60000	15000=15 seconds,30000=30 seconds,60000=1 minute,120000=2 minutes,300000=5 minutes,600000=10 minutes,1800000=30 minutes,3600000=1 hour,10800000=3 hours,2147483647=Never, stay on forever		sleep idle lock timeout always on
+Screen	Turn the screen off after	timeout	system	screen_off_timeout	60000	15000=15 seconds,30000=30 seconds,60000=1 minute,120000=2 minutes,300000=5 minutes,600000=10 minutes,1800000=30 minutes,3600000=1 hour,10800000=3 hours,2147483647=Never (stays on forever)		sleep idle lock timeout always on
 Screen	Adjust brightness by itself	bool	system	screen_brightness_mode	0			auto light
 Screen	Brightness	int	system	screen_brightness	102	1..255		light
 Screen	Turn the picture when the phone turns	bool	system	accelerometer_rotation	1			auto rotate landscape
