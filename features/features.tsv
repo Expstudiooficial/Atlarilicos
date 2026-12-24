@@ -184,7 +184,11 @@ shore	App menu	x_remove	act			Remove from the home screen
 shore	App menu	x_uninstall	act			Uninstall
 shore	System updates	up_look	bool	true		Look for new versions by itself
 shore	System updates	up_get	bool	false		Download them without asking
-harbor	View	view	pick	list	list|grid	Layout
+harbor	View	view	pick	auto	auto|details|list|compact|grid|large	Layout
+harbor	View	each	bool	true		Every folder keeps its own look
+harbor	View	group	pick	none	none|kind|day|size|letter	Groups
+harbor	View	side_on	bool	true		List of places on wide screens
+harbor	View	look_on	bool	true		Preview on the right on wide screens
 harbor	View	grid_cols	int	3	2..6	Grid columns
 harbor	View	sort	pick	name	name|size|time|kind	Sort by
 harbor	View	desc	bool	false		Largest or newest first
@@ -193,6 +197,7 @@ harbor	View	hidden	bool	false		Show hidden files
 harbor	View	thumbs	bool	true		Picture previews
 harbor	View	details	bool	true		Size and date under names
 harbor	Behaviour	panes	pick	auto	auto|one|two	Two folders side by side
+harbor	Behaviour	click	pick	auto	auto|one|two	Taps to open something
 harbor	Behaviour	clash	pick	ask	ask|rename|replace|skip	When a name is taken
 harbor	Behaviour	drag_move	bool	true		Dragging between folders moves files
 harbor	Behaviour	confirm	bool	true		Ask before deleting
@@ -201,6 +206,8 @@ harbor	Behaviour	remember	bool	true		Open where I left off
 harbor	File	f_open	act			Open
 harbor	Behaviour	shelf_on	bool	true		Show the shelf for carrying files
 harbor	Behaviour	spring	bool	true		Holding files over a folder opens it
+harbor	File	f_tab	act			Open in a new tab
+harbor	File	f_look	act			Quick look
 harbor	File	f_folder	act			Open its folder
 harbor	File	f_shelf	act			Put on the shelf
 harbor	File	f_code	act			Open in Code
@@ -215,22 +222,35 @@ harbor	File	f_star	act			Add or remove star
 harbor	File	f_zip	act			Compress to a ZIP
 harbor	File	f_peek	act			Look inside
 harbor	File	f_unzip	act			Extract here
+harbor	File	f_image	act			Resize or convert pictures
+harbor	File	f_split	act			Split into parts
+harbor	File	f_join	act			Join the parts
 harbor	File	f_text	act			Edit as text
 harbor	File	f_hex	act			View as bytes
 harbor	File	f_hash	act			Fingerprint (SHA-256)
-harbor	File	f_info	act			Details
+harbor	File	f_info	act			Properties
 harbor	File	f_path	act			Copy the path
 harbor	File	f_trash	act			Move to trash
 harbor	File	f_shred	act			Delete for good
+harbor	Folder	d_undo	act			Undo
 harbor	Folder	d_paste	act			Paste here
 harbor	Folder	d_folder	act			New folder
 harbor	Folder	d_file	act			New text file
 harbor	Folder	d_sizes	act			What takes the space here
 harbor	Folder	d_all	act			Select everything
+harbor	Folder	d_invert	act			Turn the selection around
+harbor	Folder	d_pick	act			Select by name
 harbor	Folder	d_search	act			Search here
+harbor	Folder	d_tab	act			New tab
+harbor	Folder	d_compare	act			Compare with another folder
+harbor	Folder	d_tidy	act			Sort the files into folders
+harbor	Folder	d_empty	act			Find empty folders
+harbor	Folder	d_list	act			Copy or save this list
 harbor	Folder	d_window	act			Open a second window
 harbor	Folder	d_star	act			Star this folder
-harbor	Folder	d_trash	act			Trash and undo
+harbor	Folder	d_trash	act			Trash
+harbor	Folder	d_keys	act			Keyboard and mouse
+harbor	Folder	d_info	act			Properties of this folder
 reef	Protection	install_check	bool	true		Check apps as they install
 reef	Protection	block_risky	bool	false		Also block apps that only look suspicious
 reef	Protection	auto_vault	bool	false		Quarantine known malware without asking

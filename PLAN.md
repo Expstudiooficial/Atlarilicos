@@ -19,7 +19,8 @@ distribute needs a certification agreement between Exp_Studio and Google.
 | App | Name in the code | What it does |
 |---|---|---|
 | **Home** and **Control** | Shore, Helm | Home screen, drawer, floating windows, first-time setup; every setting of the phone in one searchable place, system updates, debugging |
-| **Files** | Harbor | Overview, two panes, tabs, shelf, archives, drag and drop to and from other apps |
+| **Files** | Harbor | Explorer like on a computer: tabs, two panes, places, columns, preview, undo, compare and sync, shelf, archives, drag and drop to and from other apps |
+| **Aluminium** | Aluminium | Browser on the system's Chromium WebView, with our own blocker in Rust and website widgets |
 | **Antivirus** | Reef | Scanning, install blocking, quarantine |
 | **Cleaner** | Tide | Junk, duplicates, leftovers, storage map, undo |
 | **AI Chat** | Fathom | Streaming mode for models bigger than RAM, fast mode for phones with RAM |
@@ -53,7 +54,7 @@ Android's own app runtime stays, because Play Store and every APK need it.
 2. Android apps on top of them, and a feature list with a test that fails if a listed feature has no code behind it
 3. Image builder, and a Windows program that runs the system on a PC
 4. 1.2: updates by themselves, macros, a sandbox for code, one settings app, new names
-5. 1.3: a longer first start with an app checklist, Maker for 3D printing (branch [`maker`](https://github.com/Expstudiooficial/Atlarilicos/tree/maker), releases of its own), the phone as a computer, and a test on GitHub that uses the whole system like a person (`tests/os.py`)
+5. 1.3: a longer first start with an app checklist, Maker for 3D printing (branch [`maker`](https://github.com/Expstudiooficial/Atlarilicos/tree/maker), releases of its own), the phone as a computer, our own browser, a Files app that works like a computer's, and a test on GitHub that uses the whole system like a person (`tests/os.py`)
 
 ## Next
 

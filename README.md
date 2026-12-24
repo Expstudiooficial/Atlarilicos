@@ -8,7 +8,8 @@ A phone system built on Android 17, by Exp_Studio. White, calm, and changeable d
 |---|---|
 | **Home** | Home screen, drawer, side panel, floating windows, groups of apps that open together |
 | **Control** | Every setting in one place, with search: Android's, ours, and the hidden ones. Debugging, system updates, and moving to another phone |
-| **Files** | What is new, what takes space, pictures, music and documents. Drag files between folders, windows and apps, or carry them on the shelf |
+| **Aluminium** | Our browser. Blocks ads and trackers, turns any piece of a website into a widget on the home screen, reads pages aloud, and keeps private tabs in a process of their own |
+| **Files** | Works like the explorer on a computer: tabs, two folders side by side, an address bar, columns, a preview, right-click and keyboard shortcuts. Compares and syncs folders, and takes back what you did |
 | **Macros** | Records your taps and plays them back, at any speed, in a loop, even on a hidden screen while you do something else |
 | **Code** | Write and run Python, C, C++, Rust, Go, Java, Node and 8 more, on the phone's own processor |
 | **Antivirus** | Checks apps before they install and files as they appear, and shows who can use your camera, location and more |
@@ -20,6 +21,8 @@ A phone system built on Android 17, by Exp_Studio. White, calm, and changeable d
 
 ### New in 1.3
 
+- **Aluminium**, a browser of our own in place of Android's bare one. Ad, tracker and cookie question blocker, tabs with groups, two pages side by side, reading view, private tabs, passwords, offline pages, your own scripts, developer tools. Put a frame around any piece of a website and it becomes a widget that loads itself again.
+- **Files feels like a computer.** Tabs, a list of places with a folder tree, an address bar you can type in, a command bar, sortable columns, groups, preview, right-click menus and keyboard shortcuts. New tools: undo, compare and sync two folders, sort files into folders, find empty folders, split and join, resize pictures, search words such as `kind:image size:>10mb`.
 - **The phone as a computer.** Plug in a monitor or TV and it gets a desktop with windows, a taskbar and a start menu, and the phone becomes its mouse and keyboard. To try it without a monitor: Control, "Phone as a computer". On a PC, the button beside the phone or F11 turns it into a full screen desktop and back. New and little tried, so tell us what breaks.
 - **A longer first start** with a checklist: tick the apps you want and they install by themselves. Gmail, YouTube and more go on the home screen as websites.
 - **Maker**, for 3D printing.
@@ -109,6 +112,8 @@ sudo image/build.sh --abi arm64
 - When an app asks for a file, Files opens. For a few special requests, such as "give this app a whole folder", Android insists on its own picker, so that one is still inside.
 - An unlocked phone is easier to attack for somebody who holds it in their hands. That is the price of any system the maker did not install.
 
+- Aluminium uses the engine of Android's own WebView, which is Chromium. Chrome extensions do not run in it (your own scripts do), nothing is synced between devices, and ads that YouTube puts inside its films can get through.
+
 ## Licence
 
-Apache 2.0. Android is a trademark of Google LLC. This project is not made or approved by Google.
+Apache 2.0. The block lists in Aluminium are [EasyList, EasyPrivacy and the EasyList Cookie List](https://easylist.to/pages/licence.html) by the EasyList authors, under their own licence (GPL 3 or CC BY-SA 3). Android is a trademark of Google LLC. This project is not made or approved by Google.

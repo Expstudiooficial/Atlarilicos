@@ -10,6 +10,7 @@ Atlarilic OS is Android 17 (API 37). A normal Android app works without changes.
 - **Run code** (Python, C, C++, Rust, Go, Java, Node and more, with a real terminal) through Forge. Read [`FORGE.md`](FORGE.md) and copy [`Forge.kt`](examples/hello-forge/app/src/main/java/com/example/helloforge/Forge.kt). Do not download and execute binaries from your app's own folder: Android refuses that for apps that target API 29 or newer.
 - **Drag and drop**: Files hands over ordinary `content://` items with `DRAG_FLAG_GLOBAL`. Accept them with `setOnDragListener` and `requestDragAndDropPermissions`, and set the same flag to let your items be dropped into Files or onto its shelf.
 - **Windows**: every app can float and be resized. Handle size changes, do not lock the orientation, and keep state through `onSaveInstanceState`.
+- **On the home screen**: `requestPinShortcut` and `requestPinAppWidget` work. Home asks the user first.
 - **Hidden screens**: Macros can run an app on a second, unseen screen. Use the display of your activity (`Activity.getDisplay()`), not the default one.
 - **Permissions**: ask when the feature is used, and say why. Users see in Antivirus what each app can reach.
 
@@ -26,7 +27,7 @@ Things that lose users' trust and that Antivirus or the sandbox will stop: readi
 | `image/` | Turns Google's Android image into Atlarilic OS. `image/files/*.cil` are the security rules |
 | `examples/` | Small apps that show how to use the system |
 
-Internal names are older than the names people see: `shore` is Home and Control, `harbor` Files, `reef` Antivirus, `tide` Cleaner, `fathom` AI Chat, `beacon` Server, `forge` Code.
+Internal names are older than the names people see: `shore` is Home and Control, `harbor` Files, `reef` Antivirus, `tide` Cleaner, `fathom` AI Chat, `beacon` Server, `forge` Code. `aluminium` is the browser.
 
 ```bash
 cargo test

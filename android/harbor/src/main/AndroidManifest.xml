@@ -18,6 +18,7 @@
         <activity android:name=".Pick" android:exported="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout">
             <intent-filter android:priority="101"><action android:name="android.intent.action.GET_CONTENT"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.OPENABLE"/><data android:mimeType="*/*"/></intent-filter>
         </activity>
+        <activity android:name=".Compare" android:exported="false" android:label="Compare folders" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"/>
         <provider android:name=".Files" android:authorities="com.expstudio.atlarilic.harbor.files" android:exported="false" android:grantUriPermissions="true"/>
         <activity android:name=".Options" android:exported="false"/>
         <activity android:name=".Move" android:exported="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"/>
