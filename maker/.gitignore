@@ -1,8 +1,0 @@
-/target
-/ui/engine.wasm
-/dist
-/android/.gradle
-/android/build
-/android/app/build
-/android/local.properties
-/android/.kotlin

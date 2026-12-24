@@ -56,7 +56,7 @@ Android's own app runtime stays, because Play Store and every APK need it.
 
 ## In work for 1.3
 
-- **Maker**, a 3D design and printing app for Bambu Lab printers, comes with the phone. The same app is there for Windows, from a repository of its own. Lives in [`maker/`](maker/README.md) until then.
+- **Maker**, a 3D design and printing app for Bambu Lab printers, comes with the phone. The same app is there for Windows. It has the branch [`maker`](https://github.com/Expstudiooficial/Atlarilicos/tree/maker) for itself, and releases of its own.
 - **A longer first start**: internet, look, text size, home screen, a checklist of apps that install themselves, websites as apps, screen lock.
 - **The whole system is tested on GitHub** after every change: it boots, goes through first start and installs apps for real (`tests/os.py`).
 
