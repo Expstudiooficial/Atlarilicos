@@ -65,6 +65,8 @@
 (allow forge forge_inside (process (dyntransition signal sigkill signull getattr)))
 (allow forge forge_inside (dir (search getattr read open)))
 (allow forge forge_inside (file (read open getattr)))
+; To add up the memory of a program it walks over all processes. It may only look at its own, and that is enough.
+(dontaudit forge domain (dir (getattr search)))
 (allow forge_inside forge (process (sigchld)))
 (allow forge_inside forge (fd (use)))
 (allow forge_inside forge (fifo_file (read write getattr append ioctl)))
