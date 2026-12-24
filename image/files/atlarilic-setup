@@ -35,6 +35,9 @@ for a in tide shore; do try cmd appops set --user 0 $P.$a GET_USAGE_STATS allow;
 try cmd appops set --user 0 $P.macros SYSTEM_ALERT_WINDOW allow
 # Servers and macros must keep running with the screen off.
 for a in beacon macros; do try cmd deviceidle whitelist +$P.$a; done
+# Home tells about new versions and Macros about what is running. Android asks only on new phones, so a phone that comes from
+# an older version gets this here, once. Whoever switches it off later is left alone.
+[ -e /data/keel/told ] || { for a in shore macros; do try cmd package grant $P.$a android.permission.POST_NOTIFICATIONS; done; : > /data/keel/told; }
 # Blur costs a lot when a PC draws the picture.
 [ "$(getprop ro.boot.qemu)" = 1 ] && [ ! -e /data/keel/setup-1.2.0 ] && try cmd settings put global disable_window_blurs 1
 : > "$done"
