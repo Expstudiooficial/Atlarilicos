@@ -62,6 +62,7 @@ object Apps {
 }
 
 /** Android's own apps, made to fit in: clear names, and logos from the same family as ours. */
+const val PYCMD = "com.expstudio.pycmd"
 object SystemApps {
     /** Replaced by Control and Files, or of no use without a SIM menu. They still open when something needs them. */
     val gone = setOf("com.android.settings", "com.android.documentsui", "com.android.stk")

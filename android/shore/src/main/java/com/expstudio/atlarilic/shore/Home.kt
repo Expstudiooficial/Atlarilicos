@@ -233,7 +233,7 @@ object Act2 {
     fun app(h: Home, a: App, i: Item?) = h.sheet(a.name) { d ->
         runCatching { val la = h.getSystemService(android.content.pm.LauncherApps::class.java); if (la.hasShortcutHostPermission()) la.getShortcuts(android.content.pm.LauncherApps.ShortcutQuery().setPackage(a.pkg).setQueryFlags(9), android.os.Process.myUserHandle())?.take(4)?.forEach { s -> row((s.longLabel ?: s.shortLabel ?: "").toString(), icon = R.drawable.ic_play) { d.dismiss(); la.startShortcut(s, null, null) } } }
         for (f in P.all.filter { it.app == P.app && it.group == "App menu" }) {
-            if (i == null && f.key in listOf("x_remove", "x_folder") || i != null && f.key == "x_add" || f.key == "x_uninstall" && a.system || f.key == "x_back" && Apps.byPkg(MACROS) == null) continue
+            if (i == null && f.key in listOf("x_remove", "x_folder") || i != null && f.key == "x_add" || f.key == "x_uninstall" && a.system && !a.pkg.startsWith(PYCMD) || f.key == "x_back" && Apps.byPkg(MACROS) == null) continue
             val on = when (f.key) { "x_lock" -> a.locked; "x_hide" -> a.hidden; else -> false }
             row(if (on) f.options else f.title, when (f.key) { "x_limit" -> Apps.over(a.id, "limit")?.let { "$it times a day" } ?: ""; "x_note" -> Apps.over(a.id, "note") ?: ""; else -> "" }) { d.dismiss(); menu(h, a, i, f.key) }
         }
@@ -256,7 +256,7 @@ object Act2 {
             "x_note" -> h.ask("Note for ${a.name}", "Words that also find this app", Apps.over(a.id, "note") ?: "") { set("note", it) }
             "x_info" -> h.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.pkg}")))
             "x_share" -> runCatching { h.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${a.real} (${a.pkg})"), "Share")) }
-            "x_uninstall" -> h.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pkg}")))
+            "x_uninstall" -> if (a.system) h.confirm("Remove ${a.name}?", "Its projects and files inside the app go with it. You can bring the app back in Control.", "Remove") { Native.run({ Grip.ask("app.remove", "app" to a.pkg) }, { android.widget.Toast.makeText(h, it, android.widget.Toast.LENGTH_LONG).show() }) { Apps.load(h) } } else h.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pkg}")))
         }
     }
     fun pick(h: Activity, title: String, now: Set<String>, done: (Set<String>) -> Unit) = h.sheet(title) { d ->

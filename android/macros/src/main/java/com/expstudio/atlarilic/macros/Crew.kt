@@ -117,6 +117,8 @@ object Crew {
         "compile" -> run("cmd", "package", "compile", "-m", "speed-profile", "-f", word(q, "app"))
         "night" -> { run("cmd", "uimode", "night", if (q.getBoolean("on")) "yes" else "no"); null }
         "look" -> { val k = q.getString("what"); run(*(LOOK[k] ?: error("No such report")).toTypedArray(), limit = q.optInt("limit", 400_000)) }
+        // PyCmd is the only app of the system that may go. The others would leave holes.
+        "app.remove", "app.back" -> { val p = word(q, "app"); require(p.startsWith("com.expstudio.pycmd")) { "This app is part of the system and stays" }; if (m == "app.remove") run("cmd", "package", "uninstall", "--user", "0", p) else run("cmd", "package", "install-existing", "--user", "0", p) }
         "power.off" -> { run("svc", "power", "shutdown"); null }
         "power.restart" -> { run("svc", "power", "reboot"); null }
         else -> error("Crew does not know $m")

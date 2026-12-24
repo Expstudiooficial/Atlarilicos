@@ -1,36 +1,44 @@
 #!/system/bin/sh
-# Runs once per system version, on the first start. Everything here can be changed later in Control.
-done=/data/keel/setup-$(getprop ro.atlarilic.version)
-[ -e "$done" ] && exit 0
+# Runs on every start. The first part only once per system version, and what the user may have changed since only once ever.
+v=$(getprop ro.atlarilic.version); done=/data/keel/setup-$v
+P=com.expstudio.atlarilic
 log() { echo "$*" >> /data/keel/setup.log; }
 # Android's services may not write to our log, so the answer comes back through a pipe first.
 try() { answer=$("$@" 2>&1 < /dev/null) || log "failed: $*"; [ -z "$answer" ] || log "$answer"; }
-P=com.expstudio.atlarilic
-try cmd role add-role-holder android.app.role.HOME $P.shore 0
-# Windows for every app.
-try cmd settings put global enable_freeform_support 1
-try cmd settings put global force_resizable_activities 1
-try cmd settings put global enable_non_resizable_multi_window 1
-# Shore's gestures, side panel and badges.
-try cmd settings put secure enabled_accessibility_services $P.shore/$P.shore.Hands
-try cmd settings put secure accessibility_enabled 1
-try cmd notification allow_listener $P.shore/$P.shore.Badges
+# The apps of the system stay. One that was switched off, by a mistake or by something harmful, is back after a restart.
+off=$(cmd package list packages -d 2>/dev/null < /dev/null)
+for a in shore harbor reef tide fathom beacon macros forge; do case "$off" in *"$P.$a"*) try cmd package enable $P.$a;; esac; done
+[ -e "$done" ] && exit 0
+first=1; for f in /data/keel/setup-*; do [ -e "$f" ] && first=0; done
+log "setting up $v, first=$first"
+if [ $first = 1 ]; then
+  try cmd role add-role-holder android.app.role.HOME $P.shore 0
+  # Windows for every app.
+  try cmd settings put global enable_freeform_support 1
+  try cmd settings put global force_resizable_activities 1
+  try cmd settings put global enable_non_resizable_multi_window 1
+  # The home screen's gestures, side panel and badges.
+  try cmd settings put secure enabled_accessibility_services $P.shore/$P.shore.Hands
+  try cmd settings put secure accessibility_enabled 1
+  try cmd notification allow_listener $P.shore/$P.shore.Badges
+  # In a window on a PC the phone should not fall asleep or lock itself.
+  if [ "$(getprop ro.boot.qemu)" = 1 ]; then
+    try cmd settings put global stay_on_while_plugged_in 7
+    try cmd lock_settings set-disabled true
+    try cmd power wakeup
+  fi
+fi
 # File access for the apps whose job is files.
 for a in harbor reef tide beacon; do try cmd appops set --user 0 $P.$a MANAGE_EXTERNAL_STORAGE allow; done
 for a in tide shore; do try cmd appops set --user 0 $P.$a GET_USAGE_STATS allow; done
 # The floating button of Macros, and starting apps on hidden screens.
 try cmd appops set --user 0 $P.macros SYSTEM_ALERT_WINDOW allow
-# Servers must keep running with the screen off.
+# Servers and macros must keep running with the screen off.
 for a in beacon macros; do try cmd deviceidle whitelist +$P.$a; done
-# In a window on a PC the phone should not fall asleep or lock itself.
-if [ "$(getprop ro.boot.qemu)" = 1 ]; then
-  try cmd settings put global stay_on_while_plugged_in 7
-  try cmd lock_settings set-disabled true
-  try cmd power wakeup
-  # Blur costs a lot when the graphics are drawn by a PC.
-  try cmd settings put global disable_window_blurs 1
-fi
-# Our apps are turned into machine code once, so they open faster from now on.
-for a in shore harbor macros forge reef tide fathom beacon; do try cmd package compile -m speed -f $P.$a; done
+# Blur costs a lot when a PC draws the picture.
+[ "$(getprop ro.boot.qemu)" = 1 ] && [ ! -e /data/keel/setup-1.2.0 ] && try cmd settings put global disable_window_blurs 1
 : > "$done"
+# Our apps are turned into machine code once, so they open faster from now on. Not in the first busy minutes.
+sleep 120
+for a in shore harbor macros forge reef tide fathom beacon; do try cmd package compile -m speed -f $P.$a; done
 log "done"

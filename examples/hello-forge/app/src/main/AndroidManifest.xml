@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lets the app ask. The user still has to say yes the first time. -->
+    <uses-permission android:name="com.expstudio.atlarilic.permission.RUN_CODE"/>
+    <!-- Only needed if programs may go online. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Without this, Android hides Code from your app. -->
+    <queries><provider android:authorities="com.expstudio.atlarilic.forge"/></queries>
+    <application android:label="Hello Forge" android:theme="@android:style/Theme.DeviceDefault.Light">
+        <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+    </application>
+</manifest>

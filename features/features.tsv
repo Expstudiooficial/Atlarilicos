@@ -356,6 +356,7 @@ forge	Running	mem	int	2048	128..8192	Memory for one program (MB)
 forge	Running	net	bool	false		My programs may use the internet
 forge	Safety	apps	bool	true		Apps may ask to run code
 forge	Safety	odd	pick	ask	ask|block	Code that looks odd
+forge	Installing	server	text			Another Alpine package server
 forge	Editor	text	int	14	9..28	Text size
 forge	Editor	wrap	bool	false		Wrap long lines
 forge	Editor	indent	bool	true		Indent new lines

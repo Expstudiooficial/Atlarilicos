@@ -145,6 +145,9 @@ fn serve(f: &Forge, mut s: UnixStream) -> io::Result<Value> {
     match cmd {
         "add" | "drop" => {
             let _one = f.busy.lock().unwrap(); f.dns(&q["dns"])?;
+            // Any copy of Alpine's server will do: what it sends is checked against Alpine's own keys.
+            let from = q["from"].as_str().unwrap_or(lang::SERVER).trim_end_matches('/'); if !(from.starts_with("https://") || from.starts_with("http://")) || from.len() > 200 || !from.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-:/".contains(&b)) { return Err(fail("That is not the address of a package server")); }
+            let v = lang::BASE.url.split('/').find(|p| p.starts_with("v3")).unwrap_or("edge"); fs::write(f.root().join("etc/apk/repositories"), format!("{from}/{v}/main\n{from}/{v}/community\n"))?;
             // Names only: no options, addresses or files. Alpine signs what it hands out, and the installer checks that.
             let more = list("packages"); if more.len() > 50 || more.iter().any(|p| p.len() > 80 || !p.bytes().next().is_some_and(|b| b.is_ascii_alphanumeric()) || !p.bytes().all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b))) { return Err(fail("That is not a package name")); }
             let mut p: Vec<&str> = vec![]; for id in list("what") { if let Some(l) = lang::find(&id) { p.extend(l.packages) } else if let Some(e) = lang::EXTRA.iter().find(|e| e.id == id) { p.push(e.package) } else { return Err(fail(format!("Forge does not know {id}"))); } }

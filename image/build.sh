@@ -67,7 +67,7 @@ put 755 keel_exec "target/$target/release/keel" "$S/bin/keel" 2000
 put 755 forge_exec "target/$target/release/forge" "$S/bin/forge" 2000
 put 755 atlarilic_setup_exec image/files/atlarilic-setup "$S/bin/atlarilic-setup" 2000
 for f in keel forge; do put 644 system_file image/files/$f.rc "$S/etc/init/$f.rc"; done
-put 644 system_file image/files/permissions.xml "$S/etc/permissions/atlarilic.xml"
+IFS=. read -r v1 v2 v3 <<< "$VERSION"; sed "s/@VERSION@/$((v1 * 10000 + v2 * 100 + v3))/" image/files/permissions.xml > "$work/permissions.xml"; put 644 system_file "$work/permissions.xml" "$S/etc/permissions/atlarilic.xml"
 put 644 system_file image/files/default-permissions.xml "$S/etc/default-permissions/atlarilic.xml"
 put 644 system_file image/files/started.xml "$S/etc/sysconfig/atlarilic.xml"
 python3 image/art.py "$work"; put 644 system_file "$work/bootanimation.zip" "$S/media/bootanimation.zip"; dirs "$S/media"

@@ -131,7 +131,7 @@ class Ready : Activity() {
 fun Helm.updates() = open("System updates") {
     val v = Updates.mine; if (v.isEmpty()) { text("This phone does not run Atlarilic OS, so there is nothing to update."); return@open }
     val n = Updates.known(); val ready = P.data("ready_v")?.takeIf { n != null && it == n.version }
-    ring(v, if (n == null) "is the newest" else "is in use", 1f, if (n == null) Pearl.look.good else Pearl.look.accent)
+    ring(v, if (n == null && P.data("looked") != null) "is the newest" else "is in use", 1f, if (n == null) Pearl.look.good else Pearl.look.accent)
     if (Getting.on) { text(Getting.line.ifEmpty { "Starting" }, Pearl.look.ink); bar(Getting.part); if (Updates.onPc) button("Stop", false) { Native.run({ Updates.pc("cancel") }, {}) {} }; window.decorView.postDelayed({ if (!isFinishing && stack.last().title == "System updates") refresh() }, 1500) }
     else if (ready != null && Updates.onPc) button("Restart into $ready", icon = R.drawable.ic_refresh) { startActivity(Intent(this@updates, Ready::class.java)) }
     else if (ready != null) { text("Version $ready is downloaded and checked: ${P.data("file")}\n\nA phone cannot replace the system it runs from. Copy the file to a computer and put it on the way you did the first time, without the step that erases the phone.", Pearl.look.ink); row("How to do it", icon = R.drawable.ic_globe) { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Expstudiooficial/Atlarilicos#put-it-on-a-phone"))) } }

@@ -4,6 +4,8 @@ use serde::Serialize;
 /// The small Linux base everything is installed into, straight from the Alpine project. Checked before it is unpacked.
 pub const ALPINE: &str = "3.25";
 pub struct Base { pub url: &'static str, pub sha256: &'static str, pub size: u64 }
+/// Where packages come from unless the user names a copy that is nearer.
+pub const SERVER: &str = "https://dl-cdn.alpinelinux.org/alpine";
 #[cfg(target_arch = "x86_64")]
 pub const BASE: Base = Base { url: "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-minirootfs-3.25.1-x86_64.tar.gz", sha256: "b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53", size: 3722961 };
 #[cfg(target_arch = "aarch64")]

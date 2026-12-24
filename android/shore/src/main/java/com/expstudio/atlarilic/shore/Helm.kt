@@ -28,6 +28,7 @@ class Helm : Screen() {
             head("System")
             row("System updates", if (Updates.mine.isEmpty()) "" else "Version ${Updates.mine}", R.drawable.ic_refresh) { updates() }
             row("Move to another phone", "Take your contacts, messages and apps with you, also to other systems", R.drawable.ic_send) { moving.open() }
+            packageManager.getInstalledApplications(android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES).firstOrNull { it.packageName.startsWith(PYCMD) && it.flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED == 0 }?.let { p -> row("Bring PyCmd back", "You removed it", R.drawable.ic_code) { Native.run({ Grip.ask("app.back", "app" to p.packageName) }, { note(it) }) { note("PyCmd is back"); refresh() } } }
             row("Hidden settings", "Everything Android remembers, by its inner name", R.drawable.ic_database) { phone.raw() }
             row("Android's own pages", "All the settings that came with Android", R.drawable.ic_window) { phone.more() }
             row("Restart or switch off", icon = R.drawable.ic_power) { choose("Restart or switch off", listOf("Restart", "Switch off")) { i -> Native.run({ Grip.ask(if (i == 0) "power.restart" else "power.off") }, { note(it) }) {} } }

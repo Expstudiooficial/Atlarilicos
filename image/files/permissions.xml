@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <permissions>
     <feature name="android.software.freeform_window_management"/>
+    <!-- How apps find out where they are: PackageManager.hasSystemFeature. The number is the version, 10200 for 1.2.0. -->
+    <feature name="com.expstudio.atlarilic.os" version="@VERSION@"/>
+    <feature name="com.expstudio.atlarilic.forge" version="1"/>
     <!-- Whoever holds this gets the number that opens /dev/socket/forge. Only the app Code can hold it. -->
     <permission name="com.expstudio.atlarilic.permission.FORGE_CORE"><group gid="oem_5950"/></permission>
     <privapp-permissions package="com.expstudio.atlarilic.shore">

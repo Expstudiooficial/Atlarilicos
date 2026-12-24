@@ -7,6 +7,7 @@ import android.net.LocalSocketAddress
 import android.net.NetworkCapabilities
 import com.expstudio.atlarilic.kit.EngineError
 import com.expstudio.atlarilic.kit.Native
+import com.expstudio.atlarilic.kit.P
 import com.expstudio.atlarilic.kit.objects
 import com.expstudio.atlarilic.kit.strings
 import org.json.JSONArray
@@ -65,15 +66,18 @@ object Core {
     class Extra(o: JSONObject) { val id: String = o.getString("id"); val name: String = o.getString("name"); val keep = o.getInt("keep") }
     val extras: List<Extra> by lazy { Native.obj("forge.langs").getJSONArray("extra").objects().map(::Extra) }
     fun nameOf(id: String) = lang(id)?.name ?: extras.find { it.id == id }?.name ?: id
+    private const val SERVER = "https://dl-cdn.alpinelinux.org/alpine"
+    /** A nearer copy of the package server, if the user named one. */
+    private fun from() = P.s("server").trim().trimEnd('/').ifEmpty { SERVER }
     fun install(c: Context, all: List<String>, say: (String) -> Unit) {
         val dns = dns(c); val s = state()
         if (!s.getBoolean("base")) {
-            say("Getting the base system"); val b = java.net.URL(s.getString("url")).openConnection().run { connectTimeout = 15000; readTimeout = 30000; getInputStream().use { it.readNBytesCompat(s.getInt("size") + 1) } }
+            say("Getting the base system"); val b = java.net.URL(s.getString("url").replace(SERVER, from())).openConnection().run { connectTimeout = 15000; readTimeout = 30000; getInputStream().use { it.readNBytesCompat(s.getInt("size") + 1) } }
             ask("base", body = b)
         }
         say("Downloading")
         val (what, more) = all.partition { x -> lang(x) != null || extras.any { it.id == x } }
-        ask("add", "what" to what, "packages" to more, "dns" to dns) { _, b -> String(b).lines().lastOrNull { it.isNotBlank() }?.let { say(it.take(80)) } }
+        ask("add", "what" to what, "packages" to more, "dns" to dns, "from" to from()) { _, b -> String(b).lines().lastOrNull { it.isNotBlank() }?.let { say(it.take(80)) } }
     }
     private fun java.io.InputStream.readNBytesCompat(n: Int): ByteArray { val o = java.io.ByteArrayOutputStream(); val b = ByteArray(65536); while (o.size() < n) { val r = read(b); if (r < 0) break; o.write(b, 0, r) }; return o.toByteArray() }
 
