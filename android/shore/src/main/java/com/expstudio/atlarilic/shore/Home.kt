@@ -24,7 +24,7 @@ class Home : Activity() {
     private var ink = Color.WHITE; private var stamp = ""
     private val changed = object : android.content.pm.LauncherApps.Callback() {
         override fun onPackageRemoved(p: String, u: android.os.UserHandle) = reload()
-        override fun onPackageAdded(p: String, u: android.os.UserHandle) { Apps.load(this@Home); if (p == Apps.better(this@Home)) Apps.byPkg(p)?.let { a -> val n = Board.dock.indexOfFirst { it.ids.singleOrNull()?.startsWith(Apps.PLAIN) == true }; if (n >= 0 && Board.dock.none { a.id in it.ids }) { Board.dock[n] = Item.app(a.id); Board.save() } }
+        override fun onPackageAdded(p: String, u: android.os.UserHandle) { Apps.load(this@Home); browser()
             if (P.b("auto_add")) Apps.byPkg(p)?.let { a -> if (Board.pages.flatten().none { a.id in it.ids }) Board.add(Item.app(a.id)) }; reload() }
         override fun onPackageChanged(p: String, u: android.os.UserHandle) { Apps.forgetIcons(); reload() }
         override fun onPackagesAvailable(p: Array<String>, u: android.os.UserHandle, r: Boolean) = reload()
@@ -186,8 +186,10 @@ class Home : Activity() {
         val page = Board.pages[start()]; pick.drop(4).take(P.i("cols") * 2).forEachIndexed { n, a -> val i = Item.app(a.id); i.x = n % P.i("cols"); i.y = P.i("rows") - 2 + n / P.i("cols"); if (Board.free(page, i.x, i.y, 1, 1)) page.add(i) }
         // What was chosen on first start: websites, and apps that are already here.
         for (w in Sites.mine()) Board.add(Item.app("web:" + w.url), start())
-        Board.save()
+        browser(); Board.save()
     }
+    /** A real browser takes the place of Android's bare one in the dock. */
+    private fun browser() { val a = Apps.byPkg(Apps.better(this) ?: return) ?: return; val n = Board.dock.indexOfFirst { it.ids.singleOrNull()?.startsWith(Apps.PLAIN) == true }; if (n >= 0 && Board.dock.none { a.id in it.ids }) { Board.dock[n] = Item.app(a.id); Board.save() } }
 
     // --- widgets ---
     private var pending = -1

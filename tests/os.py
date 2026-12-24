@@ -45,6 +45,7 @@ def need(c, t):
     if not c: shot("wrong"); raise SystemExit("FAILED: " + t)
     ok(t)
 
+alive = sh("pidof system_server")
 wait("Get started", 120); shot("hello"); tap("Get started")
 wait("Go online"); need(find("You are online"), "first start sees the internet"); shot("internet"); tap("Next", True)
 wait("Choose a look"); shot("look"); tap("Next", True)
@@ -78,7 +79,12 @@ if SPOILED:
         swipe()
     shot("refused"); need(not sh(f"pm path {SPOILED}") and "signature does not match" in str(screen()), "an app with a wrong signature is refused")
 need(not sh("run-as nobody true 2>/dev/null; ls /data/data/%s/cache/shop 2>/dev/null" % REEF), "nothing is left over")
+def steady(t): need(sh("pidof system_server") == alive, "Android kept running while " + t)
+steady("the apps came in")
+for k in range(3):
+    for a in ("reef/.Starter", "harbor/.Main", "shore/.Helm", "tide/.Main"): sh(f"am start -n com.expstudio.atlarilic.{a}"); time.sleep(1.5); sh("input keyevent HOME"); time.sleep(1)
+steady("apps were opened and closed twelve times")
 sh("input keyevent HOME"); time.sleep(2); tap("YouTube", True); time.sleep(9); shot("website"); need("atlarilic.shore" not in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "a website opens in the browser")
 if "org.mozilla.fennec_fdroid" in WANT: need("fennec" in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "it opens in the browser that was installed, not in the bare one")
-crash = adb("logcat", "-d", "-b", "crash").decode(errors="replace"); need("com.expstudio" not in crash, "no crash of our apps" + ("" if "com.expstudio" not in crash else ":\n" + crash[-3000:]))
+steady("a website was open"); crash = adb("logcat", "-d", "-b", "crash").decode(errors="replace"); need("com.expstudio" not in crash, "no crash of our apps" + ("" if "com.expstudio" not in crash else ":\n" + crash[-3000:]))
 print("All good.")
