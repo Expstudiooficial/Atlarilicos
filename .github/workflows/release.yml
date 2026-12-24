@@ -51,4 +51,4 @@ jobs:
         timeout-minutes: 75
         run: tools/release.sh "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"
       - name: Publish
-        run: gh release create "$TAG" out/release/* --target "$GITHUB_SHA" --title "Atlarilic OS ${TAG#v}" --notes-file .github/release-notes.md
+        run: gh release create "$TAG" out/release/* --target "$GITHUB_SHA" --title "Atlarilic OS ${TAG#v}" --latest --notes-file .github/release-notes.md
