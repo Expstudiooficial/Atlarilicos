@@ -21,14 +21,17 @@ object Clip { var paths: List<String> = emptyList(); var move = false }
 /** Files dragged between Harbor windows and panes. */
 class Drag(val paths: List<String>, val from: String)
 
-private val ICON = mapOf("image" to R.drawable.ic_image, "video" to R.drawable.ic_video, "audio" to R.drawable.ic_audio, "archive" to R.drawable.ic_archive, "app" to R.drawable.ic_app, "code" to R.drawable.ic_code, "folder" to R.drawable.ic_folder)
+internal val ICON = mapOf("image" to R.drawable.ic_image, "video" to R.drawable.ic_video, "audio" to R.drawable.ic_audio, "archive" to R.drawable.ic_archive, "app" to R.drawable.ic_app, "code" to R.drawable.ic_code, "text" to R.drawable.ic_file, "document" to R.drawable.ic_file, "folder" to R.drawable.ic_folder)
 
-class Main : Activity() {
+/** Another app asked for a file: the same explorer, but a tap gives the file to that app. */
+class Pick : Main() { override val picking = true }
+open class Main : Activity() {
+    open val picking = false; lateinit var shelf: Shelf; fun pane() = panes.getOrNull(at)
     private lateinit var root: LinearLayout; private val panes = ArrayList<Pane>(); private var at = 0
     val home: String = Environment.getExternalStorageDirectory().path
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); P.init(this); Pearl.load(this); Pearl.window(this)
-        root = LinearLayout(this); setContentView(root)
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; setContentView(root)
         root.setOnApplyWindowInsetsListener { _, i -> if (Build.VERSION.SDK_INT >= 30) i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout()).let { root.setPadding(it.left, it.top, it.right, it.bottom) } else @Suppress("DEPRECATION") root.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom); i }
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { back() }
         layout(b?.getStringArrayList("dirs"))
@@ -36,19 +39,30 @@ class Main : Activity() {
         receive(intent)
     }
     private var asked = false
-    override fun onResume() { super.onResume(); Tilt.start(this); if (asked != canFiles(this)) { asked = canFiles(this); layout(null) } else panes.forEach { it.load() } }
+    override fun onResume() { super.onResume(); Tilt.start(this); if (asked != canFiles(this)) { asked = canFiles(this); layout(null) } else { panes.forEach { it.load() }; if (::shelf.isInitialized) shelf.draw() } }
     override fun onPause() { super.onPause(); Tilt.stop(this) }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putStringArrayList("dirs", ArrayList(panes.map { it.dir })) }
     override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); layout(panes.map { it.dir }) }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); receive(i) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); i.getStringExtra("dir")?.let { panes.firstOrNull()?.go(it) }; receive(i) }
     fun layout(dirs: List<String>?) {
         root.removeAllViews(); panes.clear()
         if (!canFiles(this)) { root.addView(ScrollView(this).apply { addView(Col(this@Main).apply { needFiles(this@Main, "Files needs access to your storage to show and move them. Nothing leaves the phone.") }) }, -1, -1); return }
         val two = P.s("panes") == "two" || P.s("panes") == "auto" && resources.configuration.screenWidthDp >= 600
-        val start = intent.getStringExtra("dir") ?: P.data("dir")?.takeIf { P.b("remember") && File(it).isDirectory } ?: home
-        for (n in 0..if (two) 1 else 0) { val p = Pane(this, n, dirs?.getOrNull(n) ?: if (n == 0) start else home); panes.add(p); root.addView(p, LinearLayout.LayoutParams(0, -1, 1f)); p.load() }
+        val start = intent.getStringExtra("dir") ?: P.data("dir")?.takeIf { P.b("remember") && File(it).isDirectory } ?: ""; val row = LinearLayout(this); root.addView(row, LinearLayout.LayoutParams(-1, 0, 1f)); shelf = Shelf(this); if (!picking) root.addView(shelf, -1, -2)
+        for (n in 0..if (two) 1 else 0) { val p = Pane(this, n, dirs?.getOrNull(n) ?: if (n == 0) start else home); panes.add(p); row.addView(p, LinearLayout.LayoutParams(0, -1, 1f)); p.load() }
         root.requestApplyInsets()
     }
+    /** Gives the chosen files to the app that asked. */
+    fun hand(ps: List<String>) {
+        val u = ps.filter { File(it).isFile }.map { Files.uri(it) }; if (u.isEmpty()) return note("Choose a file, not a folder")
+        setResult(RESULT_OK, Intent().apply { if (u.size == 1) setDataAndType(u[0], Files.mime(ps[0])); clipData = ClipData("Files", arrayOf("*/*"), ClipData.Item(u[0])).apply { u.drop(1).forEach { addItem(ClipData.Item(it)) } }; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }); finish()
+    }
+    /** What the asking app can open. Folders always show. */
+    fun fits(name: String): Boolean {
+        if (!picking) return true; val want = intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList() ?: listOf(intent.type ?: "*/*"); val m = Files.mime(name)
+        return want.any { it == "*/*" || it == m || it.endsWith("/*") && m.startsWith(it.dropLast(1)) }
+    }
+    val many get() = !picking || intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
     fun touch(p: Pane) { at = panes.indexOf(p).coerceAtLeast(0) }
     fun reload() = panes.forEach { it.load() }
     @Deprecated("Deprecated in Java") override fun onBackPressed() = back()
@@ -73,17 +87,36 @@ class Main : Activity() {
         if (taken && P.s("clash") == "ask") sheet("Some names are already taken") { d -> for ((k, t) in listOf("rename" to "Keep both", "replace" to "Replace the old ones", "skip" to "Skip these")) button(t, k == "rename") { d.dismiss(); go(k) } } else go(if (P.s("clash") == "ask") "rename" else P.s("clash"))
     }
     /** Files arriving from another app, dropped in or shared. */
-    fun bring(uris: List<Uri>, to: String) = Native.run({ var n = 0; for (u in uris) { val name = contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: u.lastPathSegment ?: "file"
-        var f = File(to, name.substringAfterLast('/').ifEmpty { "file" }); var k = 1; while (f.exists()) f = File(to, "${name.substringBeforeLast('.')} (${k++})" + name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }); contentResolver.openInputStream(u)!!.use { i -> f.outputStream().use { i.copyTo(it, 1 shl 18) } }; n++ }; n }, { note("That could not be saved: $it"); reload() }) { note("Saved ${count(it, "file")}"); reload() }
+    fun bring(uris: List<Uri>, to: String, then: ((List<String>) -> Unit)? = null) = Native.run({ val out = ArrayList<String>(); File(to).mkdirs()
+        for (u in uris) { val name = contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: u.lastPathSegment ?: "file"
+            var f = File(to, name.substringAfterLast('/').trim('.').ifEmpty { "file" }); var k = 1; while (f.exists()) f = File(to, "${name.substringBeforeLast('.')} (${k++})" + name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" })
+            contentResolver.openInputStream(u)!!.use { i -> f.outputStream().use { i.copyTo(it, 1 shl 18) } }; out += f.path }; out }, { note("That could not be saved: $it"); reload() }) { if (then != null) then(it) else note("Saved ${count(it.size, "file")}"); reload() }
+    /** Something dropped by another app or another window of this one. */
+    fun take(e: DragEvent, to: String, then: ((List<String>) -> Unit)? = null): Boolean {
+        val x = e.clipData ?: return false; val uris = (0 until x.itemCount).mapNotNull { x.getItemAt(it).uri }
+        // Another window of Files: its paths are only trusted because both windows run as the same app with the same rights.
+        val paths = uris.filter { it.authority == "com.expstudio.atlarilic.harbor.files" }.mapNotNull { it.path }
+        if (paths.isNotEmpty() && paths.size == uris.size) { if (then != null) then(paths) else if (File(paths[0]).parent != to) put(paths, to, P.b("drag_move")); return true }
+        val text = if (uris.isEmpty()) (0 until x.itemCount).mapNotNull { x.getItemAt(it).text }.joinToString("\n") else ""
+        if (text.isNotEmpty()) { Native.run({ File(to).mkdirs(); val f = Native.ask("harbor.touch", "path" to "$to/Dropped text.txt") as String; Native.ask("harbor.write", "path" to f, "text" to text); f }, ::note) { if (then != null) then(listOf(it)); reload() }; return true }
+        if (uris.isEmpty()) return false; requestDragAndDropPermissions(e); bring(uris, to, then); return true
+    }
+    /** Picks files up. They can be dropped in this window, another one, or another app. */
+    fun lift(v: View, ps: List<String>, from: String) {
+        val files = ps.filter { File(it).isFile }.take(200); val l = Pearl.look; val clip = if (files.isEmpty()) ClipData.newPlainText("", ps.joinToString("\n")) else ClipData(ClipDescription("Files", files.map { Files.mime(it) }.distinct().toTypedArray()), ClipData.Item(Files.uri(files[0]))).apply { files.drop(1).forEach { addItem(ClipData.Item(Files.uri(it))) } }
+        v.startDragAndDrop(clip, object : View.DragShadowBuilder() { val t = label(if (ps.size == 1) File(ps[0]).name else count(ps.size, "item"), 15f, l.onAccent, true).apply { background = pearl(l.accent, 22, false); setPadding(dp(18), dp(12), dp(18), dp(12)); maxWidth = dp(240); measure(0, 0); layout(0, 0, measuredWidth, measuredHeight) }
+            override fun onProvideShadowMetrics(s: android.graphics.Point, t2: android.graphics.Point) { s.set(t.measuredWidth, t.measuredHeight); t2.set(t.measuredWidth / 2, t.measuredHeight + dp(18)) }; override fun onDrawShadow(c: android.graphics.Canvas) = t.draw(c) }, Drag(ps, from), View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ)
+    }
     private fun receive(i: Intent) {
         @Suppress("DEPRECATION") val u = when (i.action) { Intent.ACTION_SEND -> listOfNotNull(i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)); Intent.ACTION_SEND_MULTIPLE -> i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM) ?: emptyList(); else -> return }
-        i.action = Intent.ACTION_MAIN; val p = panes.firstOrNull() ?: return; if (u.isNotEmpty()) confirm("Save ${count(u.size, "file")} here?", p.dir, "Save") { bring(u, p.dir) }
+        i.action = Intent.ACTION_MAIN; val p = panes.firstOrNull() ?: return; val to = p.dir.ifEmpty { "$home/Download" }; if (u.isNotEmpty()) sheet("Save ${count(u.size, "file")}") { d -> text("Into ${to.removePrefix(home).ifEmpty { "Phone" }}"); button("Save here") { d.dismiss(); bring(u, to) }; button("Put on the shelf", false) { d.dismiss(); bring(u, "$home/Download/Shelf") { shelf.add(it) } } }
     }
 }
 
 /** One folder on screen. Two of them sit side by side on wide screens. */
 class Pane(private val a: Main, private val n: Int, var dir: String) : LinearLayout(a) {
-    private val l = Pearl.look; private val list = ListView(a); private val head = LinearLayout(a); private val foot = LinearLayout(a); private var items: List<JSONObject> = emptyList(); private val sel = LinkedHashSet<String>(); private var found = false; private var gen = 0; private var ready = false
+    private val l = Pearl.look; private val list = ListView(a); private val head = LinearLayout(a); private val foot = LinearLayout(a); private var items: List<JSONObject> = emptyList(); private val sel = LinkedHashSet<String>(); private var found: String? = null; private var wrong: String? = null; private var dash: ScrollView? = null; private var gen = 0; private var ready = false; private var at = 0
+    companion object { /** What the last count found, so the first page is there at once. */ var seen: JSONObject? = null }
     private val cols get() = if (P.s("view") == "grid") P.i("grid_cols") else 1
     private val ad: BaseAdapter = object : BaseAdapter() {
         override fun getCount() = (items.size + cols - 1) / cols; override fun getItem(i: Int) = i; override fun getItemId(i: Int) = i.toLong(); override fun isEnabled(i: Int) = false
@@ -96,77 +129,93 @@ class Pane(private val a: Main, private val n: Int, var dir: String) : LinearLay
         addView(list, LayoutParams(-1, 0, 1f)); foot.gravity = Gravity.CENTER_VERTICAL; addView(foot)
         setOnDragListener { _, e -> drop(e, dir) }
     }
-    fun go(d: String) { sel.clear(); found = false; ready = false; items = emptyList(); dir = d; draw(); if (n == 0) P.save("dir", d); load(); list.setSelection(0) }
-    fun back(): Boolean { if (sel.isNotEmpty()) { sel.clear(); draw(); return true }; if (found) { found = false; load(); return true }; if (dir == a.home || dir == "/") return false; go(File(dir).parent ?: "/"); return true }
+    fun go(d: String) { sel.clear(); found = null; wrong = null; ready = false; items = emptyList(); dir = d; draw(); if (n == 0) P.save("dir", d); load(); list.setSelection(0) }
+    fun back(): Boolean { if (sel.isNotEmpty()) { sel.clear(); draw(); return true }; if (found != null) { go(dir); return true }; if (dir.isEmpty()) return false; go(if (dir == a.home || dir == "/" || Regex("/storage/[^/]+").matches(dir)) "" else File(dir).parent ?: ""); return true }
     fun load() {
-        if (found) return; if (head.childCount == 0) draw(); val g = ++gen; val v = mapOf("sort" to P.s("sort"), "desc" to P.b("desc"), "hidden" to P.b("hidden"), "mixed" to P.b("mixed")); val d = dir
-        Native.run({ Native.arr("harbor.list", "path" to d, "view" to v).objects() }, { if (g == gen) { ready = true; items = emptyList(); draw(); a.note(it) } }) { if (g == gen) { ready = true; items = it; sel.retainAll(it.map { x -> x.getString("path") }.toSet()); draw() } }
+        if (found != null) return; if (head.childCount == 0) draw(); val g = ++gen
+        if (dir.isEmpty()) { Native.run({ Native.obj("harbor.overview", "path" to a.home) }, { if (g == gen) { wrong = it; draw() } }) { seen = it; if (g == gen && sel.isEmpty()) draw() }; return }
+        val v = mapOf("sort" to P.s("sort"), "desc" to P.b("desc"), "hidden" to P.b("hidden"), "mixed" to P.b("mixed")); val d = dir
+        Native.run({ Native.arr("harbor.list", "path" to d, "view" to v).objects().filter { it.getBoolean("dir") || a.fits(it.getString("name")) } }, { if (g == gen) { ready = true; items = emptyList(); wrong = it; draw() } }) { if (g == gen) { ready = true; wrong = null; items = it; sel.retainAll(it.map { x -> x.getString("path") }.toSet()); draw() } }
+    }
+    /** A list that is not one folder: a kind of file, search results, the biggest files. */
+    private fun show(title: String, l: List<JSONObject>) { found = title; wrong = null; ready = true; sel.clear(); items = l.filter { a.fits(it.getString("name")) }; draw(); list.setSelection(0) }
+    private fun find(title: String, q: Map<String, Any?>, sort: (JSONObject) -> Long = { -it.getLong("time") }) = a.job(title, "harbor.search", "path" to dir.ifEmpty { a.home }, "query" to q) { j -> show(title, j.getJSONArray("found").objects().sortedBy(sort)) }
+
+    /** The first page: what is on the phone, what is new and where things are. */
+    private fun home(): Col = Col(a).apply {
+        setPadding(0, 0, 0, a.dp(20)); val o = seen
+        if (wrong != null) { text("The storage could not be read: $wrong", l.danger); button("Try again", icon = R.drawable.ic_refresh) { wrong = null; draw(); load() } }
+        val (free, total) = if (o != null) o.getLong("free") to o.getLong("total") else File(a.home).let { it.usableSpace to it.totalSpace }
+        if (total > 0) { bar(1f - free.toFloat() / total, if (free < total / 20) l.danger else l.accent); text("${size(free)} free of ${size(total)}" + if (a.picking) "\nTap a file to give it to the app that asked." else "") }
+        fun tiles(x: List<View>) { val c = if (a.resources.configuration.screenWidthDp >= 600 && !P.s("panes").let { it != "one" }) 6 else 4; x.chunked(c).forEach { r -> put(LinearLayout(a).apply { for (k in 0 until c) addView(r.getOrNull(k) ?: View(a), LayoutParams(0, a.dp(92), 1f).apply { setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3)) }) }, 0) } }
+        fun tile(t: String, sub: String, i: Int, f: () -> Unit) = LinearLayout(a).apply { orientation = VERTICAL; gravity = Gravity.CENTER; background = a.pearl(l.surface, 22); isFocusable = true; addView(ImageView(a).apply { setImageResource(i); setColorFilter(l.accent) }, a.dp(28), a.dp(28)); addView(a.label(t, 12.5f, l.ink, true).apply { gravity = Gravity.CENTER; isSingleLine = true; setPadding(0, a.dp(4), 0, 0) }); addView(a.label(sub, 11.5f, l.muted).apply { gravity = Gravity.CENTER; isSingleLine = true }); setOnClickListener { Pearl.tick(it); f() } }
+        fun many(k: String) = o?.getJSONObject("kinds")?.optJSONArray(k)?.let { "%,d".format(it.getLong(0)) } ?: if (o == null) "…" else "0"
+        tiles(listOf(Triple("Pictures", "image", R.drawable.ic_image), Triple("Videos", "video", R.drawable.ic_video), Triple("Music", "audio", R.drawable.ic_audio), Triple("Documents", "document", R.drawable.ic_file), Triple("Archives", "archive", R.drawable.ic_archive), Triple("App files", "app", R.drawable.ic_app), Triple("Code", "code", R.drawable.ic_code)).map { (t, k, i) -> tile(t, many(k), i) { find(t, mapOf("kind" to k, "limit" to 20000)) } } +
+            tile("Downloads", "", R.drawable.ic_download) { go(a.home + "/Download") }.apply { setOnDragListener { _, e -> drop(e, a.home + "/Download") } })
+        val new = o?.getJSONArray("recent")?.objects()?.filter { a.fits(it.getString("name")) }.orEmpty()
+        if (new.isNotEmpty()) { head("New"); val r = LinearLayout(a); for (x in new.take(24)) r.addView(this@Pane.tile(x), a.dp(104), a.dp(118)); put(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(r) }, 2) }
+        head("Places"); fun place(t: String, sub: String, i: Int, to: String) = row(t, sub, i) { go(to) }.setOnDragListener { x, e -> hover(x, e, to); drop(e, to) }
+        place("Phone storage", "Everything you and your apps saved", R.drawable.ic_drive, a.home); File("/storage").listFiles()?.filter { it.name.contains('-') && it.canRead() }?.forEach { place("Card ${it.name}", "${size(it.usableSpace)} free", R.drawable.ic_drive, it.path) }
+        stars().filter { File(it).exists() }.forEach { p -> if (File(p).isDirectory) place(File(p).name, p.removePrefix(a.home + "/"), R.drawable.ic_star, p) else row(File(p).name, p.removePrefix(a.home + "/"), R.drawable.ic_star) { act("f_open", listOf(p)) } }
+        if (!a.picking) { row("Trash", if (o == null) "" else size(o.getLong("trash")), R.drawable.ic_trash) { folder("d_trash") }
+            head("Make room"); row("Biggest files", "The 40 that take the most space", R.drawable.ic_sort) { seen?.let { show("Biggest files", it.getJSONArray("big").objects()) } ?: a.note("Still counting") }
+            row("Same file twice", "Finds copies by what is in them, not by name", R.drawable.ic_copy) { a.job("Comparing files", "harbor.same", "path" to a.home) { j -> show("Copies", j.getJSONArray("found").objects()) } }
+            head("More"); row("Send files over Wi-Fi", "Opens Server, so any computer nearby can fetch and send", R.drawable.ic_network) { a.packageManager.getLaunchIntentForPackage("com.expstudio.atlarilic.beacon")?.let(a::startActivity) ?: a.note("Server is not on this phone") } }
     }
     private fun draw() {
         head.removeAllViews(); a.touch(this)
         val bar = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(4), a.dp(10), 0, a.dp(2)) }
-        if (dir != a.home || found || sel.isNotEmpty()) bar.addView(a.iconButton(if (sel.isEmpty()) R.drawable.ic_back else R.drawable.ic_close, if (sel.isEmpty()) "Back" else "Clear the selection") { back() }, a.dp(44), a.dp(44))
-        val title = when { sel.isNotEmpty() -> "${sel.size} selected"; found -> "Found ${items.size}"; dir == a.home -> "Files"; else -> File(dir).name.ifEmpty { "/" } }
+        if (dir.isNotEmpty() || found != null || sel.isNotEmpty()) bar.addView(a.iconButton(if (sel.isEmpty()) R.drawable.ic_back else R.drawable.ic_close, if (sel.isEmpty()) "Back" else "Clear the selection") { back() }, a.dp(44), a.dp(44))
+        val title = when { sel.isNotEmpty() -> "${sel.size} selected"; found != null -> "$found · ${items.size}"; dir.isEmpty() -> if (a.picking) "Choose a file" else "Files"; dir == a.home -> "Phone storage"; else -> File(dir).name.ifEmpty { "/" } }
         bar.addView(a.label(title, 24f, l.ink, true).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }, LayoutParams(0, -2, 1f))
         if (sel.isEmpty()) { bar.addView(a.iconButton(R.drawable.ic_search, "Search") { search() }, a.dp(44), a.dp(44)); bar.addView(a.iconButton(R.drawable.ic_more, "Folder menu") { menu() }, a.dp(44), a.dp(44)) }
-        head.addView(bar)
-        if (!found && sel.isEmpty()) {
+        head.addView(bar); dash?.let(::removeView); dash = null; val front = dir.isEmpty() && found == null; list.visibility = if (front) View.GONE else View.VISIBLE
+        if (front) dash = ScrollView(a).apply { isVerticalScrollBarEnabled = false; addView(runCatching { home() }.getOrElse { e -> Col(a).apply { text("This page could not be shown: ${e.message}", l.danger); button("Open the phone storage") { go(a.home) } } }) }.also { val y = at; addView(it, 1, LayoutParams(-1, 0, 1f)); it.post { it.scrollY = y }; it.setOnScrollChangeListener { _, _, n, _, _ -> at = n } }
+        if (!front && found == null && sel.isEmpty()) {
             val path = LinearLayout(a); val scroll = HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(path) }
             fun chip(t: String, to: String) = path.addView(a.label(t, 14f, if (to == dir) l.ink else l.muted).apply { background = a.pearl(if (to == dir) l.raised else l.ground, 18, to == dir); setPadding(a.dp(13), a.dp(8), a.dp(13), a.dp(8)); setOnClickListener { go(to) }; setOnDragListener { _, e -> drop(e, to) } })
-            chip("Phone", a.home); if (dir.startsWith(a.home + "/")) { var p = a.home; dir.removePrefix(a.home + "/").split('/').forEach { p += "/$it"; chip(it, p) } } else if (dir != a.home) chip(dir, dir)
-            if (dir == a.home) { File("/storage").listFiles()?.filter { it.name.contains('-') && it.canRead() }?.forEach { chip("Card ${it.name}", it.path) }; stars().filter { File(it).exists() }.forEach { chip("★ ${File(it).name}", it) } }
+            chip("Files", ""); chip("Phone", a.home); if (dir.startsWith(a.home + "/")) { var p = a.home; dir.removePrefix(a.home + "/").split('/').forEach { p += "/$it"; chip(it, p) } } else if (dir != a.home) chip(dir, dir)
             head.addView(scroll, LayoutParams(-1, -2).apply { bottomMargin = a.dp(6) }); scroll.post { scroll.fullScroll(FOCUS_RIGHT) }
         }
-        if (items.isEmpty()) head.addView(a.label(if (!ready) "Opening…" else if (found) "Nothing matches." else "This folder is empty. Drop files here or use the menu to add some.", 15f, l.muted).apply { setPadding(a.dp(8), a.dp(24), a.dp(8), 0) })
+        if (wrong != null && !front) head.addView(a.label("This folder cannot be opened: $wrong", 15f, l.danger).apply { setPadding(a.dp(8), a.dp(24), a.dp(8), 0) }) else if (items.isEmpty() && !front) head.addView(a.label(if (!ready) "Opening…" else if (found != null) "Nothing matches." else "This folder is empty. Drop files here or use the menu to add some.", 15f, l.muted).apply { setPadding(a.dp(8), a.dp(24), a.dp(8), 0) })
         foot.removeAllViews()
-        if (sel.isNotEmpty()) { fun b(i: Int, t: String, k: String) = foot.addView(a.iconButton(i, t) { act(k, sel.toList()) }, LayoutParams(0, a.dp(56), 1f))
+        if (sel.isNotEmpty() && a.picking) foot.addView(a.label("Use ${count(sel.size, "file")}", 15f, l.onAccent, true).apply { gravity = Gravity.CENTER; background = a.pearl(l.accent, 27); setOnClickListener { a.hand(sel.toList()) } }, LayoutParams(0, a.dp(54), 1f))
+        else if (sel.isNotEmpty()) { fun b(i: Int, t: String, k: String) = foot.addView(a.iconButton(i, t) { act(k, sel.toList()) }, LayoutParams(0, a.dp(56), 1f))
             b(R.drawable.ic_copy, "Copy", "f_copy"); b(R.drawable.ic_cut, "Move", "f_cut"); b(R.drawable.ic_share, "Send", "f_share"); b(R.drawable.ic_trash, "Move to trash", "f_trash"); foot.addView(a.iconButton(R.drawable.ic_more, "More") { sheet(sel.toList()) }, LayoutParams(0, a.dp(56), 1f)) }
-        else if (Clip.paths.isNotEmpty()) { foot.addView(a.label("${if (Clip.move) "Move" else "Copy"} ${count(Clip.paths.size, "item")} here", 15f, l.onAccent, true).apply { gravity = Gravity.CENTER; background = a.pearl(l.accent, 27); setOnClickListener { folder("d_paste") } }, LayoutParams(0, a.dp(54), 1f)); foot.addView(a.iconButton(R.drawable.ic_close, "Cancel") { Clip.paths = emptyList(); a.reload() }, a.dp(54), a.dp(54)) }
+        else if (Clip.paths.isNotEmpty() && dir.isNotEmpty()) { foot.addView(a.label("${if (Clip.move) "Move" else "Copy"} ${count(Clip.paths.size, "item")} here", 15f, l.onAccent, true).apply { gravity = Gravity.CENTER; background = a.pearl(l.accent, 27); setOnClickListener { folder("d_paste") } }, LayoutParams(0, a.dp(54), 1f)); foot.addView(a.iconButton(R.drawable.ic_close, "Cancel") { Clip.paths = emptyList(); a.reload() }, a.dp(54), a.dp(54)) }
         ad.notifyDataSetChanged()
     }
     private fun icon(o: JSONObject, px: Int) = ImageView(a).apply { val k = o.getString("kind"); setImageResource(ICON[k] ?: R.drawable.ic_file); setColorFilter(if (o.getBoolean("dir")) l.accent else l.muted); scaleType = ImageView.ScaleType.CENTER_INSIDE; if (P.b("thumbs") && (k == "image" || k == "video" || k == "app")) Thumbs.show(this, o.getString("path"), k, px, o.getLong("time")) }
-    private fun sub(o: JSONObject) = if (o.getBoolean("dir")) day(o.getLong("time")) else size(o.getLong("size")) + "  ·  " + day(o.getLong("time"))
+    private fun sub(o: JSONObject) = if (o.getBoolean("dir")) (if (o.getLong("size") > 0) size(o.getLong("size")) + "  ·  " else "") + day(o.getLong("time")) else size(o.getLong("size")) + "  ·  " + day(o.getLong("time"))
     private fun wire(v: View, o: JSONObject) {
         val p = o.getString("path"); v.background = a.pearl(if (p in sel) l.soft else l.surface); if (Build.VERSION.SDK_INT >= 30) v.stateDescription = if (p in sel) "Selected" else null
-        v.setOnClickListener { Pearl.tick(it); a.touch(this); if (sel.isNotEmpty()) flip(p) else if (o.getBoolean("dir")) go(p) else act("f_open", listOf(p)) }
-        v.setOnLongClickListener { Pearl.tick(it, true); if (sel.isEmpty() || p !in sel) flip(p); lift(it); true }
-        if (o.getBoolean("dir")) v.setOnDragListener { x, e -> if (e.action == DragEvent.ACTION_DRAG_ENTERED) x.background = a.pearl(l.soft) else if (e.action == DragEvent.ACTION_DRAG_EXITED) x.background = a.pearl(l.surface); drop(e, p) }
+        v.setOnClickListener { Pearl.tick(it); a.touch(this); if (sel.isNotEmpty()) flip(p) else if (o.getBoolean("dir")) go(p) else if (a.picking) a.hand(listOf(p)) else act("f_open", listOf(p)) }
+        v.setOnLongClickListener { Pearl.tick(it, true); if (a.picking) { if (a.many) flip(p); return@setOnLongClickListener true }; if (sel.isEmpty() || p !in sel) flip(p); a.lift(it, sel.toList(), dir); true }
+        if (o.getBoolean("dir")) v.setOnDragListener { x, e -> if (e.action == DragEvent.ACTION_DRAG_ENTERED) x.background = a.pearl(l.soft) else if (e.action == DragEvent.ACTION_DRAG_EXITED) x.background = a.pearl(l.surface); hover(x, e, p); drop(e, p) }
     }
+    private var wait: Runnable? = null
+    /** Holding files over a folder for a moment opens it, as deep as needed. */
+    private fun hover(v: View, e: DragEvent, p: String) { when (e.action) { DragEvent.ACTION_DRAG_ENTERED -> { wait?.let(Native.ui::removeCallbacks); val r = Runnable { if (P.b("spring") && dir != p) { Pearl.tick(this, true); go(p) } }; wait = r; Native.ui.postDelayed(r, 1100) }; DragEvent.ACTION_DRAG_EXITED, DragEvent.ACTION_DROP, DragEvent.ACTION_DRAG_ENDED -> { wait?.let(Native.ui::removeCallbacks); wait = null } } }
     private fun flip(p: String) { if (!sel.remove(p)) sel.add(p); draw() }
     private fun row(o: JSONObject): View = FrameLayout(a).apply { setPadding(0, a.dp(3), 0, a.dp(3)); addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(12), a.dp(8), a.dp(14), a.dp(8)); minimumHeight = a.dp(58); addView(icon(o, a.dp(38)), a.dp(38), a.dp(38)); addView(LinearLayout(a).apply { orientation = VERTICAL; setPadding(a.dp(14), 0, 0, 0); addView(a.label(o.getString("name"), 16f).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }); if (P.b("details")) addView(a.label(sub(o), 13f, l.muted)) }, LayoutParams(0, -2, 1f)); wire(this, o) }) }
     private fun tile(o: JSONObject): View = LinearLayout(a).apply { orientation = VERTICAL; gravity = Gravity.CENTER; setPadding(a.dp(8), a.dp(8), a.dp(8), a.dp(8)); addView(icon(o, a.dp(60)), a.dp(60), a.dp(60)); addView(a.label(o.getString("name"), 13f).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }); wire(this, o) }
 
     // Drag and drop works inside a window, between two windows, and with other apps.
-    private fun lift(v: View) {
-        val ps = sel.toList(); val files = ps.filter { File(it).isFile }.take(200); val clip = if (files.isEmpty()) ClipData.newPlainText("", ps.joinToString("\n")) else ClipData(ClipDescription("Files", files.map { Files.mime(it) }.distinct().toTypedArray()), ClipData.Item(Files.uri(files[0]))).apply { files.drop(1).forEach { addItem(ClipData.Item(Files.uri(it))) } }
-        clip.description.extras = PersistableBundle().apply { putStringArray("harbor", ps.toTypedArray()); putString("from", dir) }
-        v.startDragAndDrop(clip, object : View.DragShadowBuilder() { val t = a.label(if (ps.size == 1) File(ps[0]).name else count(ps.size, "item"), 15f, l.onAccent, true).apply { background = a.pearl(l.accent, 22, false); setPadding(a.dp(18), a.dp(12), a.dp(18), a.dp(12)); maxWidth = a.dp(240); measure(0, 0); layout(0, 0, measuredWidth, measuredHeight) }
-            override fun onProvideShadowMetrics(s: android.graphics.Point, t2: android.graphics.Point) { s.set(t.measuredWidth, t.measuredHeight); t2.set(t.measuredWidth / 2, t.measuredHeight + a.dp(18)) }; override fun onDrawShadow(c: android.graphics.Canvas) = t.draw(c) }, Drag(ps, dir), View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ)
-    }
     private fun drop(e: DragEvent, to: String): Boolean {
-        if (e.action != DragEvent.ACTION_DROP) return true
-        val own = e.localState as? Drag
-        if (own != null) { if (own.from == to || to in own.paths) return true; sel.clear(); a.put(own.paths, to, P.b("drag_move")); return true }
-        val x = e.clipData ?: return false
-        // Another Harbor window: its paths are only trusted because both windows run as the same app with the same rights.
-        val uris = (0 until x.itemCount).mapNotNull { x.getItemAt(it).uri }
-        val paths = uris.filter { it.authority == "com.expstudio.atlarilic.harbor.files" }.mapNotNull { it.path }
-        if (paths.isNotEmpty() && paths.size == uris.size) { if (File(paths[0]).parent != to) a.put(paths, to, P.b("drag_move")); return true }
-        val text = if (uris.isEmpty()) (0 until x.itemCount).mapNotNull { x.getItemAt(it).text }.joinToString("\n") else ""
-        if (text.isNotEmpty()) { Native.run({ val f = Native.ask("harbor.touch", "path" to "$to/Dropped text.txt") as String; Native.ask("harbor.write", "path" to f, "text" to text) }, a::note) { a.reload() }; return true }
-        if (uris.isEmpty()) return false
-        a.requestDragAndDropPermissions(e); a.bring(uris, to); return true
+        if (e.action != DragEvent.ACTION_DROP) return !a.picking; if (to.isEmpty()) { val own = e.localState as? Drag; if (own != null) a.shelf.add(own.paths) else a.take(e, a.home + "/Download/Shelf") { a.shelf.add(it) }; return true }
+        val own = e.localState as? Drag ?: return a.take(e, to); if (own.from == to || to in own.paths || own.paths.all { File(it).parent == to }) return true
+        sel.clear(); a.put(own.paths, to, P.b("drag_move")); if (own.from == "shelf") { Shelf.save(Shelf.all() - own.paths.toSet()); a.shelf.draw() }; return true
     }
 
     private fun stars() = P.data("stars")?.split('\n')?.filter { it.isNotEmpty() } ?: emptyList()
     private fun star(p: String) { val s = stars(); P.save("stars", (if (p in s) s - p else s + p).joinToString("\n")); draw() }
     private fun sheet(ps: List<String>) = a.sheet(if (ps.size == 1) File(ps[0]).name else count(ps.size, "item")) { d ->
         val one = ps.size == 1; val file = one && File(ps[0]).isFile; val zip = file && ps[0].lowercase().let { it.endsWith(".zip") || it.endsWith(".tar") || it.endsWith(".gz") || it.endsWith(".tgz") || it.endsWith(".apk") }
-        acts("File", keep = { k -> when (k) { "f_open", "f_with", "f_float", "f_text", "f_hex", "f_hash" -> file; "f_peek" -> zip && !ps[0].endsWith("gz") && !ps[0].endsWith("tar"); "f_unzip" -> zip; "f_batch" -> !one; "f_rename", "f_info", "f_star" -> one; else -> true } }) { d.dismiss(); act(it, ps) }
+        acts("File", keep = { k -> when (k) { "f_open", "f_with", "f_float", "f_text", "f_hex", "f_hash" -> file; "f_peek" -> zip && !ps[0].endsWith("gz") && !ps[0].endsWith("tar"); "f_unzip" -> zip; "f_batch" -> !one; "f_folder" -> found != null || dir.isEmpty(); "f_code" -> file && Files.mime(ps[0]).let { m -> m.startsWith("text/") || m.contains("script") || m.contains("json") || m == "application/octet-stream" }; "f_rename", "f_info", "f_star" -> one; else -> true } }) { d.dismiss(); act(it, ps) }
     }
     private fun view(p: String) = Intent(Intent.ACTION_VIEW).setDataAndType(Files.uri(p), Files.mime(p)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     private fun tell(title: String, f: () -> String) = Native.run(f, a::note) { t -> a.sheet(title) { put(a.label(t, 14f).apply { setTextIsSelectable(true); if (title == "Bytes") typeface = android.graphics.Typeface.MONOSPACE; background = a.pearl(l.raised); setPadding(a.dp(14), a.dp(14), a.dp(14), a.dp(14)) }) } }
-    private fun act(k: String, ps: List<String>) {
+    fun act(k: String, ps: List<String>) {
         val p = ps[0]; val f = File(p); fun clear() { sel.clear(); draw() }
         when (k) {
             "f_open" -> if (f.extension.lowercase() in setOf("zip", "tar", "tgz")) sheet(ps) else runCatching { a.startActivity(view(p)) }.onFailure { val t = runCatching { Native.ask("harbor.read", "path" to p) }.isSuccess; if (t) act("f_text", ps) else a.note("No app here opens this kind of file") }
@@ -176,10 +225,13 @@ class Pane(private val a: Main, private val n: Int, var dir: String) : LinearLay
             "f_copy", "f_cut" -> { Clip.paths = ps; Clip.move = k == "f_cut"; sel.clear(); a.reload(); draw() }
             "f_rename" -> a.ask("Rename", "Name", f.name) { n -> Native.run({ Native.ask("harbor.rename", "path" to p, "name" to n) }, a::note) { clear(); a.reload() } }
             "f_batch" -> batch(ps)
+            "f_shelf" -> { clear(); a.shelf.add(ps) }
+            "f_code" -> runCatching { a.startActivity(Intent(Intent.ACTION_EDIT).setDataAndType(Files.uri(p), "text/plain").setPackage("com.expstudio.atlarilic.forge").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)) }.onFailure { act("f_text", ps) }
+            "f_folder" -> go(f.parent ?: a.home)
             "f_star" -> { star(p); clear() }
-            "f_zip" -> a.ask("Name of the ZIP", "Name", (if (ps.size == 1) f.nameWithoutExtension else File(dir).name) + ".zip", "Compress") { n -> clear(); a.job("Compressing", "harbor.compress", "paths" to ps, "to" to "$dir/${n.replace('/', '_')}") }
+            "f_zip" -> a.ask("Name of the ZIP", "Name", (if (ps.size == 1) f.nameWithoutExtension else File(dir).name) + ".zip", "Compress") { n -> clear(); a.job("Compressing", "harbor.compress", "paths" to ps, "to" to "${dir.ifEmpty { a.home + "/Download" }}/${n.replace('/', '_')}") }
             "f_peek" -> tell("Inside ${f.name}") { Native.arr("harbor.zip_list", "path" to p).objects().filter { !it.getBoolean("dir") }.joinToString("\n") { it.getString("name") + "  ·  " + size(it.getLong("size")) }.ifEmpty { "It is empty" } }
-            "f_unzip" -> { clear(); a.job("Extracting", "harbor.extract", "path" to p, "to" to "$dir/${f.name.substringBefore('.')}") }
+            "f_unzip" -> { clear(); a.job("Extracting", "harbor.extract", "path" to p, "to" to "${f.parent}/${f.name.substringBefore('.')}") }
             "f_text" -> Native.run({ Native.ask("harbor.read", "path" to p) as String }, a::note) { t -> a.sheet(f.name) { d -> val e = field("Empty file", t, lines = 12); e.typeface = android.graphics.Typeface.MONOSPACE; button("Save") { Native.run({ Native.ask("harbor.write", "path" to p, "text" to e.text.toString()) }, a::note) { d.dismiss(); a.note("Saved"); a.reload() } } } }
             "f_hex" -> tell("Bytes") { Native.ask("harbor.hex", "path" to p) as String }
             "f_hash" -> a.job("Reading ${f.name}", "harbor.hash", "path" to p) { j -> tell("SHA-256") { j.getString("now") } }
@@ -190,7 +242,7 @@ class Pane(private val a: Main, private val n: Int, var dir: String) : LinearLay
             else -> error("No code for $k")
         }
     }
-    private fun volume(): String = if (dir.startsWith(a.home)) a.home else Regex("^/storage/[^/]+").find(dir)?.value ?: a.home
+    private fun volume(): String = if (dir.isEmpty() || dir.startsWith(a.home)) a.home else Regex("^/storage/[^/]+").find(dir)?.value ?: a.home
     private fun batch(ps: List<String>) = a.sheet("Rename ${count(ps.size, "item")}") { d ->
         text("Use {name} for the old name, {ext} for its ending, {n} or {n3} for a number and {date} for the date.")
         val pat = field("New names", "{name}.{ext}"); val find = field("Find"); val rep = field("Replace with"); val out = text("")
@@ -199,11 +251,12 @@ class Pane(private val a: Main, private val n: Int, var dir: String) : LinearLay
         for (t in listOf(pat, find, rep)) t.addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(s: android.text.Editable) = preview(); override fun beforeTextChanged(s: CharSequence?, x: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, x: Int, b: Int, c: Int) {} })
         preview(); button("Rename") { Native.run({ Native.ask("harbor.batch_rename", "paths" to ps, "pattern" to rule()) }, a::note) { d.dismiss(); sel.clear(); a.reload() } }
     }
-    private fun menu() = a.sheet("Folder") { d -> acts("Folder", { when (it) { "d_folder" -> R.drawable.ic_folder; "d_file" -> R.drawable.ic_file; "d_search" -> R.drawable.ic_search; "d_window" -> R.drawable.ic_window; "d_star" -> R.drawable.ic_star; "d_trash" -> R.drawable.ic_trash; "d_paste" -> R.drawable.ic_copy; else -> R.drawable.ic_check } }, keep = { it != "d_paste" || Clip.paths.isNotEmpty() }) { d.dismiss(); folder(it) }; row("Options", icon = R.drawable.ic_sliders) { d.dismiss(); a.startActivity(Intent(a, Options::class.java)) } }
+    private fun menu() = a.sheet("Folder") { d -> acts("Folder", { when (it) { "d_folder" -> R.drawable.ic_folder; "d_file" -> R.drawable.ic_file; "d_search" -> R.drawable.ic_search; "d_window" -> R.drawable.ic_window; "d_star" -> R.drawable.ic_star; "d_trash" -> R.drawable.ic_trash; "d_paste" -> R.drawable.ic_copy; else -> R.drawable.ic_check } }, keep = { if (dir.isEmpty()) it in setOf("d_search", "d_window", "d_trash", "d_sizes") else it != "d_paste" || Clip.paths.isNotEmpty() }) { d.dismiss(); folder(it) }; row("Options", icon = R.drawable.ic_sliders) { d.dismiss(); a.startActivity(Intent(a, Options::class.java)) } }
     private fun folder(k: String) { when (k) {
         "d_paste" -> { val c = Clip.paths; val m = Clip.move; Clip.paths = emptyList(); a.put(c, dir, m) }
         "d_folder" -> a.ask("New folder", "Name", ok = "Create") { n -> Native.run({ Native.ask("harbor.mkdir", "path" to "$dir/$n") }, a::note) { a.reload() } }
         "d_file" -> a.ask("New text file", "Name", "Note.txt", "Create") { n -> Native.run({ Native.ask("harbor.touch", "path" to "$dir/${n.replace('/', '_')}") as String }, a::note) { a.reload(); act("f_text", listOf(it)) } }
+        "d_sizes" -> { val d = dir.ifEmpty { a.home }; a.note("Counting"); Native.run({ Native.arr("harbor.sizes", "path" to d).objects() }, a::note) { x -> show("Sizes in ${if (d == a.home) "Phone" else File(d).name}", x) } }
         "d_all" -> { sel.addAll(items.map { it.getString("path") }); draw() }
         "d_search" -> search()
         "d_window" -> a.startActivity(Intent(a, Main::class.java).putExtra("dir", dir).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT))
@@ -212,11 +265,11 @@ class Pane(private val a: Main, private val n: Int, var dir: String) : LinearLay
             if (t.isNotEmpty()) button("Empty the trash", false) { d.dismiss(); a.confirm("Empty the trash?", "${count(t.size, "deletion")} will be gone for good.", "Empty the trash") { Native.run({ (Native.ask("harbor.purge", "volume" to volume(), "days" to 0) as Number).toLong() }, a::note) { a.note("Freed ${size(it)}") } } } } }
         else -> error("No code for $k")
     } }
-    private fun search() = a.sheet("Search ${if (dir == a.home) "the phone" else File(dir).name}") { d ->
+    private fun search() = a.sheet("Search ${if (dir.isEmpty() || dir == a.home) "the phone" else File(dir).name}") { d ->
         val q = field("Name or words"); var inside = false; var kind = ""; switch("Look inside text files", "", false) { inside = it }
         val kinds = listOf("Any kind", "Image", "Video", "Audio", "Document", "Archive", "App", "Text"); lateinit var b: LinearLayout
         b = button("Any kind", false) { a.choose("Kind of file", kinds) { kind = if (it == 0) "" else kinds[it].lowercase(); (b.getChildAt(0) as TextView).text = kinds[it] } }
-        button("Search") { d.dismiss(); a.job("Searching", "harbor.search", "path" to dir, "query" to mapOf("text" to q.text.toString(), "inside" to inside, "kind" to kind, "hidden" to P.b("hidden"), "limit" to 2000)) { j -> items = j.getJSONArray("found").objects(); found = true; sel.clear(); draw() } }
+        button("Search") { d.dismiss(); a.job("Searching", "harbor.search", "path" to dir.ifEmpty { a.home }, "query" to mapOf("text" to q.text.toString(), "inside" to inside, "kind" to kind, "hidden" to P.b("hidden"), "limit" to 2000)) { j -> show("Found", j.getJSONArray("found").objects()) } }
         q.requestFocus()
     }
 }

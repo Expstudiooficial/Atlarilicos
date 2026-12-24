@@ -1,1 +1,5 @@
-<resources><style name="Screen" parent="android:Theme.DeviceDefault.Light.NoActionBar"/></resources>
+<resources>
+    <style name="Screen" parent="android:Theme.DeviceDefault.Light.NoActionBar"/>
+    <style name="Clear" parent="android:Theme.Translucent.NoTitleBar"/>
+    <string name="run_code">Lets the app ask Code to build and run programs in a sandbox. You are asked before the first one.</string>
+</resources>

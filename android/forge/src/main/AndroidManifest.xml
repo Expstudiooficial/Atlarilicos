@@ -1,1 +1,19 @@
-<manifest/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+    <!-- Brings the group that may talk to the Forge service. See image/files/permissions.xml. -->
+    <permission android:name="com.expstudio.atlarilic.permission.FORGE_CORE" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.expstudio.atlarilic.permission.FORGE_CORE"/>
+    <!-- Every app may ask. The user decides, app by app. -->
+    <permission android:name="com.expstudio.atlarilic.permission.RUN_CODE" android:label="ask to run code" android:description="@string/run_code" android:protectionLevel="normal"/>
+    <uses-permission android:name="com.expstudio.atlarilic.permission.RUN_CODE"/>
+    <application android:label="Code" android:icon="@mipmap/icon_forge" android:theme="@style/Screen" android:enableOnBackInvokedCallback="true">
+        <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter android:label="Open in Code"><action android:name="android.intent.action.VIEW"/><action android:name="android.intent.action.EDIT"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="content" android:mimeType="text/*"/><data android:mimeType="application/javascript"/><data android:mimeType="application/x-sh"/></intent-filter>
+        </activity>
+        <activity android:name=".Ask" android:exported="false" android:theme="@style/Clear" android:excludeFromRecents="true" android:taskAffinity=""/>
+        <provider android:name=".Api" android:authorities="com.expstudio.atlarilic.forge" android:exported="true" android:permission="com.expstudio.atlarilic.permission.RUN_CODE"/>
+    </application>
+</manifest>

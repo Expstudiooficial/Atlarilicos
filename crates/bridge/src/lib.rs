@@ -21,6 +21,7 @@ pub fn call(q: &[u8]) -> Vec<u8> {
             #[cfg(feature = "tide")] ("tide", f) => tide_(f, &a),
             #[cfg(feature = "fathom")] ("fathom", f) => fathom_(f, &a),
             #[cfg(feature = "beacon")] ("beacon", f) => beacon_(f, &a),
+            #[cfg(feature = "forge")] ("forge", f) => forge_(f, &a),
             _ => Err(format!("unknown method {m}")),
         }
     }).unwrap_or_else(|_| Err("something went wrong inside the engine".into()));
@@ -48,6 +49,9 @@ fn harbor_(f: &str, a: &Value) -> R {
     Ok(match f {
         "list" => json!(list(&path()?, &or(a, "view", View::default())).map_err(e)?),
         "info" => { let p = path()?; let (n, b) = tree_size(&p); json!({ "item": Item::of(&p).map_err(e)?, "files": n, "bytes": b }) }
+        "overview" => json!(overview(&path()?)),
+        "sizes" => json!(sizes(&path()?).map_err(e)?),
+        "same" => { let p = path()?; json!(jobs.start(move |j| { let g = same(&p, j); *j.found.lock().unwrap() = g.into_iter().flatten().collect(); Ok(()) })) }
         "mkdir" => { let p = path()?; valid_name(&p.file_name().unwrap_or_default().to_string_lossy()).map_err(e)?; std::fs::create_dir(&p).map_err(e)?; json!(p) }
         "touch" => { let p = free_name(&path()?); std::fs::File::create_new(&p).map_err(e)?; json!(p) }
         "rename" => json!(rename(&path()?, &arg::<String>(a, "name")?).map_err(e)?),
@@ -122,6 +126,17 @@ fn tide_(f: &str, a: &Value) -> R {
         "trash" => json!(harbor::trash::Trash::new(&root()?).list()),
         "undo" => json!(harbor::trash::Trash::new(&root()?).undo(&arg::<String>(a, "id")?).map_err(e)?),
         "purge" => json!(harbor::trash::Trash::new(&root()?).purge(or(a, "days", 30))),
+        _ => return Err("unknown".into()),
+    })
+}
+
+#[cfg(feature = "forge")]
+fn forge_(f: &str, a: &Value) -> R {
+    use forge::*;
+    Ok(match f {
+        "langs" => json!({ "languages": lang::LANGS, "extra": lang::EXTRA }),
+        "check" => json!(check::source(a["code"].as_str().ok_or("no code")?)),
+        "file" => { let p: PathBuf = arg(a, "path")?; let n = std::fs::metadata(&p).map_err(e)?.len(); if n > 256 << 20 { return Ok(json!(check::source(""))); } let b = std::fs::read(&p).map_err(e)?; json!(match std::str::from_utf8(&b) { Ok(t) => check::source(t), Err(_) => check::program(&b) }) }
         _ => return Err("unknown".into()),
     })
 }

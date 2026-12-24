@@ -174,6 +174,8 @@ shore	App menu	x_info	act			App info
 shore	App menu	x_share	act			Share the name
 shore	App menu	x_remove	act			Remove from the home screen
 shore	App menu	x_uninstall	act			Uninstall
+shore	System updates	up_look	bool	true		Look for new versions by itself
+shore	System updates	up_get	bool	false		Download them without asking
 harbor	View	view	pick	list	list|grid	Layout
 harbor	View	grid_cols	int	3	2..6	Grid columns
 harbor	View	sort	pick	name	name|size|time|kind	Sort by
@@ -189,6 +191,11 @@ harbor	Behaviour	confirm	bool	true		Ask before deleting
 harbor	Behaviour	trash_days	int	30	1..90	Empty the trash after this many days
 harbor	Behaviour	remember	bool	true		Open where I left off
 harbor	File	f_open	act			Open
+harbor	Behaviour	shelf_on	bool	true		Show the shelf for carrying files
+harbor	Behaviour	spring	bool	true		Holding files over a folder opens it
+harbor	File	f_folder	act			Open its folder
+harbor	File	f_shelf	act			Put on the shelf
+harbor	File	f_code	act			Open in Code
 harbor	File	f_with	act			Open with another app
 harbor	File	f_float	act			Open in a floating window
 harbor	File	f_share	act			Send to an app
@@ -210,6 +217,7 @@ harbor	File	f_shred	act			Delete for good
 harbor	Folder	d_paste	act			Paste here
 harbor	Folder	d_folder	act			New folder
 harbor	Folder	d_file	act			New text file
+harbor	Folder	d_sizes	act			What takes the space here
 harbor	Folder	d_all	act			Select everything
 harbor	Folder	d_search	act			Search here
 harbor	Folder	d_window	act			Open a second window
@@ -343,3 +351,11 @@ macros	Playing	awake	bool	true		Keep going with the screen off
 macros	Hidden screens	bg_size	pick	three_quarters	full|three_quarters|small	Picture size, smaller is faster
 macros	Hidden screens	bg_turn	pick	auto	auto|portrait|landscape	Which way up
 macros	Hidden screens	bg_close	bool	false		Close the screen when the macro ends
+forge	Running	secs	int	120	5..3600	Stop my programs after (seconds)
+forge	Running	mem	int	2048	128..8192	Memory for one program (MB)
+forge	Running	net	bool	false		My programs may use the internet
+forge	Safety	apps	bool	true		Apps may ask to run code
+forge	Safety	odd	pick	ask	ask|block	Code that looks odd
+forge	Editor	text	int	14	9..28	Text size
+forge	Editor	wrap	bool	false		Wrap long lines
+forge	Editor	indent	bool	true		Indent new lines

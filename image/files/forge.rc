@@ -1,0 +1,24 @@
+on post-fs-data
+    mkdir /data/forge 0711 root root
+
+# Number 5950 belongs to the permission that only the app Code has.
+service forge /system/bin/forge --dir /data/forge
+    class late_start
+    user root
+    group root readproc
+    capabilities CHOWN DAC_OVERRIDE DAC_READ_SEARCH FOWNER FSETID KILL SETGID SETUID SETPCAP SYS_CHROOT SYS_ADMIN
+    socket forge stream 0660 root oem_5950
+    task_profiles ProcessCapacityHigh
+    disabled
+
+on property:sys.boot_completed=1
+    start forge
+    start crew
+
+service crew /system/bin/app_process -Xmx192m /system/bin --nice-name=atlarilic.crew com.expstudio.atlarilic.macros.Crew
+    class late_start
+    user shell
+    group shell input log readproc net_bw_stats
+    seclabel u:r:shell:s0
+    setenv CLASSPATH /system/priv-app/AtlarilicMacros/AtlarilicMacros.apk
+    disabled

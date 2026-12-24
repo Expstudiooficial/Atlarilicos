@@ -6,7 +6,7 @@ license.workspace = true
 
 # Each app ships only the engine it uses.
 [features]
-default = ["shore", "harbor", "reef", "tide", "fathom", "beacon"]
+default = ["shore", "harbor", "reef", "tide", "fathom", "beacon", "macros", "forge"]
 shore = ["dep:shore"]
 harbor = ["dep:harbor", "dep:zipkit"]
 reef = ["dep:reef"]
@@ -14,7 +14,7 @@ tide = ["dep:tide", "dep:harbor"]
 fathom = ["dep:fathom", "dep:beacon"]
 beacon = ["dep:beacon"]
 macros = []
-forge = ["dep:reef"]
+forge = ["dep:forge"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -27,6 +27,7 @@ shore = { path = "../shore", optional = true }
 harbor = { path = "../harbor", optional = true }
 zipkit = { path = "../zipkit", optional = true }
 reef = { path = "../reef", optional = true }
+forge = { path = "../forge", optional = true }
 tide = { path = "../tide", optional = true }
 fathom = { path = "../fathom", optional = true }
 beacon = { path = "../beacon", optional = true }

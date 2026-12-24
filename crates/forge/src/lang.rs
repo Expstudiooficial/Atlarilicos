@@ -38,5 +38,8 @@ pub const LANGS: &[Lang] = &[
     Lang { id: "asm", name: "Assembly", file: "main.S", packages: &["gcc", "musl-dev"], build: &["gcc", "-o", "app", "main.S"], run: APP, probe: "usr/bin/gcc", get: 70, keep: 210, hello: if cfg!(target_arch = "aarch64") { "    .global main\nmain:\n    stp x29, x30, [sp, -16]!\n    adrp x0, text\n    add x0, x0, :lo12:text\n    bl puts\n    mov w0, 0\n    ldp x29, x30, [sp], 16\n    ret\ntext: .asciz \"Hello from ARM\"\n    .section .note.GNU-stack,\"\",%progbits\n" } else { "    .globl main\nmain:\n    sub $8, %rsp\n    lea text(%rip), %rdi\n    call puts@plt\n    xor %eax, %eax\n    add $8, %rsp\n    ret\ntext: .asciz \"Hello from x86\"\n    .section .note.GNU-stack,\"\",@progbits\n" } },
 ];
 /// Extra tools for bigger projects.
-pub const EXTRA: &[(&str, &str, u32)] = &[("make", "Make", 1), ("cmake", "CMake", 65), ("git", "Git", 20)];
+#[derive(Serialize)]
+pub struct Extra { pub id: &'static str, pub name: &'static str, pub package: &'static str, pub keep: u32 }
+const fn x(id: &'static str, name: &'static str, package: &'static str, keep: u32) -> Extra { Extra { id, name, package, keep } }
+pub const EXTRA: &[Extra] = &[x("clang", "Clang", "clang23", 230), x("make", "Make", "make", 1), x("cmake", "CMake", "cmake", 65), x("git", "Git", "git", 20), x("gdb", "GDB debugger", "gdb", 20), x("curl", "curl", "curl", 6), x("ssh", "SSH", "openssh-client-default", 8), x("vim", "Vim", "vim", 40), x("nano", "Nano", "nano", 1), x("tmux", "tmux", "tmux", 2)];
 pub fn find(id: &str) -> Option<&'static Lang> { LANGS.iter().find(|l| l.id == id) }

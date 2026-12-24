@@ -4,4 +4,6 @@
     <exception package="com.expstudio.atlarilic.tide"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
     <exception package="com.expstudio.atlarilic.beacon"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
     <exception package="com.expstudio.atlarilic.fathom"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
+    <exception package="com.expstudio.atlarilic.shore"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
+    <exception package="com.expstudio.atlarilic.macros"><permission name="android.permission.POST_NOTIFICATIONS" fixed="false"/></exception>
 </exceptions>

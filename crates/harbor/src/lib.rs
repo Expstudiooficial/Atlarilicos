@@ -137,6 +137,38 @@ pub fn tree_size(p: &Path) -> (u64, u64) {
     }
     (n, b)
 }
+/// What a storage holds: count and bytes of every kind, the newest files and the biggest ones.
+#[derive(Serialize, Default, Debug)]
+pub struct Overview { pub kinds: BTreeMap<&'static str, (u64, u64)>, pub recent: Vec<Item>, pub big: Vec<Item>, pub files: u64, pub trash: u64, pub free: u64, pub total: u64 }
+pub fn overview(root: &Path) -> Overview {
+    const KEEP: usize = 40;
+    // Only paths and numbers are kept while walking, so a storage with a million files needs no more memory than an empty one.
+    fn keep(l: &mut Vec<(i64, PathBuf)>, k: i64, p: &Path) { if l.len() == KEEP && l.last().is_some_and(|x| x.0 >= k) { return; } let at = l.partition_point(|x| x.0 >= k); l.insert(at, (k, p.into())); l.truncate(KEEP); }
+    let (mut o, mut new, mut big, mut todo) = (Overview::default(), Vec::new(), Vec::new(), vec![(root.to_path_buf(), 0)]);
+    while let Some((d, deep)) = todo.pop() {
+        for e in fs::read_dir(&d).into_iter().flatten().flatten() {
+            let Ok(m) = e.metadata() else { continue }; let (p, n) = (e.path(), e.file_name()); let n = n.to_string_lossy();
+            if m.is_dir() { if n == trash::DIR { o.trash = tree_size(&p).1; } else if !n.starts_with('.') && deep < 40 { todo.push((p, deep + 1)); } continue; }
+            if !m.is_file() || n.starts_with('.') { continue; }
+            let k = o.kinds.entry(kind(&n)).or_default(); k.0 += 1; k.1 += m.len(); o.files += 1;
+            keep(&mut new, m.mtime(), &p); if m.len() > 5 << 20 { keep(&mut big, m.len() as i64, &p); }
+        }
+    }
+    let items = |l: Vec<(i64, PathBuf)>| l.iter().filter_map(|x| Item::of(&x.1).ok()).collect(); o.recent = items(new); o.big = items(big);
+    if let Ok(c) = std::ffi::CString::new(root.as_os_str().as_encoded_bytes()) { let mut s: libc::statvfs = unsafe { std::mem::zeroed() }; // SAFETY: `c` ends with a zero and `s` is ours to fill.
+        if unsafe { libc::statvfs(c.as_ptr(), &mut s) } == 0 { #[allow(clippy::unnecessary_cast)] { o.free = s.f_bavail as u64 * s.f_frsize as u64; o.total = s.f_blocks as u64 * s.f_frsize as u64; } } }
+    o
+}
+/// Every entry of a folder with everything inside counted, biggest first.
+pub fn sizes(dir: &Path) -> io::Result<Vec<Item>> { let mut l = list(dir, &View { hidden: true, ..View::default() })?; for i in l.iter_mut().filter(|i| i.dir && !i.link) { i.size = tree_size(&i.path).1; } l.sort_by_key(|i| std::cmp::Reverse(i.size)); Ok(l) }
+/// Files with exactly the same content, in groups. Only files of equal size are read.
+pub fn same(root: &Path, j: &Job) -> Vec<Vec<Item>> {
+    let mut by: std::collections::HashMap<u64, Vec<PathBuf>> = Default::default(); let mut todo = vec![root.to_path_buf()];
+    while let Some(d) = todo.pop() { for e in fs::read_dir(&d).into_iter().flatten().flatten() { let Ok(m) = e.metadata() else { continue }; if e.file_name().to_string_lossy().starts_with('.') { continue; } if m.is_dir() { todo.push(e.path()); } else if m.is_file() && m.len() > 0 { by.entry(m.len()).or_default().push(e.path()); } } }
+    let mut out = Vec::new(); by.retain(|_, v| v.len() > 1); j.total.store(by.iter().map(|(s, v)| s * v.len() as u64).sum(), Relaxed);
+    for (_, v) in by { let mut g: BTreeMap<String, Vec<Item>> = BTreeMap::new(); for p in v { if j.stop.load(Relaxed) { return out; } if let (Ok(h), Ok(i)) = (sha256(&p, j), Item::of(&p)) { g.entry(h).or_default().push(i); } } out.extend(g.into_values().filter(|g| g.len() > 1)); }
+    out.sort_by_key(|g| std::cmp::Reverse(g[0].size * (g.len() as u64 - 1))); out
+}
 /// Copy one file next to its destination, then swap it in, so a half-copied file never shows up.
 fn copy_file(from: &Path, to: &Path, j: &Job) -> io::Result<()> {
     let (mut r, m) = (File::open(from)?, fs::metadata(from)?);
@@ -276,7 +308,7 @@ fn contains(p: &Path, needle: &[u8]) -> bool {
 
 pub fn sha256(p: &Path, j: &Job) -> io::Result<String> {
     let (mut f, mut h, mut b) = (File::open(p)?, Sha256::new(), vec![0; 1 << 18]);
-    j.total.store(f.metadata()?.len(), Relaxed);
+    if j.total.load(Relaxed) == 0 { j.total.store(f.metadata()?.len(), Relaxed); }
     loop { let n = f.read(&mut b)?; if n == 0 { break; } h.update(&b[..n]); if !j.tick(n as u64) { return Err(io::ErrorKind::Interrupted.into()); } }
     Ok(h.finalize().iter().map(|x| format!("{x:02x}")).collect())
 }
@@ -321,6 +353,12 @@ impl Jobs {
 mod tests {
     use super::*;
     fn tmp(n: &str) -> PathBuf { let p = std::env::temp_dir().join(format!("harbor-{n}-{}", std::process::id())); let _ = fs::remove_dir_all(&p); fs::create_dir_all(&p).unwrap(); fs::canonicalize(p).unwrap() }
+    #[test]
+    fn overviews() {
+        let d = tmp("over"); fs::create_dir_all(d.join("a/b")).unwrap(); fs::write(d.join("a/x.jpg"), "12345").unwrap(); fs::write(d.join("a/b/y.png"), "12345").unwrap(); fs::write(d.join("z.mp3"), "1234567").unwrap(); fs::write(d.join(".no.mp3"), "1").unwrap();
+        let o = overview(&d); assert_eq!((o.kinds["image"], o.kinds["audio"], o.files, o.recent.len(), o.big.len()), ((2, 10), (1, 7), 3, 3, 0)); assert!(o.total >= o.free && o.total > 0);
+        let s = sizes(&d).unwrap(); assert_eq!((s[0].name.as_str(), s[0].size), ("a", 10)); let g = same(&d, &Job::default()); assert_eq!((g.len(), g[0].len()), (1, 2));
+    }
     #[test]
     fn listing_and_names() {
         let d = tmp("ls");

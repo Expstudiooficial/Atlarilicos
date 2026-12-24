@@ -1,15 +1,19 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 //! Atlarilic OS on a PC: installs and starts the phone in a window.
 mod engine;
+mod host;
 #[cfg(windows)]
 mod window;
 
 #[cfg(windows)]
-fn main() { window::run() }
+fn main() { if std::env::args().any(|a| a == "--prepare") { host::prepare() } else { window::run() } }
 
 #[cfg(not(windows))]
 fn main() {
-    let a: Vec<String> = std::env::args().skip(1).collect(); let h = engine::Home::find(); let ui = engine::Ui::default();
+    let mut a: Vec<String> = std::env::args().skip(1).collect(); let h = engine::Home::find(); let ui = engine::Ui::default(); if a.first().is_some_and(|x| x == "--prepare") { return host::prepare(); }
+    // After an update the phone starts with the same options as before.
+    let opts = h.0.join("options.txt"); if a.first().is_some_and(|x| x == "--updated") { a = std::fs::read_to_string(&opts).unwrap_or_default().lines().map(String::from).collect(); } else { let _ = std::fs::create_dir_all(&h.0).and_then(|_| std::fs::write(&opts, a.join("\n"))); }
+    host::tidy(&h); if let Err(e) = h.settle() { eprintln!("{e}"); }
     if a.first().is_some_and(|x| x == "--remove") { if let Err(e) = h.forget() { eprintln!("{e}"); } return; }
     if !h.ready() {
         eprintln!("This downloads parts from Google. By going on you accept the Android SDK licence: https://developer.android.com/studio/terms\nPress Enter to accept, or Ctrl+C to stop."); let _ = std::io::stdin().read_line(&mut String::new());
@@ -18,5 +22,6 @@ fn main() {
         if let Err(e) = h.install(&ui, me.as_deref()) { eprintln!("\n{e}"); std::process::exit(1); }
     }
     let slow = h.slow(); if let Some(w) = &slow { eprintln!("\nThis computer will run it slowly: {w}"); }
-    match h.start(slow.is_none(), &a).and_then(|mut c| c.wait()) { Ok(s) if s.success() => {} Ok(_) => { eprintln!("{}", h.complaint()); std::process::exit(1) } Err(e) => { eprintln!("{e}"); std::process::exit(1) } }
+    let host = match host::Host::open(&h) { Ok(x) => x, Err(e) => { eprintln!("{e}"); std::process::exit(1) } };
+    match h.start(slow.is_none(), (host.port, &host.token), &a).and_then(|mut c| host.stay(&mut c)) { _ if host.restarting() => {} Ok(s) if s.success() => {} Ok(_) => { eprintln!("{}", h.complaint()); std::process::exit(1) } Err(e) => { eprintln!("{e}"); std::process::exit(1) } }
 }

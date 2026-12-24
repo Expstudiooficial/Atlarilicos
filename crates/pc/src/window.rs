@@ -1,5 +1,5 @@
 //! The program's one window. Shapes are drawn here with smooth edges; Windows draws the text.
-use crate::engine::{Home, Ui, VERSION};
+use crate::{engine::{Home, Ui, VERSION}, host};
 use std::{cell::RefCell, ptr::{null, null_mut}, sync::{Arc, Mutex}, time::{Duration, Instant}};
 use windows_sys::{core::w, Win32::{Foundation::*, Graphics::Gdi::*, System::LibraryLoader::GetModuleHandleW, UI::{HiDpi::*, Input::KeyboardAndMouse::*, Shell::ShellExecuteW, WindowsAndMessaging::*}}};
 
@@ -78,12 +78,15 @@ unsafe fn paint(h: HWND, a: &App) { unsafe {
 /// Installs if needed, then starts. Runs beside the window.
 fn work(page: Arc<Mutex<Page>>, ui: Ui, anyway: bool, window: isize) {
     std::thread::spawn(move || {
-        let set = |p: Page| *page.lock().unwrap() = p; let home = Home::find();
+        let set = |p: Page| *page.lock().unwrap() = p; let home = Home::find(); host::tidy(&home); if let Err(e) = home.settle() { return set(Page::Failed(format!("The new version could not be put in place: {e}"))); }
         if !home.ready() { set(Page::Work); ui.stop.store(false, std::sync::atomic::Ordering::Relaxed); let me = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())); if let Err(e) = home.install(&ui, me.as_deref()) { return set(if e.to_string() == "Stopped" { Page::Welcome } else { Page::Failed(e.to_string()) }); } }
         set(Page::Starting); let slow = home.slow(); if let (Some(w), false) = (&slow, anyway) { return set(Page::Slow(w.clone())); }
-        match home.start(slow.is_none(), &[]) { Err(e) => set(Page::Failed(e.to_string())), Ok(mut c) => {
+        let host = match host::Host::open(&home) { Ok(x) => x, Err(e) => return set(Page::Failed(e.to_string())) };
+        match home.start(slow.is_none(), (host.port, &host.token), &[]) { Err(e) => set(Page::Failed(e.to_string())), Ok(mut c) => {
             for _ in 0..80 { std::thread::sleep(Duration::from_millis(250)); if let Ok(Some(s)) = c.try_wait() { if s.success() { break; } let w = home.complaint(); return set(Page::Failed(if w.is_empty() { "The emulator closed by itself. Update your graphics driver, then try again.".into() } else { w })); } }
-            // SAFETY: only posts a message to our own window.
+            // This program stays, unseen, while the phone runs: it gets updates for it.
+            // SAFETY: only posts messages to our own window.
+            unsafe { PostMessageW(window as HWND, WM_APP, 0, 0); } let r = host.stay(&mut c); if let Err(e) = r { unsafe { PostMessageW(window as HWND, WM_APP + 1, 0, 0); } return set(Page::Failed(format!("The new version could not be started: {e}"))); }
             unsafe { PostMessageW(window as HWND, WM_CLOSE, 0, 0); } } }
     });
 }
@@ -101,6 +104,8 @@ unsafe extern "system" fn handle(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRE
     match m {
         WM_PAINT => { APP.with_borrow(|a| if let Some(a) = a { paint(h, a) } else { ValidateRect(h, null()); }); 0 }
         WM_ERASEBKGND => 1,
+        WM_APP => { KillTimer(h, 1); ShowWindow(h, SW_HIDE); 0 }
+        x if x == WM_APP + 1 => { SetTimer(h, 1, 33, None); ShowWindow(h, SW_SHOW); 0 }
         WM_TIMER => { InvalidateRect(h, null(), 0); 0 }
         WM_MOUSEMOVE | WM_LBUTTONUP => {
             let hit = APP.with_borrow_mut(|a| { let a = a.as_mut()?; let (x, y) = ((lp & 0xffff) as i16 as f32 / a.scale, (lp >> 16 & 0xffff) as i16 as f32 / a.scale); let n = a.page.lock().unwrap().buttons().len(); a.hover = spots(n).iter().position(|r| x >= r.0 && x < r.0 + r.2 && y >= r.1 && y < r.1 + r.3); a.hover });
@@ -121,7 +126,7 @@ pub fn run() {
         let font = |px: f32, weight: u32| CreateFontW(-(px * scale) as i32, 0, 0, 0, weight as i32, 0, 0, 0, DEFAULT_CHARSET as _, OUT_DEFAULT_PRECIS as _, CLIP_DEFAULT_PRECIS as _, CLEARTYPE_QUALITY as _, 0, w!("Segoe UI"));
         let page = Arc::new(Mutex::new(Page::Welcome)); let ui = Ui::default();
         APP.set(Some(App { page: page.clone(), ui: ui.clone(), hover: None, focus: 0, born: Instant::now(), scale, fonts: [font(30.0, FW_BOLD), font(18.0, FW_SEMIBOLD), font(14.0, FW_NORMAL), font(15.0, FW_SEMIBOLD)] }));
-        if Home::find().ready() { work(page, ui, false, win as isize); }
+        if Home::find().installed() { work(page, ui, false, win as isize); }
         SetTimer(win, 1, 33, None); ShowWindow(win, SW_SHOW); let mut m: MSG = std::mem::zeroed(); while GetMessageW(&mut m, null_mut(), 0, 0) > 0 { TranslateMessage(&m); DispatchMessageW(&m); }
     }
 }

@@ -1,0 +1,185 @@
+group	title	kind	space	key	default	options	note	words
+Screen	Turn the screen off after	timeout	system	screen_off_timeout	60000	15000=15 seconds,30000=30 seconds,60000=1 minute,120000=2 minutes,300000=5 minutes,600000=10 minutes,1800000=30 minutes,3600000=1 hour,10800000=3 hours,2147483647=Never, stay on forever		sleep idle lock timeout always on
+Screen	Adjust brightness by itself	bool	system	screen_brightness_mode	0			auto light
+Screen	Brightness	int	system	screen_brightness	102	1..255		light
+Screen	Turn the picture when the phone turns	bool	system	accelerometer_rotation	1			auto rotate landscape
+Screen	Dark theme	night					Pearl follows it when its theme is set to match the phone	night black
+Screen	Night light	bool	secure	night_display_activated	0			blue light warm sleep
+Screen	Night light warmth	int	secure	night_display_color_temperature	2850	2596..4082	Lower is warmer	kelvin
+Screen	Night light schedule	pick	secure	night_display_auto_mode	0	0=Never,1=At set times,2=Sunset to sunrise		
+Screen	Extra dim	bool	secure	reduce_bright_colors_activated	0		Darker than the lowest brightness	night
+Screen	Extra dim strength	int	secure	reduce_bright_colors_level	80	0..100		
+Screen	Text size	pick	system	font_scale	1.0	0.85=Small,1.0=Normal,1.15=Large,1.3=Larger,1.5=Very large,1.8=Huge,2.0=Largest		font
+Screen	Bolder text everywhere	int	secure	font_weight_adjustment	0	0..300	0 is normal, 300 is bold	font weight
+Screen	Colours	pick	system	display_color_mode	0	0=Natural,1=Boosted,2=Saturated,3=Adaptive		vivid
+Screen	Highest refresh rate	pick	system	peak_refresh_rate	60.0	60.0=60 times a second,90.0=90,120.0=120,144.0=144,Infinity=As high as the screen can	Higher is smoother and uses more battery	hz smooth fps
+Screen	Lowest refresh rate	pick	system	min_refresh_rate	0.0	0.0=Let Android choose,60.0=60 times a second,90.0=90,120.0=120		hz fps
+Screen	Screen always shows the time	bool	secure	doze_always_on	0		Uses more battery. On OLED screens it can burn in over the years	aod always on display
+Screen	Wake for new notifications	bool	secure	doze_enabled	1			ambient
+Screen	Check the phone by picking it up	bool	secure	doze_pulse_on_pick_up	1			lift wake
+Screen	Check the phone by tapping it	bool	secure	doze_tap_gesture	1			wake
+Screen	Tap twice to wake	bool	secure	double_tap_to_wake	1			
+Screen	Screen saver	bool	secure	screensaver_enabled	1			dream
+Screen	Screen saver while charging	bool	secure	screensaver_activate_on_sleep	0			
+Screen	Screen saver in a dock	bool	secure	screensaver_activate_on_dock	1			
+Screen	Keep the screen on while charging	pick	global	stay_on_while_plugged_in	0	0=No,7=Yes,1=Only with a mains charger,2=Only with USB,4=Only without a cable		stay awake
+Screen	Blur behind panels	flip	global	disable_window_blurs	0		Off makes slow phones faster	transparency
+Screen	Battery percentage in the status bar	bool	system	status_bar_show_battery_percent	0			
+Screen	Seconds on the clock	bool	secure	clock_seconds	0		Uses a little more battery	
+Screen	Wallpaper	page		android.settings.WALLPAPER_SETTINGS				
+Screen	Screen saver choices	page		android.settings.DREAM_SETTINGS				
+Lock screen	Lock after the screen goes off	pick	secure	lock_screen_lock_after_timeout	5000	0=At once,5000=5 seconds,15000=15 seconds,30000=30 seconds,60000=1 minute,300000=5 minutes,1800000=30 minutes		
+Lock screen	Notifications on the lock screen	bool	secure	lock_screen_show_notifications	1			privacy
+Lock screen	Show what they say while locked	bool	secure	lock_screen_allow_private_notifications	1		Off hides the text until you unlock	privacy sensitive
+Lock screen	Home controls while locked	bool	secure	lockscreen_show_controls	0			smart home
+Lock screen	Wallet button while locked	bool	secure	lockscreen_show_wallet	0			cards pay
+Lock screen	QR scanner button while locked	bool	secure	lock_screen_show_qr_code_scanner	0			
+Lock screen	Large clock on the lock screen	bool	secure	lockscreen_use_double_line_clock	1			
+Lock screen	Lock sounds	bool	system	lockscreen_sounds_enabled	1			
+Lock screen	PIN, pattern or password	page		android.app.action.SET_NEW_PASSWORD				
+Lock screen	Fingerprint	page		android.settings.FINGERPRINT_SETTINGS				
+Lock screen	Lock screen in Android's settings	page		android.settings.LOCK_SCREEN_SETTINGS				
+Sound and vibration	volumes	part		volumes				
+Sound and vibration	Tap sounds	bool	system	sound_effects_enabled	1			touch click
+Sound and vibration	Dial pad sounds	bool	system	dtmf_tone	1			
+Sound and vibration	Charging sounds	bool	secure	charging_sounds_enabled	1			
+Sound and vibration	Vibrate when charging starts	bool	secure	charging_vibration_enabled	1			
+Sound and vibration	Vibrate on touch	bool	system	haptic_feedback_enabled	1			haptics
+Sound and vibration	Touch vibration strength	pick	system	haptic_feedback_intensity	2	0=Off,1=Light,2=Medium,3=Strong		haptics
+Sound and vibration	Ring vibration strength	pick	system	ring_vibration_intensity	2	0=Off,1=Light,2=Medium,3=Strong		
+Sound and vibration	Notification vibration strength	pick	system	notification_vibration_intensity	2	0=Off,1=Light,2=Medium,3=Strong		
+Sound and vibration	Media vibration strength	pick	system	media_vibration_intensity	2	0=Off,1=Light,2=Medium,3=Strong		
+Sound and vibration	Alarm vibration strength	pick	system	alarm_vibration_intensity	2	0=Off,1=Light,2=Medium,3=Strong		
+Sound and vibration	Vibrate while ringing	bool	system	vibrate_when_ringing	0			
+Sound and vibration	Same sound in both ears	bool	system	master_mono	0		For one-sided hearing or one earbud	mono
+Sound and vibration	Power and volume up together	pick	secure	volume_hush_gesture	0	0=Do nothing,1=Vibrate,2=Silence		mute
+Sound and vibration	Sound	page		android.settings.SOUND_SETTINGS				
+Sound and vibration	Ringtone and alarm sounds	page		android.settings.ACTION_OTHER_SOUND_SETTINGS				
+Sound and vibration	Captions	page		android.settings.CAPTIONING_SETTINGS				
+Notifications	Notifications pop up on screen	bool	global	heads_up_notifications_enabled	1			banner heads up
+Notifications	Bubbles	bool	secure	notification_bubbles	1		Chats that float over other apps	chat
+Notifications	Keep a history of notifications	bool	secure	notification_history_enabled	0			log deleted
+Notifications	Dots on app icons	bool	secure	notification_badging	1			badge
+Notifications	Offer to snooze	bool	secure	show_notification_snooze	0			
+Notifications	Quieter after many in a row	bool	system	notification_cooldown_enabled	1			cooldown spam
+Notifications	Flash the camera light	bool	system	camera_flash_notification	0			
+Notifications	Flash the screen	bool	system	screen_flash_notification	0			
+Notifications	Do not disturb	page		android.settings.ZEN_MODE_SETTINGS				
+Notifications	Notifications, app by app	page		android.settings.ALL_APPS_NOTIFICATION_SETTINGS				
+Notifications	Notification history	page		android.settings.NOTIFICATION_HISTORY				
+Notifications	Apps that can read notifications	page		android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS				
+Internet and devices	Wi-Fi and mobile data	page		android.settings.panel.action.INTERNET_CONNECTIVITY				
+Internet and devices	Bluetooth	page		android.settings.BLUETOOTH_SETTINGS				
+Internet and devices	Aeroplane mode	page		android.settings.AIRPLANE_MODE_SETTINGS				
+Internet and devices	Hotspot and tethering	page		android.settings.TETHER_SETTINGS				
+Internet and devices	VPN	page		android.settings.VPN_SETTINGS				
+Internet and devices	Data use	page		android.settings.MOBILE_DATA_USAGE				
+Internet and devices	SIM cards	page		android.settings.MOBILE_NETWORK_LIST				
+Internet and devices	NFC	page		android.settings.NFC_SETTINGS				
+Internet and devices	Private DNS	pick	global	private_dns_mode	opportunistic	off=Off,opportunistic=When the network offers it,hostname=Always the server below	Hides which sites you look up from the network	adblock ads
+Internet and devices	Private DNS server	text	global	private_dns_specifier			For example one.one.one.one, or dns.adguard.com to block ads	adblock ads
+Internet and devices	Keep mobile data ready while on Wi-Fi	bool	global	mobile_data_always_on	1		Switches faster and uses more battery	
+Internet and devices	Use mobile data abroad	bool	global	data_roaming	0		Can be expensive	roaming
+Internet and devices	Turn Wi-Fi on near known networks	bool	global	wifi_wakeup_enabled	0			
+Internet and devices	Tell me about open Wi-Fi networks	bool	global	wifi_networks_available_notification_on	1			
+Internet and devices	Slow down Wi-Fi scans by apps	bool	global	wifi_scan_throttle_enabled	1			
+Internet and devices	Look for Wi-Fi even when it is off	bool	global	wifi_scan_always_enabled	0		Helps with location	
+Internet and devices	Look for Bluetooth even when it is off	bool	global	ble_scan_always_enabled	0		Helps with location	
+Internet and devices	Check for sign-in pages	pick	global	captive_portal_mode	1	0=Never,1=Ask me,2=Leave the network		hotel login
+Internet and devices	Proxy	text	global	http_proxy			Like 192.168.1.5:8080. Leave empty for none	
+Battery and background	keep	part		keep				
+Battery and background	Battery saver	bool	global	low_power	0			power
+Battery and background	Battery saver starts at (%)	int	global	low_power_trigger_level	0	0..75	0 is never	
+Battery and background	Battery saver ends when charged	bool	global	low_power_sticky_auto_disable_enabled	1			
+Battery and background	Adaptive battery	bool	global	adaptive_battery_management_enabled	1		Slows down apps you rarely open	
+Battery and background	Put unused apps to sleep	bool	global	app_standby_enabled	1			standby
+Battery and background	Battery use	page		android.intent.action.POWER_USAGE_SUMMARY				
+Battery and background	Apps that ignore battery saving	page		android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS				
+Speed	speed	part		speed				
+Speed	Opening and closing windows	pick	global	window_animation_scale	1.0	0.0=No animation,0.25=Very fast,0.5=Fast,0.75=A bit faster,1.0=Normal,1.5=Slow,2.0=Slower		animation
+Speed	Moving between screens	pick	global	transition_animation_scale	1.0	0.0=No animation,0.25=Very fast,0.5=Fast,0.75=A bit faster,1.0=Normal,1.5=Slow,2.0=Slower		animation
+Speed	Animations inside apps	pick	global	animator_duration_scale	1.0	0.0=None,0.25=Very fast,0.5=Fast,0.75=A bit faster,1.0=Normal,1.5=Slow,2.0=Slower		
+Speed	Freeze apps you are not using	pick	global	cached_apps_freezer	device_default	device_default=Let Android choose,enabled=Always,disabled=Never	Saves processor time. Works after a restart	cache
+Speed	Forget screens as soon as you leave	bool	global	always_finish_activities	0		Saves memory, but apps start over each time	
+Speed	Limit programs that apps start	bool	global	settings_enable_monitor_phantom_procs	1		Off lets terminals such as PyCmd run many at once	phantom pycmd termux
+Windows and gestures	Floating windows	bool	global	enable_freeform_support	1		Works after a restart	multitasking freeform
+Windows and gestures	Let every app change size	bool	global	force_resizable_activities	1			split screen
+Windows and gestures	Split screen even for apps that say no	bool	global	enable_non_resizable_multi_window	1			
+Windows and gestures	Desktop on a second screen	bool	global	force_desktop_mode_on_external_displays	0		Works after a restart	monitor hdmi dex
+Windows and gestures	One-handed mode	bool	secure	one_handed_mode_enabled	0			reach
+Windows and gestures	Swipe down for notifications in one-handed mode	bool	secure	swipe_bottom_to_notification_enabled	0			
+Windows and gestures	Back gesture width, left	pick	secure	back_gesture_inset_scale_left	1.0	0.0=Off,0.6=Narrow,1.0=Normal,1.3=Wide		navigation
+Windows and gestures	Back gesture width, right	pick	secure	back_gesture_inset_scale_right	1.0	0.0=Off,0.6=Narrow,1.0=Normal,1.3=Wide		navigation
+Windows and gestures	Hold the power button for	pick	global	power_button_long_press	1	1=Power menu,5=Assistant		
+Windows and gestures	Power and volume up for	pick	global	key_chord_power_volume_up	2	0=Nothing,1=Mute,2=Power menu		
+Windows and gestures	Press power twice for the camera	flip	secure	camera_double_tap_power_gesture_disabled	0			
+Windows and gestures	Press power five times for help	bool	secure	emergency_gesture_enabled	1			sos
+Windows and gestures	Buttons or gestures	page		com.android.settings.GESTURE_NAVIGATION_SETTINGS				
+Keyboard and pointer	Show the on-screen keyboard with a real one	bool	secure	show_ime_with_hard_keyboard	0			
+Keyboard and pointer	Capital letters by themselves	bool	system	auto_caps	1			
+Keyboard and pointer	Full stop after two spaces	bool	system	auto_punctuate	1			
+Keyboard and pointer	Show passwords while typing	bool	system	show_password	1			
+Keyboard and pointer	Spell checker	bool	secure	spell_checker_enabled	1			
+Keyboard and pointer	Keys repeat after (ms)	int	secure	key_repeat_timeout	400	150..1500		
+Keyboard and pointer	Keys repeat every (ms)	int	secure	key_repeat_delay	50	15..300		
+Keyboard and pointer	Sticky keys	bool	secure	accessibility_sticky_keys	0		Press Shift, then the letter	
+Keyboard and pointer	Ignore repeated presses (ms)	int	secure	accessibility_bounce_keys	0	0..1000		bounce
+Keyboard and pointer	Press keys longer (ms)	int	secure	accessibility_slow_keys	0	0..1000		slow
+Keyboard and pointer	Move the pointer with number keys	bool	secure	accessibility_mouse_keys_enabled	0			mouse
+Keyboard and pointer	Pointer speed	int	system	pointer_speed	0	-7..7		mouse
+Keyboard and pointer	Large pointer	bool	secure	accessibility_large_pointer_icon	0			mouse cursor
+Keyboard and pointer	Swap mouse buttons	bool	system	mouse_swap_primary_button	0			left handed
+Keyboard and pointer	Turn the mouse wheel around	bool	system	mouse_reverse_vertical_scrolling	0			scroll
+Keyboard and pointer	Touchpad speed	int	system	touchpad_pointer_speed	0	-7..7		
+Keyboard and pointer	Tap the touchpad to click	bool	system	touchpad_tap_to_click	1			
+Keyboard and pointer	Natural scrolling on the touchpad	bool	system	touchpad_natural_scrolling	1			
+Keyboard and pointer	On-screen keyboards	page		android.settings.INPUT_METHOD_SETTINGS				
+Keyboard and pointer	Real keyboard	page		android.settings.HARD_KEYBOARD_SETTINGS				
+Keyboard and pointer	My own words	page		android.settings.USER_DICTIONARY_SETTINGS				
+Seeing, hearing and touch	High contrast text	bool	secure	high_text_contrast_enabled	0			accessibility
+Seeing, hearing and touch	Turn colours around	bool	secure	accessibility_display_inversion_enabled	0			invert
+Seeing, hearing and touch	Correct colours	bool	secure	accessibility_display_daltonizer_enabled	0			colour blind
+Seeing, hearing and touch	Correct colours for	pick	secure	accessibility_display_daltonizer	12	11=Red-weak eyes,12=Green-weak eyes,13=Blue-weak eyes,0=Grey only		colour blind
+Seeing, hearing and touch	Click when the pointer rests	bool	secure	accessibility_autoclick_enabled	0			dwell
+Seeing, hearing and touch	Hold for a long press	pick	secure	long_press_timeout	400	250=Very short,400=Short,1000=Medium,1500=Long		
+Seeing, hearing and touch	Time to act on a message	pick	secure	accessibility_interactive_ui_timeout_ms	0	0=Normal,10000=10 seconds,30000=30 seconds,60000=1 minute,120000=2 minutes		
+Seeing, hearing and touch	All accessibility settings	page		android.settings.ACCESSIBILITY_SETTINGS				
+Seeing, hearing and touch	Text to speech	page		com.android.settings.TTS_SETTINGS				
+Privacy and security	Location	pick	secure	location_mode	3	0=Off,3=On		gps
+Privacy and security	Tell me when an app reads what I copied	bool	secure	clipboard_show_access_notifications	1			clipboard
+Privacy and security	Scan apps installed from a computer	bool	global	verifier_verify_adb_installs	1			adb
+Privacy and security	Permissions, app by app	page		android.intent.action.MANAGE_PERMISSIONS				
+Privacy and security	What used the camera, microphone and location	page		android.intent.action.REVIEW_PERMISSION_USAGE				
+Privacy and security	Privacy	page		android.settings.PRIVACY_SETTINGS				
+Privacy and security	Security	page		android.settings.SECURITY_SETTINGS				
+Privacy and security	Apps that may install apps	page		android.settings.MANAGE_UNKNOWN_APP_SOURCES				
+Privacy and security	Apps that may draw over others	page		android.settings.action.MANAGE_OVERLAY_PERMISSION				
+Privacy and security	Apps that see all files	page		android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION				
+Privacy and security	Apps that see what I use	page		android.settings.USAGE_ACCESS_SETTINGS				
+Date and language	Set the time by itself	bool	global	auto_time	1			clock
+Date and language	Set the time zone by itself	bool	global	auto_time_zone	1			
+Date and language	Clock	pick	system	time_12_24	24	24=24 hours,12=12 hours		
+Date and language	Date and time	page		android.settings.DATE_SETTINGS				
+Date and language	Languages	page		android.settings.LOCALE_SETTINGS				
+Date and language	Units, first day of the week and temperature	page		android.settings.REGIONAL_PREFERENCES_SETTINGS				
+Apps and accounts	All apps	page		android.settings.MANAGE_ALL_APPLICATIONS_SETTINGS				
+Apps and accounts	Default apps	page		android.settings.MANAGE_DEFAULT_APPS_SETTINGS				
+Apps and accounts	Links that open in apps	page		android.settings.MANAGE_DOMAIN_URLS				
+Apps and accounts	Accounts	page		android.settings.SYNC_SETTINGS				
+Apps and accounts	Storage	page		android.settings.INTERNAL_STORAGE_SETTINGS				
+Apps and accounts	Printing	page		android.settings.ACTION_PRINT_SETTINGS				
+Apps and accounts	People who use this phone	page		android.settings.USER_SETTINGS				
+Apps and accounts	Emergency information	page		android.settings.EDIT_EMERGENCY_INFO				
+For developers	debug	part		debug				
+For developers	Developer options	bool	global	development_settings_enabled	0			
+For developers	USB debugging	bool	global	adb_enabled	0		Lets a computer you approve control the phone. Turn it off when you are done	adb
+For developers	Wireless debugging	bool	global	adb_wifi_enabled	0		The same over Wi-Fi	adb
+For developers	Show where I touch	bool	system	show_touches	0			
+For developers	Show touch positions	bool	system	pointer_location	0			
+For developers	Show every crash	bool	global	show_first_crash_dialog_dev_option	0			
+For developers	Show when an app in the background hangs	bool	secure	anr_show_background	0			
+For developers	Hide all error messages	bool	global	hide_error_dialogs	0			
+For developers	Bug report in the power menu	bool	secure	bugreport_in_power_menu	0			
+For developers	All developer options	page		android.settings.APPLICATION_DEVELOPMENT_SETTINGS				
+For developers	Memory use	page		android.settings.APP_MEMORY_USAGE				
+For developers	About this phone	page		android.settings.DEVICE_INFO_SETTINGS				

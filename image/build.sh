@@ -56,7 +56,7 @@ emoji=$cache/emoji-$(sha256sum "$ROOT/image/emoji.py" | cut -c1-8)-${sum:0:8}.tt
 put 644 system_file "$emoji" "$S/fonts/NotoColorEmoji.ttf"
 
 say "Adding Atlarilic"
-for a in shore reef tide harbor beacon fathom; do
+for a in shore reef tide harbor beacon fathom macros forge; do
   apk=out/apks/$a-$lib.apk; [ -f "$apk" ] || { echo "Missing $apk: run tools/apps.sh first"; exit 1; }
   d=$S/priv-app/Atlarilic${a^}; put 644 system_file "$apk" "$d/Atlarilic${a^}.apk"; dirs "$d"
 done
@@ -64,8 +64,9 @@ d=$S/product/app/PyCmd; put 644 system_file "$work/pycmd/PyCmd.apk" "$d/PyCmd.ap
 case $lib in arm64-v8a) short=arm64;; *) short=$lib;; esac
 for f in "$work/pycmd/lib/$lib"/*; do put 755 system_file "$f" "$d/lib/$short/$(basename "$f")"; done; dirs "$d"
 put 755 keel_exec "target/$target/release/keel" "$S/bin/keel" 2000
+put 755 forge_exec "target/$target/release/forge" "$S/bin/forge" 2000
 put 755 atlarilic_setup_exec image/files/atlarilic-setup "$S/bin/atlarilic-setup" 2000
-put 644 system_file image/files/keel.rc "$S/etc/init/keel.rc"
+for f in keel forge; do put 644 system_file image/files/$f.rc "$S/etc/init/$f.rc"; done
 put 644 system_file image/files/permissions.xml "$S/etc/permissions/atlarilic.xml"
 put 644 system_file image/files/default-permissions.xml "$S/etc/default-permissions/atlarilic.xml"
 put 644 system_file image/files/started.xml "$S/etc/sysconfig/atlarilic.xml"
@@ -83,8 +84,12 @@ if [ -n "$gapps" ]; then
 fi
 
 say "Security policy"
-P=$S/etc/selinux; cat image/files/keel.cil >> "$P/plat_sepolicy.cil"
-printf '%s\n' '/system/bin/keel	u:object_r:keel_exec:s0' '/system/bin/atlarilic-setup	u:object_r:atlarilic_setup_exec:s0' '/data/keel(/.*)?	u:object_r:keel_data_file:s0' '/data/keel/ask(/.*)?	u:object_r:keel_ask_file:s0' >> "$P/plat_file_contexts"
+P=$S/etc/selinux; cat image/files/keel.cil image/files/forge.cil >> "$P/plat_sepolicy.cil"
+# For finding missing rules while developing: names of domains that may break them. Never set this for a release.
+[ -z "${ATLARILIC_LEARN:-}" ] || for d in $ATLARILIC_LEARN; do echo "(typepermissive $d)" >> "$P/plat_sepolicy.cil"; done
+printf '%s\n' '/system/bin/keel	u:object_r:keel_exec:s0' '/system/bin/atlarilic-setup	u:object_r:atlarilic_setup_exec:s0' '/data/keel(/.*)?	u:object_r:keel_data_file:s0' '/data/keel/ask(/.*)?	u:object_r:keel_ask_file:s0' '/system/bin/forge	u:object_r:forge_exec:s0' '/data/forge(/.*)?	u:object_r:forge_data_file:s0' '/dev/socket/forge	u:object_r:forge_socket:s0' >> "$P/plat_file_contexts"
+# Every app may ask which version this is. The word for talking to the PC program is for the system only.
+printf '%s\n' 'ro.atlarilic.	u:object_r:build_prop:s0 prefix string' 'ro.boot.atlarilic	u:object_r:default_prop:s0 exact string' >> "$P/plat_property_contexts"
 map=$(ls "$P/mapping" | grep -E '^[0-9.]+\.cil$' | sort -V | tail -1)
 # A new fingerprint makes the phone rebuild its policy instead of using the vendor's ready-made one.
 cat "$P/plat_sepolicy.cil" "$P/mapping/$map" | sha256sum | cut -d' ' -f1 > "$work/sum"; put 644 system_file "$work/sum" "$P/plat_sepolicy_and_mapping.sha256"
@@ -101,7 +106,9 @@ sed -i "s/^ro.build.display.id=.*/ro.build.display.id=Atlarilic OS $VERSION/" "$
 cat >> "$B" <<P
 
 # Atlarilic OS
+ro.atlarilic.name=Atlarilic OS
 ro.atlarilic.version=$VERSION
+ro.atlarilic.forge=1
 ro.config.wallpaper=/system/product/media/wallpaper.png
 P
 # PCs without virtual machine support start slowly. Give them time instead of restarting halfway.

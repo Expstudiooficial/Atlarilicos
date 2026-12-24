@@ -19,7 +19,7 @@ fun count(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one
 /** Base screen: Pearl window, a scrolling column, and a back stack of pages inside one activity. */
 abstract class Screen : Activity() {
     class Page(val title: String, val build: Col.() -> Unit) { var scroll = 0 }
-    protected val stack = ArrayList<Page>()
+    val stack = ArrayList<Page>()
     private lateinit var root: FrameLayout
     private var scroller: ScrollView? = null
     private var loaded = 0

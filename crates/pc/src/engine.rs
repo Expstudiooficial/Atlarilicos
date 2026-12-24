@@ -5,11 +5,11 @@ use std::{fs::{self, File}, io::{self, Read}, path::{Path, PathBuf}, process::{C
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const GOOGLE: &str = "https://dl.google.com/android/repository/";
-const RELEASE: &str = match option_env!("ATLARILIC_RELEASE_URL") { Some(u) => u, None => "https://github.com/expstudiooficial/Atlarilic-OS/releases/download/v1.0/" };
+const RELEASE: &str = match option_env!("ATLARILIC_RELEASE_URL") { Some(u) => u, None => "https://github.com/Expstudiooficial/Atlarilicos/releases/latest/download/" };
 /// Set when the program is built for a release, so it accepts only that exact system.
 const IMAGE_SHA256: Option<&str> = option_env!("ATLARILIC_IMAGE_SHA256");
 const IMAGE_SIZE: Option<&str> = option_env!("ATLARILIC_IMAGE_SIZE");
-const IMAGE: &str = "atlarilic-1.0.0-x86_64.img";
+const IMAGE: &str = concat!("atlarilic-", env!("CARGO_PKG_VERSION"), "-x86_64.img");
 
 struct Part { name: &'static str, file: &'static str, url: &'static str, sum: &'static str, size: u64 }
 #[cfg(windows)]
@@ -26,31 +26,31 @@ pub struct View { pub line: String, pub detail: String, pub part: f32 }
 #[derive(Clone, Default)]
 pub struct Ui { pub view: Arc<Mutex<View>>, pub stop: Arc<AtomicBool> }
 impl Ui {
-    fn say(&self, line: &str) { let mut v = self.view.lock().unwrap(); v.line = line.into(); v.detail.clear(); v.part = 0.0; }
+    pub fn say(&self, line: &str) { let mut v = self.view.lock().unwrap(); v.line = line.into(); v.detail.clear(); v.part = 0.0; }
     fn step(&self, done: u64, all: u64, detail: String) -> io::Result<()> { let mut v = self.view.lock().unwrap(); v.part = done as f32 / all.max(1) as f32; v.detail = detail; if self.stop.load(Relaxed) { Err(fail("Stopped")) } else { Ok(()) } }
 }
-fn fail(m: impl Into<String>) -> io::Error { io::Error::other(m.into()) }
+pub fn fail(m: impl Into<String>) -> io::Error { io::Error::other(m.into()) }
 fn size(b: u64) -> String { if b >= 1 << 30 { format!("{:.1} GB", b as f64 / (1u64 << 30) as f64) } else { format!("{} MB", b >> 20) } }
 
 /// A program that comes with the computer, without opening a console window.
-fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
+pub fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut c = Command::new(program); c.stdin(Stdio::null());
     #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
     c
 }
 /// Windows 10 and 11 include curl and tar. Full paths, so a file next to this program cannot take their place.
-fn own(name: &str) -> PathBuf {
+pub fn own(name: &str) -> PathBuf {
     #[cfg(windows)] { PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())).join("System32").join(format!("{name}.exe")) }
     #[cfg(not(windows))] { PathBuf::from(name) }
 }
-enum Sum { One(&'static str), Two(&'static str) }
+pub enum Sum<'a> { One(&'a str), Two(&'a str) }
 fn check(p: &Path, want: &Sum, ui: &Ui) -> io::Result<bool> {
     let (mut f, all, mut b, mut n) = (File::open(p)?, fs::metadata(p)?.len(), vec![0u8; 1 << 20], 0); let (mut a, mut c) = (sha1::Sha1::new(), sha2::Sha256::new());
     loop { let k = f.read(&mut b)?; if k == 0 { break; } match want { Sum::One(_) => a.update(&b[..k]), Sum::Two(_) => c.update(&b[..k]) } n += k as u64; ui.step(n, all, "Checking the download".into())?; }
     let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
     Ok(match want { Sum::One(w) => hex(&a.finalize()) == *w, Sum::Two(w) => hex(&c.finalize()) == *w })
 }
-fn fetch(ui: &Ui, name: &str, url: &str, to: &Path, all: u64, sum: Sum) -> io::Result<()> {
+pub fn fetch(ui: &Ui, name: &str, url: &str, to: &Path, all: u64, sum: Sum) -> io::Result<()> {
     if to.exists() && check(to, &sum, ui)? { return Ok(()); }
     let part = to.with_extension("part");
     for go in 0..2 {
@@ -92,32 +92,65 @@ impl Home {
     /// Knows the exact system, so a newer build under the same version number still gets installed.
     pub fn ready(&self) -> bool { fs::read_to_string(self.0.join("installed.txt")).is_ok_and(|v| v.trim() == IMAGE_SHA256.unwrap_or(VERSION)) }
 
-    /// About 2.5 GB to download and 9 GB on disk once running.
+    /// Any version is there. A newer program goes on by itself: the licence was accepted before.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub fn installed(&self) -> bool { self.0.join("installed.txt").exists() }
+    /// Google's parts, by fingerprint. Versions 1.0 and 1.1 did not write this down, but used the same ones.
+    fn parts() -> String { PARTS.iter().map(|p| p.sum).collect::<Vec<_>>().join(" ") }
+    const FIRST: &str = "7599293267e61ce67423f87848ff8219da09258b 7fea85bc18d0480bc81d3603952d666f49496e5a 8842a57a6b146423debb46c1496a9c0986aa1b9e";
+    fn has_parts(&self) -> bool {
+        let known = fs::read_to_string(self.0.join("parts.txt")).ok().or_else(|| self.0.join("installed.txt").exists().then(|| if cfg!(windows) { Self::FIRST.into() } else { BASE.sum.to_string() }));
+        self.emulator().exists() && self.image().join("system.img").exists() && known.is_some_and(|k| k.trim() == Self::parts())
+    }
+    /// Gets the system file this program belongs to. The second answer says whether it may be deleted afterwards.
+    fn system(&self, ui: &Ui, beside: Option<&Path>) -> io::Result<(PathBuf, bool)> {
+        let dl = self.0.join("downloads"); fs::create_dir_all(&dl)?;
+        // A system image next to this program is used in place of the download, so one download can serve several computers.
+        let local = beside.map(|d| d.join(IMAGE)).filter(|p| p.exists());
+        match (IMAGE_SHA256, local) {
+            (Some(s), Some(p)) => { ui.say("Checking the system file"); if !check(&p, &Sum::Two(s), ui)? { return Err(fail(format!("The {IMAGE} next to this program is damaged or from another version. Remove it and try again."))); } Ok((p, false)) }
+            (Some(s), None) => { let to = dl.join(IMAGE); fetch(ui, "Atlarilic OS", &format!("{RELEASE}{IMAGE}"), &to, IMAGE_SIZE.and_then(|s| s.parse().ok()).unwrap_or(1 << 30), Sum::Two(s))?; Ok((to, true)) }
+            (None, Some(p)) => Ok((p, false)),
+            (None, None) => Err(fail(format!("This is a test build. Put {IMAGE} next to it."))),
+        }
+    }
+    fn build(ui: &Ui, base: &Path, system: &Path, to: &Path) -> io::Result<()> {
+        ui.say("Building your phone"); let mut stop = None;
+        disk::install(&mut File::open(base)?, &mut File::open(system)?, &["product", "system_ext"], &mut File::create(to)?, &mut |d, t| if stop.is_none() { stop = ui.step(d, t, String::new()).err() })?;
+        match stop { Some(e) => { let _ = fs::remove_file(to); Err(e) } None => Ok(()) }
+    }
+    /// Builds the new system beside the one in use, which may be running. The next start of this program puts it in place.
+    pub fn prepare(&self, ui: &Ui, beside: Option<&Path>) -> io::Result<()> {
+        if !self.has_parts() { return Err(fail("This update needs new parts from Google. Open the new program once to install it.")); }
+        let img = self.image(); let (system, mine) = self.system(ui, beside)?; let _ = fs::remove_file(self.0.join("next.txt"));
+        Self::build(ui, &img.join("system.img"), &system, &img.join("next.img"))?; if mine { let _ = fs::remove_file(&system); }
+        fs::write(self.0.join("next.txt"), IMAGE_SHA256.unwrap_or(VERSION))
+    }
+    /// Forgets the saved running state, which belongs to the system it was made with. Apps and files are not part of it.
+    pub fn wake_fresh(&self) { let _ = fs::remove_dir_all(self.0.join("phones").join("Atlarilic.avd").join("snapshots")); }
+    /// Puts a prepared system in place. Apps and files are kept elsewhere and stay.
+    pub fn settle(&self) -> io::Result<()> {
+        let n = self.0.join("next.txt"); let img = self.image(); if !fs::read_to_string(&n).is_ok_and(|v| v.trim() == IMAGE_SHA256.unwrap_or(VERSION)) || !img.join("next.img").exists() { return Ok(()); }
+        fs::rename(img.join("next.img"), img.join("system.img"))?; self.wake_fresh(); self.phone()?; fs::write(self.0.join("parts.txt"), Self::parts())?; fs::write(self.0.join("installed.txt"), IMAGE_SHA256.unwrap_or(VERSION))?; fs::remove_file(n)
+    }
+
+    /// About 2.5 GB to download and 9 GB on disk once running. Over an older version it is only the system itself.
     pub fn install(&self, ui: &Ui, beside: Option<&Path>) -> io::Result<()> {
+        if self.has_parts() { self.prepare(ui, beside)?; return self.settle(); }
         let dl = self.0.join("downloads"); fs::create_dir_all(&dl)?; let sdk = self.sdk(); let img = self.image();
         for d in ["platforms", "platform-tools"] { fs::create_dir_all(sdk.join(d))?; }
         for p in &PARTS { fetch(ui, p.name, &format!("{GOOGLE}{}", p.url), &dl.join(p.file), p.size, Sum::One(p.sum))?; }
-        // A system image next to this program is used in place of the download, so one download can serve several computers.
-        let local = beside.map(|d| d.join(IMAGE)).filter(|p| p.exists()); let system = local.clone().unwrap_or_else(|| dl.join(IMAGE));
-        match (IMAGE_SHA256, &local) {
-            (Some(s), Some(p)) => { ui.say("Checking the system file"); if !check(p, &Sum::Two(s), ui)? { return Err(fail(format!("The {IMAGE} next to this program is damaged or from another version. Remove it and try again."))); } }
-            (Some(s), None) => fetch(ui, "Atlarilic OS", &format!("{RELEASE}{IMAGE}"), &system, IMAGE_SIZE.and_then(|s| s.parse().ok()).unwrap_or(1 << 30), Sum::Two(s))?,
-            (None, Some(_)) => {}
-            (None, None) => return Err(fail(format!("This is a test build. Put {IMAGE} next to it."))),
-        }
+        let (system, mine) = self.system(ui, beside)?;
         for p in PARTS.iter().filter(|p| p.file != "base.zip") { unpack(ui, p.name, &dl.join(p.file), &sdk)?; }
         let raw = self.0.join("unpacked"); let _ = fs::remove_dir_all(&raw); unpack(ui, BASE.name, &dl.join(BASE.file), &raw)?;
         let _ = fs::remove_dir_all(&img); fs::create_dir_all(img.parent().unwrap())?; fs::rename(raw.join("x86_64"), &img)?; let _ = fs::remove_dir_all(&raw);
-        ui.say("Building your phone");
-        let old = img.join("base.img"); fs::rename(img.join("system.img"), &old)?; let mut stop = None;
-        disk::install(&mut File::open(&old)?, &mut File::open(&system)?, &["product", "system_ext"], &mut File::create(img.join("system.img"))?, &mut |d, t| if stop.is_none() { stop = ui.step(d, t, String::new()).err() })?;
-        if let Some(e) = stop { return Err(e); }
-        fs::remove_file(old)?;
+        let old = img.join("base.img"); fs::rename(img.join("system.img"), &old)?; Self::build(ui, &old, &system, &img.join("system.img"))?; fs::remove_file(old)?;
         // As on any phone with its own system installed, the boot check reports "unlocked".
         fs::write(img.join("VerifiedBootParams.textproto"), "major_version: 2\nparam: \"androidboot.verifiedbootstate=orange\"\n")?;
         fs::write(img.join("source.properties"), "Pkg.Desc=Atlarilic OS\nPkg.Revision=1\nAndroidVersion.ApiLevel=37.0\nSystemImage.Abi=x86_64\nSystemImage.GpuSupport=true\nSystemImage.TagId=atlarilic\nSystemImage.TagDisplay=Atlarilic OS\n")?; let _ = fs::remove_file(img.join("package.xml"));
-        self.phone()?;
-        for p in &PARTS { let _ = fs::remove_file(dl.join(p.file)); } if local.is_none() { let _ = fs::remove_file(&system); }
+        self.wake_fresh(); self.phone()?;
+        for p in &PARTS { let _ = fs::remove_file(dl.join(p.file)); } if mine { let _ = fs::remove_file(&system); }
+        fs::write(self.0.join("parts.txt"), Self::parts())?;
         fs::write(self.0.join("installed.txt"), IMAGE_SHA256.unwrap_or(VERSION))
     }
     /// The virtual phone's settings. An existing phone keeps its apps and files.
@@ -132,8 +165,9 @@ impl Home {
     pub fn slow(&self) -> Option<String> {
         let o = self.command(self.emulator()).arg("-accel-check").output().ok()?; if o.status.success() { None } else { Some(String::from_utf8_lossy(&o.stdout).lines().filter(|l| !l.trim().is_empty() && !l.starts_with("accel")).take(2).collect::<Vec<_>>().join(" ")) }
     }
-    pub fn start(&self, fast: bool, more: &[String]) -> io::Result<Child> {
+    pub fn start(&self, fast: bool, host: (u16, &str), more: &[String]) -> io::Result<Child> {
         let log = File::create(self.0.join("phone.log"))?; let mut c = self.command(self.emulator()); c.args(["-avd", "Atlarilic", "-netdelay", "none", "-netspeed", "full"]);
+        let (port, token) = host; c.args(["-append-userspace-opt", &format!("androidboot.atlarilic={port}.{token}")]);
         if !fast { c.args(["-accel", "off"]).env("ANDROID_I_WANT_MY_TCG", "yes"); }
         c.args(more).stdout(log.try_clone()?).stderr(log).spawn().map_err(|e| fail(format!("The emulator did not start: {e}")))
     }

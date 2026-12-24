@@ -11,12 +11,32 @@ import com.expstudio.atlarilic.kit.*
 import org.json.JSONObject
 import java.io.File
 
-/** Every option, searchable. */
+/** Control: everything that can be changed on this phone, in one place and searchable. */
 class Helm : Screen() {
+    internal val phone by lazy { PhonePages(this) }; private val moving by lazy { Move(this) }
     override fun home() = Page("Control") {
-        val q = field("Search ${P.all.count { it.app == "shore" && it.type != "act" }} options") ; val hits = put(Col(context)) { setPadding(0, 0, 0, 0) }
-        q.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: android.text.Editable) { hits.removeAllViews(); if (s.length > 1) P.all.filter { it.app == "shore" && it.type != "act" && (it.title + " " + it.group).contains(s.toString(), true) }.take(8).forEach { settingRow(hits, it, ::changed) } } })
+        val own = P.all.filter { it.app == "shore" && it.type != "act" }
+        val q = field("Search ${own.size + Phone.all.size} settings"); val hits = put(Col(context)) { setPadding(0, 0, 0, 0) }; val rest = put(Col(context)) { setPadding(0, 0, 0, 0) }
+        q.addTextChangedListener(After { t -> val w = t.trim().lowercase().split(' ').filter { it.isNotEmpty() }; hits.removeAllViews(); rest.visibility = if (t.trim().length > 1) View.GONE else View.VISIBLE
+            if (t.trim().length > 1) { val a = Phone.all.filter { i -> i.kind != "part" && w.all { it in i.finds } }.sortedBy { !it.title.lowercase().contains(w[0]) }; val b = own.filter { f -> w.all { it in (f.title + " " + f.group).lowercase() } }
+                PLACES.filter { p -> w.all { it in (p.first + " " + p.second).lowercase() } }.forEach { (n, _, k) -> hits.row(n, icon = R.drawable.ic_sliders) { go(k) } }
+                a.take(14).forEach { phone.item(hits, it) }; b.take(8).forEach { settingRow(hits, it, ::changed) }; if (hits.childCount == 0) { hits.text("Nothing here has that name."); hits.row("Look through the hidden settings", icon = R.drawable.ic_search) { phone.raw() } } } })
+        with(rest) {
+            val n = Updates.known(); if (n != null) row("Atlarilic OS ${n.version} is here", "Tap to see what is new", R.drawable.ic_download, tint = Pearl.look.good) { updates() }
+            head("This phone"); for (g in Phone.groups) row(g, Phone.all.count { it.group == g }.let { count(it, "setting") }, Phone.icon(g)) { phone.group(g) }
+            head("Home screen"); row("Looks and home screen", count(own.size, "option"), R.drawable.ic_image) { looks() }
+            head("System")
+            row("System updates", if (Updates.mine.isEmpty()) "" else "Version ${Updates.mine}", R.drawable.ic_refresh) { updates() }
+            row("Move to another phone", "Take your contacts, messages and apps with you, also to other systems", R.drawable.ic_send) { moving.open() }
+            row("Hidden settings", "Everything Android remembers, by its inner name", R.drawable.ic_database) { phone.raw() }
+            row("Android's own pages", "All the settings that came with Android", R.drawable.ic_window) { phone.more() }
+            row("Restart or switch off", icon = R.drawable.ic_power) { choose("Restart or switch off", listOf("Restart", "Switch off")) { i -> Native.run({ Grip.ask(if (i == 0) "power.restart" else "power.off") }, { note(it) }) {} } }
+        }
+    }
+    private fun go(k: String) = when (k) { "updates" -> updates(); "move" -> moving.open(); "raw" -> phone.raw(); "debug" -> Debug(this).open(); "looks" -> looks(); else -> phone.more() }
+    private val PLACES = listOf(Triple("System updates", "new version upgrade ota", "updates"), Triple("Move to another phone", "backup export leave iphone switch restore", "move"), Triple("Hidden settings", "raw all advanced", "raw"), Triple("Debugging", "log logcat crash memory cpu bug", "debug"), Triple("Looks and home screen", "theme wallpaper icons launcher", "looks"), Triple("Android's own pages", "settings classic", "more"))
+
+    private fun looks() = open("Looks and home screen") {
         head("Looks"); val now = P.data("look")
         row("Ready-made looks", now ?: "Eight to start from", R.drawable.ic_image) { choose("Looks", Looks.all.map { it.name }, now) { Looks.use(Looks.all[it]); again() } }
         row("Surprise me", "A random look that stays readable", R.drawable.ic_star) { Looks.surprise(); again() }
@@ -37,7 +57,9 @@ class Helm : Screen() {
         row("Paste a look", icon = R.drawable.ic_copy) { ask("Paste a look", "Text from Share my look", ok = "Use it") { t -> runCatching { val o = JSONObject(t); val c = JSONObject(); o.keys().forEach { k -> if (!k.startsWith("data.") && k != "pin") c.put(k, o.getString(k)) }; P.import(c) }.onSuccess { again() }.onFailure { note("That is not a look") } } }
         row("Reset every option", "Your apps and pages stay where they are", R.drawable.ic_refresh, tint = Pearl.look.danger) { confirm("Reset every option?", "All ${P.sp.all.keys.count { !it.startsWith("data.") }} changed options go back to normal. Pages, folders and app names stay.", "Reset options") { P.all.filter { it.app == "shore" }.forEach { P.reset(it.key) }; again() } }
     }
-    override fun onCreate(b: android.os.Bundle?) { super.onCreate(b); Apps.load(this); Board.load(); intent.getStringExtra("group")?.let { g -> open(g) { P.all.filter { it.app == "shore" && it.group == g && it.type != "act" }.forEach { settingRow(this, it, ::changed) } } } }
+    override fun onRequestPermissionsResult(q: Int, p: Array<String>, r: IntArray) { super.onRequestPermissionsResult(q, p, r); if (q == 8) moving.pick() }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (i.getStringExtra("page") == "updates") updates() }
+    override fun onCreate(b: android.os.Bundle?) { Phone.load(this); super.onCreate(b); Apps.load(this); Board.load(); Updates.plan(this); if (intent.getStringExtra("page") == "updates") updates(); intent.getStringExtra("find")?.let { k -> Phone.all.find { it.key == k }?.let { phone.group(it.group) } }; intent.getStringExtra("group")?.let { g -> open(g) { P.all.filter { it.app == "shore" && it.group == g && it.type != "act" }.forEach { settingRow(this, it, ::changed) } } } }
     private val themed = setOf("theme", "night_from", "night_to", "accent", "accent_all", "accent_wall", "tint", "contrast", "radius", "shimmer", "shimmer_width", "tilt", "press", "text_scale", "font", "bold", "motion", "bounce", "haptics")
     private fun changed(k: String) { P.save("look", null); if (k in themed) window.decorView.post { again() } else if (k == "kids" && P.b("kids") && P.s("pin").isEmpty()) ask("Choose a PIN for leaving kid mode", "PIN", secret = true) { P.set("pin", it) } }
     private fun again() { Theme.apply(this); Pearl.window(this); contentResolver.notifyChange(Pearl.THEME, null); refresh() }
@@ -46,6 +68,7 @@ class Helm : Screen() {
         runCatching { when (q) {
             5 -> { contentResolver.openInputStream(u)!!.use { i -> File(filesDir, "wall").outputStream().use { i.copyTo(it) } }; P.set("wall", "photo"); P.save("wallAt", "${System.currentTimeMillis()}"); note("Wallpaper set") }
             6 -> { contentResolver.openOutputStream(u)!!.use { it.write(P.export().apply { remove("pin") }.toString(1).toByteArray()) }; note("Setup saved") }
+            9 -> moving.write(u)
             7 -> { P.import(JSONObject(contentResolver.openInputStream(u)!!.use { String(it.readBytes()) }).apply { remove("pin") }); note("Setup loaded"); again() }
         } }.onFailure { note("That file could not be used") }
     }

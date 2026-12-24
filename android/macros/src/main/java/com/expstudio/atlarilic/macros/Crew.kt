@@ -117,13 +117,14 @@ object Crew {
         "compile" -> run("cmd", "package", "compile", "-m", "speed-profile", "-f", word(q, "app"))
         "night" -> { run("cmd", "uimode", "night", if (q.getBoolean("on")) "yes" else "no"); null }
         "look" -> { val k = q.getString("what"); run(*(LOOK[k] ?: error("No such report")).toTypedArray(), limit = q.optInt("limit", 400_000)) }
-        "bugreport" -> null
+        "power.off" -> { run("svc", "power", "shutdown"); null }
+        "power.restart" -> { run("svc", "power", "reboot"); null }
         else -> error("Crew does not know $m")
     }
     /** Reports for the debugging page. A fixed list, so nobody can slip a command in. */
     private val LOOK = mapOf(
         "log" to listOf("logcat", "-d", "-v", "threadtime", "-t", "1500"), "crash" to listOf("logcat", "-d", "-b", "crash", "-v", "threadtime", "-t", "600"), "top" to listOf("top", "-b", "-n", "1", "-m", "40", "-o", "PID,%CPU,%MEM,RES,ARGS"),
-        "memory" to listOf("dumpsys", "-t", "20", "meminfo", "-s"), "battery" to listOf("dumpsys", "battery"), "heat" to listOf("dumpsys", "thermalservice"), "disk" to listOf("df", "-h"), "frames" to listOf("dumpsys", "gfxinfo"), "sensors" to listOf("dumpsys", "sensorservice"),
+        "memory" to listOf("dumpsys", "-t", "20", "meminfo", "-s"), "battery" to listOf("dumpsys", "battery"), "heat" to listOf("dumpsys", "thermalservice"), "disk" to listOf("df", "-h"), "frames" to listOf("dumpsys", "gfxinfo"), "ps" to listOf("ps", "-A", "-n", "-o", "UID,PID,NAME"), "sensors" to listOf("dumpsys", "sensorservice"),
         "network" to listOf("dumpsys", "-t", "10", "connectivity", "--short"), "wakeups" to listOf("dumpsys", "alarm"), "props" to listOf("getprop"), "processes" to listOf("dumpsys", "-t", "20", "activity", "processes"), "log.clear" to listOf("logcat", "-b", "all", "-c"))
     private fun word(q: JSONObject, k: String) = q.getString(k).also { require(Regex("[\\w.:/-]{1,200}").matches(it) && !it.startsWith("-")) { "$k is not a valid name" } }
     private fun space(q: JSONObject) = q.getString("space").also { require(it in setOf("system", "secure", "global")) { "No such group" } }
