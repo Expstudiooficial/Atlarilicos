@@ -247,16 +247,24 @@ object PcMode {
     fun show() { if (on && bar == null && Hands.now != null) bar = Taskbar(Hands.now!!, 0).also { it.show() } }
     fun listen(c: Context) {
         if (!Updates.onPc || running) return; running = true
-        kotlin.concurrent.thread(isDaemon = true, name = "pc") { var n = 0L; while (Hands.now != null) runCatching { val o = Updates.pc("wait $n", 60_000); n = o.getLong("n"); val yes = o.getBoolean("on"); if (yes != on) turn(c, yes) }.onFailure { SystemClock.sleep(if (it is EngineError) 60_000 else 3000) }; running = false }
+        kotlin.concurrent.thread(isDaemon = true, name = "pc") { var n = 0L; while (Hands.now != null) runCatching { val o = Updates.pc("wait $n", 60_000); n = o.getLong("n"); val yes = o.getBoolean("on"); if (yes != on) turn(c, yes, o.optDouble("shape", 0.0)) }.onFailure { SystemClock.sleep(if (it is EngineError) 60_000 else 3000) }; running = false }
     }
-    private fun turn(c: Context, yes: Boolean) {
-        on = yes; P.save("pcmode", if (yes) "1" else null); runCatching { Grip.ask("density", "dpi" to if (yes) 240 else 0) }
+    /** The program lays the phone on its right side. Android follows only while turning by itself is on, so here it is told. */
+    private fun turn(c: Context, yes: Boolean, shape: Double) {
+        on = yes; val r = c.contentResolver; if (yes && P.data("pcmode") == null) P.save("pcmode", "${Settings.System.getInt(r, Settings.System.ACCELEROMETER_ROTATION, 1)} ${Settings.System.getInt(r, Settings.System.USER_ROTATION, 0)}")
+        val wide = if (yes) monitor(c, shape) else null; runCatching { if (yes) { Grip.ask("density", "dpi" to 240); Grip.ask("hold", "turn" to 3); if (wide != null) Grip.ask("size", "w" to wide.first, "h" to wide.second) } else undo() }.onFailure { android.util.Log.w("Atlarilic", "Computer mode: ${it.message}") }
         Native.ui.postDelayed({ bar?.gone(); bar = null; if (yes) { show(); front(c) } else Desk.open[0]?.away(); Hands.now?.panel() }, 500)
+        // The desktop has the monitor's shape now. The program pushes the empty edges off the monitor, and if it cannot, the desktop gets the whole phone.
+        if (wide != null) { SystemClock.sleep(1500); if (!runCatching { Updates.pc("fits $shape", 20_000).optBoolean("fits") }.getOrDefault(false)) runCatching { Grip.ask("size", "w" to 0, "h" to 0) } }
     }
+    /** The phone's size, standing, with which it has the shape of the monitor when it lies. */
+    private fun monitor(c: Context, shape: Double): Pair<Int, Int>? { val m = c.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(0).mode; val s = minOf(m.physicalWidth, m.physicalHeight); val l = maxOf(m.physicalWidth, m.physicalHeight)
+        if (shape < 1.2 || shape > 4 || kotlin.math.abs(shape * s / l - 1) < .02) return null; return if (shape * s < l) s to ((shape * s / 2).toInt() * 2) else ((l / shape / 2).toInt() * 2) to l }
+    private fun undo() { Grip.ask("size", "w" to 0, "h" to 0); Grip.ask("density", "dpi" to 0); val was = P.data("pcmode")?.split(' ')?.mapNotNull { it.toIntOrNull() }.orEmpty(); if (was.size == 2) Grip.ask("hold", "turn" to if (was[0] == 1) -1 else was[1]); P.save("pcmode", null) }
     fun front(c: Context) = runCatching { c.startActivity(Intent(c, Desk::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
     fun ask(yes: Boolean) = Native.run({ Updates.pc(if (yes) "desk on" else "desk off", 20_000) }, { Desk.open[0]?.away() }) {}
     /** The phone was switched off as a computer and wakes as a phone. */
-    fun mend() { if (P.data("pcmode") != null && !on) Native.run({ Grip.ask("density", "dpi" to 0) }) { P.save("pcmode", null) } }
+    fun mend() { if (P.data("pcmode") != null && !on) Native.run({ undo() }) {} }
 }
 
 /** The page about it in Control. */

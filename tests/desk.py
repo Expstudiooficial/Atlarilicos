@@ -10,7 +10,7 @@ def shot(name, screen=0):
     with tempfile.TemporaryDirectory() as d:
         adb("emu", "screenrecord", "screenshot", *(["--display", str(screen)] if screen else []), d); time.sleep(.7)
         for x in os.listdir(d): os.replace(os.path.join(d, x), f"{OUT}/desk-{shots:02d}-{name}.png")
-bad = []
+bad = []; fits = []
 def look(c, t): print("ok  " if c else "BAD ", t, flush=True); None if c else bad.append(t)
 def until(f, secs=25):
     end = time.time() + secs
@@ -24,7 +24,8 @@ def news(c):
         w, q = c.makefile().readline().strip().split(" ", 1)
         if w != WORD: return
         if q.startswith("wait"):
-            with bell: bell.wait_for(lambda: n != int(q[5:]), 40); a = {"state": "news", "on": on, "n": n}
+            with bell: bell.wait_for(lambda: n != int(q[5:]), 40); a = {"state": "news", "on": on, "n": n, "shape": 16 / 9 if on else 0}
+        elif q.startswith("fits"): fits.append(q[5:]); a = {"state": "done", "fits": True}
         elif q.startswith("desk"): turn(q == "desk on"); a = {"state": "done"}
         else: a = {"state": "idle"}
         c.sendall((json.dumps(a) + "\n").encode())
@@ -55,10 +56,12 @@ def tap(t):
 alive = sh("pidof system_server"); size = sh("wm density")
 for t in ("Get started", "Next", "Next", "Next", "Next", "Go on without", "Next", "Next", "Next", "Go to my home"): tap(t)
 until(lambda: ".Home" in top(), 15); shot("phone")
-turn(True); look(until(lambda: ".Desk" in top()), "the phone becomes a computer"); look(until(lambda: bars() == 1, 10), "it has one taskbar"); look("240" in sh("wm density"), "things get smaller"); look(until(lambda: re.search(r"mCurrentRotation=ROTATION_(90|270)|rotation=[13]\b", sh("dumpsys window displays")), 5), "it lies on its side"); time.sleep(3); shot("computer")
+# Many people switch turning off, and computer mode has to work all the same.
+sh("settings put system accelerometer_rotation 0"); time.sleep(1)
+turn(True); look(until(lambda: ".Desk" in top()), "the phone becomes a computer"); look(until(lambda: bars() == 1, 10), "it has one taskbar"); look("240" in sh("wm density"), "things get smaller"); look(until(lambda: re.search(r"mCurrentRotation=ROTATION_(90|270)|rotation=[13]\b", sh("dumpsys window displays")), 5), "it lies on its side"); look("1080x1920" in sh("wm size") and bool(until(lambda: fits, 10)), "the desktop has the shape of the monitor"); time.sleep(3); shot("computer")
 sh("input tap 51 1038"); time.sleep(3); shot("start-menu"); sh("input text files"); time.sleep(2); shot("search"); sh("input keyevent ENTER"); look(until(lambda: "harbor" in top(), 15), "the start menu opens Files"); time.sleep(3); shot("files")
 look("mode=freeform" in sh("dumpsys activity activities | grep 'Task{.*harbor'"), "Files is in a window"); sh("input keyevent HOME"); look(until(lambda: ".Desk" in top(), 10), "Home leads to the desktop"); look(bars() == 1, "still one taskbar"); shot("home-key")
-turn(False); look(until(lambda: ".Home" in top()), "it becomes a phone again"); look(until(lambda: bars() == 0, 10), "the taskbar is gone"); look(until(lambda: sh("wm density") == size, 10), "things have their old size"); time.sleep(2); shot("phone-again")
+turn(False); look(until(lambda: ".Home" in top()), "it becomes a phone again"); look(until(lambda: bars() == 0, 10), "the taskbar is gone"); look(until(lambda: sh("wm density") == size, 10), "things have their old size"); look(until(lambda: "Override" not in sh("wm size"), 5), "the screen has its old shape"); look(sh("settings get system accelerometer_rotation") == "0", "turning is off, as before"); time.sleep(2); shot("phone-again")
 sh("settings put global overlay_display_devices 1920x1080/160,should_show_system_decorations"); ids = lambda: [int(x) for x in re.findall(r"Display #(\d+) ", sh("dumpsys activity activities"))]
 look(until(lambda: any(".Desk" in top(d) for d in ids() if d)), "a second screen gets the desktop"); print("     screens:", {d: top(d) for d in ids()}); look(until(lambda: bars() == 1, 10), "with a taskbar"); time.sleep(3); shot("phone-with-second-screen")
 look(sh("pidof system_server") == alive, "Android kept running"); crash = adb("logcat", "-d", "-b", "crash"); look("com.expstudio" not in crash, "no crash of our apps"); print(crash[-3500:] if "com.expstudio" in crash else "")

@@ -17,6 +17,10 @@ impl Desk {
         let _ = turn(self.console, on);
         #[cfg(windows)] if on { std::thread::sleep(Duration::from_millis(500)); crate::button::fill(self.console, true); }
     }
+    /// Width by height of the monitor the phone is on, so the phone can give its desktop the same shape. 0 where nobody knows.
+    pub fn shape(&self) -> f32 { #[cfg(windows)] { crate::button::shape(self.console) } #[cfg(not(windows))] { 0.0 } }
+    /// The phone draws its desktop in this shape now, in the middle of its picture. The empty edges go off the monitor.
+    pub fn fits(&self, shape: f32) -> bool { let _one = self.busy.lock().unwrap(); if !self.on() || !(1.0..4.0).contains(&shape) { return false; } #[cfg(windows)] { crate::button::cover(self.console, shape) } #[cfg(not(windows))] { false } }
     /// Answers as soon as something is new for whoever last heard number `seen`, or after a while.
     pub fn wait(&self, seen: u64) -> (bool, u64) { *self.bell.wait_timeout_while(self.state.lock().unwrap(), Duration::from_secs(40), |s| s.1 == seen).unwrap().0 }
 }

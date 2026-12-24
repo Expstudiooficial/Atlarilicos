@@ -29,6 +29,23 @@ unsafe fn above(h: HWND, yes: bool) { unsafe {
 } }
 unsafe fn screen(h: HWND) -> RECT { unsafe { let mut m: MONITORINFO = std::mem::zeroed(); m.cbSize = size_of::<MONITORINFO>() as u32; GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut m); m.rcMonitor } }
 
+pub fn shape(port: u16) -> f32 { let Some(h) = phone(port) else { return 0.0 }; // SAFETY: only asks about a window that was just found.
+    let m = unsafe { screen(h) }; (m.right - m.left) as f32 / (m.bottom - m.top).max(1) as f32 }
+/// Where the phone's picture has to lie so that the part with this shape in its middle covers the monitor: place and size.
+fn spread(m: [i32; 4], picture: f32, shape: f32) -> [i32; 4] { let (mw, mh) = (m[2] - m[0], m[3] - m[1]); let (w, h) = if shape < picture { ((mh as f32 * picture).round() as i32, mh) } else { (mw, (mw as f32 / picture).round() as i32) }; [m[0] + (mw - w) / 2, m[1] + (mh - h) / 2, w, h] }
+/// A monitor is less wide than a phone on its side, which left black bars. Says whether the phone's window went along with it.
+pub fn cover(port: u16, part: f32) -> bool {
+    let Some(h) = phone(port) else { return false }; if BEFORE.lock().unwrap().is_none() { return false; }
+    // SAFETY: plain window calls on a window that was just found. The region belongs to Windows after SetWindowRgn.
+    unsafe {
+        let m = screen(h); let (mut c, mut was): (RECT, RECT) = (std::mem::zeroed(), std::mem::zeroed()); GetClientRect(h, &mut c); GetWindowRect(h, &mut was); if c.bottom <= 0 || c.right <= c.bottom { return false; }
+        let [x, y, w, hh] = spread([m.left, m.top, m.right, m.bottom], c.right as f32 / c.bottom as f32, part); let f = SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOZORDER;
+        // Only the part on this monitor shows, so nothing reaches into a second one.
+        SetWindowRgn(h, CreateRectRgn(m.left - x, m.top - y, m.right - x, m.bottom - y), 1); SetWindowPos(h, null_mut(), x, y, w, hh, f); std::thread::sleep(std::time::Duration::from_millis(700));
+        let mut n: RECT = std::mem::zeroed(); GetWindowRect(h, &mut n); let good = (n.right - n.left - w).abs() <= 4 && (n.bottom - n.top - hh).abs() <= 4 && (n.left - x).abs() <= 4 && (n.top - y).abs() <= 4;
+        if !good { SetWindowRgn(h, null_mut(), 1); SetWindowPos(h, null_mut(), was.left, was.top, was.right - was.left, was.bottom - was.top, f); } good
+    }
+}
 pub fn fill(port: u16, on: bool) {
     // The lock is never held during a window call: those may wait for the thread that runs `follow`, which wants the lock too.
     let Some(h) = phone(port) else { return }; let old = *BEFORE.lock().unwrap();
@@ -46,7 +63,7 @@ pub fn fill(port: u16, on: bool) {
             SetWindowPos(back, h, m.left, m.top, mw, mh, SWP_NOACTIVATE | SWP_SHOWWINDOW); strip(h, false); above(h, true);
         } else if !on {
             let Some((style, [x, y, w, hh])) = old else { return }; *BEFORE.lock().unwrap() = None;
-            above(h, false); ShowWindow(back, SW_HIDE); strip(h, true); SetWindowLongPtrW(h, GWL_STYLE, style); SetWindowPos(h, HWND_TOP, x, y, w, hh, SWP_FRAMECHANGED | SWP_NOACTIVATE);
+            above(h, false); ShowWindow(back, SW_HIDE); strip(h, true); SetWindowRgn(h, null_mut(), 1); SetWindowLongPtrW(h, GWL_STYLE, style); SetWindowPos(h, HWND_TOP, x, y, w, hh, SWP_FRAMECHANGED | SWP_NOACTIVATE);
         }
     }
 }
@@ -93,5 +110,13 @@ pub fn show(host: Arc<Host>) {
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(handle), hInstance: me, lpszClassName: w!("AtlarilicButton"), hCursor: LoadCursorW(null_mut(), IDC_HAND), ..std::mem::zeroed() });
         let b = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE, w!("AtlarilicButton"), w!("Computer mode"), WS_POPUP, 0, 0, w, h, null_mut(), null_mut(), me, null());
         SetWindowRgn(b, CreateRoundRectRgn(0, 0, w + 1, h + 1, h, h), 1); SetTimer(b, 1, 120, None);
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn covers() {
+        let p = 2340.0 / 1080.0; assert_eq!(spread([0, 0, 1920, 1080], p, 16.0 / 9.0), [-210, 0, 2340, 1080]); assert_eq!(spread([1920, 0, 3840, 1200], p, 1.6), [1920 - 340, 0, 2600, 1200]);
+        let [x, y, w, h] = spread([0, 0, 3440, 1440], p, 3440.0 / 1440.0); assert!(x == 0 && w == 3440 && h > 1440 && y < 0);
     }
 }

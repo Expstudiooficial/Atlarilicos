@@ -44,8 +44,9 @@ def go(u): sh(f"am start -a android.intent.action.VIEW -c android.intent.categor
 def check(c, t):
     if not c: raise RuntimeError(t)
 alive = sh("pidof system_server")
-for t in ("Get started", "Next", "Next", "Next", "Next", "Go on without", "Next", "Next", "Next", "Go to my home"): tap(t, 14)
-time.sleep(3); step("Aluminium is on the home screen", lambda: wait("Aluminium", 10))
+if "Welcome" in " ".join(x[0] for x in screen()) or find("Get started"):
+  for t in ("Get started", "Next", "Next", "Next", "Next", "Go on without", "Next", "Next", "Next", "Go to my home"): tap(t, 14)
+sh("settings delete global overlay_display_devices; input keyevent HOME"); time.sleep(3); step("Aluminium is on the home screen", lambda: wait("Aluminium", 10))
 def first(): tap("Aluminium"); wait("Search or type an address"); check(WEB in top(), top())
 step("the first page opens", first)
 def site(): go("https://example.com"); check(WEB in top(), top()); wait("Example Domain", 40)

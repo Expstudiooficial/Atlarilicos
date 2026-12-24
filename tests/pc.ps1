@@ -23,6 +23,10 @@ for ($i = 0; $i -lt 100 -and (Seen) -lt 8; $i++) { [W]::SetForegroundWindow($e) 
 $r = New-Object W+R; [W]::GetWindowRect($e, [ref]$r) | Out-Null; $was = "$($r.l),$($r.t),$($r.r),$($r.b)"
 [W]::Key(0x7A); Start-Sleep 9; Shot computer; Start-Sleep 5; Shot computer-later; Start-Process notepad; Start-Sleep 5; Shot "another program"; Stop-Process -Name notepad -ErrorAction SilentlyContinue; [W]::SetForegroundWindow($e) | Out-Null; Start-Sleep 2; Shot "in front again"; [W]::GetWindowRect($e, [ref]$r) | Out-Null; $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 if ([Math]::Abs(($r.r - $r.l) - $s.Width) -lt 12) { Write-Output "ok   it fills the screen" } else { Write-Output "BAD  it does not fill the screen: $($r.l),$($r.t),$($r.r),$($r.b)" }
+# The phone asks for this once its desktop has the shape of the monitor. The empty edges of its picture have to go off the monitor.
+$h = (Get-Content "$home_\host.txt").Split(" "); $t = New-Object Net.Sockets.TcpClient("127.0.0.1", [int]$h[0]); $w = New-Object IO.StreamWriter($t.GetStream()); $shape = ($s.Width / $s.Height).ToString([Globalization.CultureInfo]::InvariantCulture); $w.Write("$($h[1]) fits $shape`n"); $w.Flush()
+$said = (New-Object IO.StreamReader($t.GetStream())).ReadLine(); Start-Sleep 2; Shot covered; [W]::GetWindowRect($e, [ref]$r) | Out-Null
+if ($said -match '"fits":true' -and $r.l -le 0 -and $r.t -le 0 -and $r.r -ge $s.Width -and $r.b -ge $s.Height) { Write-Output "ok   no black bars" } else { Write-Output "BAD  black bars stay: $said $($r.l),$($r.t),$($r.r),$($r.b)" }
 [W]::SetForegroundWindow($e) | Out-Null; Start-Sleep 1; [W]::Key(0x7A); Start-Sleep 9; Shot back; [W]::GetWindowRect($e, [ref]$r) | Out-Null
 if (($r.b - $r.t) -gt ($r.r - $r.l)) { Write-Output "ok   it stands upright again ($was, now $($r.l),$($r.t),$($r.r),$($r.b))" } else { Write-Output "BAD  still wide: $($r.l),$($r.t),$($r.r),$($r.b)" }
 Get-Content "$home_\phone.log" -Tail 12

@@ -108,6 +108,9 @@ object Crew {
         "open" -> { val c = q.getString("app"); require(Regex("[\\w.]+/[\\w.$]+").matches(c)) { "Not an app name" }; run("cmd", "activity", "start-activity", "--display", "${q.optInt("display")}", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-f", "0x10200000", "-n", c) }
         "move" -> { run("cmd", "activity", "display", "move-stack", "${q.getInt("task")}", "${q.getInt("display")}"); null }
         "tasks" -> JSONArray(tasks().map { it.json() })
+        "size" -> { val w = q.getInt("w"); val h = q.getInt("h"); if (w == 0) run("cmd", "window", "size", "reset") else { require(w in 400..8000 && h in 400..8000) { "That size does not work" }; run("cmd", "window", "size", "${w}x$h") }; null }
+        // Keeps the picture turned one way, 0 to 3 quarter turns, or lets it follow the phone again.
+        "hold" -> { val t = q.getInt("turn"); if (t < 0) run("cmd", "window", "user-rotation", "free") else { require(t in 0..3) { "That turn does not work" }; run("cmd", "window", "user-rotation", "lock", "$t") }; null }
         "density" -> { val d = q.getInt("dpi"); if (d == 0) run("cmd", "window", "density", "reset") else { require(d in 120..640) { "That size does not work" }; run("cmd", "window", "density", "$d") }; null }
         "front" -> { run("cmd", "activity", "task", "focus", "${q.getInt("task")}"); null }
         "place" -> { run("cmd", "activity", "task", "resize", "${q.getInt("task")}", "${q.getInt("l")}", "${q.getInt("t")}", "${q.getInt("r")}", "${q.getInt("b")}"); null }

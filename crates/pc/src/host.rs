@@ -29,7 +29,8 @@ impl Host {
         let r = match ask { "status" => Ok(self.status()), "get" => { self.clone().get(); Ok(self.status()) } "cancel" => { self.ui.stop.store(true, Relaxed); Ok(self.status()) }
             "desk on" | "desk off" => { self.desk.set(ask == "desk on"); Ok(json!({ "state": "done" })) }
             // The phone hears about computer mode this way: the answer comes when there is something new.
-            q if q.starts_with("wait ") => { let (on, n) = self.desk.wait(q[5..].parse().unwrap_or(0)); Ok(json!({ "state": "news", "on": on, "n": n })) }
+            q if q.starts_with("wait ") => { let (on, n) = self.desk.wait(q[5..].parse().unwrap_or(0)); Ok(json!({ "state": "news", "on": on, "n": n, "shape": if on { self.desk.shape() } else { 0.0 } })) }
+            q if q.starts_with("fits ") => Ok(json!({ "state": "done", "fits": self.desk.fits(q[5..].parse().unwrap_or(0.0)) })),
             "restart" => if let State::Ready { .. } = *self.state.lock().unwrap() { self.again.store(true, Relaxed); Ok(json!({ "state": "restarting" })) } else { Err(fail("Nothing is ready yet")) }, _ => Err(fail("Unknown question")) };
         let _ = s.write_all(format!("{}\n", r.unwrap_or_else(|e| json!({ "error": e.to_string() }))).as_bytes());
     }
