@@ -80,14 +80,16 @@ impl Ctx {
         match self.scan.quick(f, path) {
             Ok((l, Some(r))) if l > Level::Clean => self.act(r),
             // Known already, but under another path: an app moves once while Android installs it.
-            Ok((Level::Malicious, None)) if !self.blocked.lock().unwrap().iter().any(|b| b.path == path) => { if let Ok(r) = self.scan.scan(path) { if r.level == Level::Malicious { self.act(r); } } }
+            Ok((Level::Malicious, None)) if !self.relabelled(path) => { if let Ok(r) = self.scan.scan(path) { if r.level == Level::Malicious { self.act(r); } } }
             _ => {}
         }
     }
     /// Android resets the labels of an app as the last step of installing it, so a block is put back when that happens.
-    fn relabelled(&self, path: &Path) {
-        let l = self.blocked.lock().unwrap();
-        if let (true, Some(k)) = (l.iter().any(|b| b.path == path), &self.lock) { let _ = k.block(path); }
+    /// Says whether the file is one that should be blocked.
+    fn relabelled(&self, path: &Path) -> bool {
+        let l = self.blocked.lock().unwrap(); let ours = l.iter().any(|b| b.path == path);
+        if let (true, Some(k)) = (ours, &self.lock) { let _ = k.block(path); }
+        ours
     }
     /// Ransomware rewrites many files as random-looking data in a hurry. Freeze it, ask the user later.
     fn burst(&self, f: &File, path: &Path, pid: i32) {
@@ -184,11 +186,15 @@ fn inotify(c: &Ctx) -> io::Result<()> {
     // Apps that Android streams while they install are mounted later, which sends no event. A look every ten minutes finds them.
     const LOOK: Duration = Duration::from_secs(600);
     let (mut last, mut lost) = (Instant::now(), false);
+    // The kernel tells us about a new label just before it takes effect, so blocked files are looked at again a little later.
+    let mut again: Vec<(Instant, PathBuf)> = vec![];
     loop {
         if lost || last.elapsed() >= LOOK { for w in c.watch.iter().filter(|w| lost || w.starts_with("/data/app")) { add(&mut dirs, w, true); } (last, lost) = (Instant::now(), false); }
+        again.retain(|(t, p)| { let due = *t <= Instant::now(); if due { c.relabelled(p); } !due });
+        let wait = again.iter().map(|(t, _)| t.saturating_duration_since(Instant::now())).min().unwrap_or(LOOK).min(LOOK.saturating_sub(last.elapsed()));
         let mut p = libc::pollfd { fd: f.as_raw_fd(), events: libc::POLLIN, revents: 0 };
         // SAFETY: one valid pollfd.
-        if unsafe { libc::poll(&mut p, 1, LOOK.saturating_sub(last.elapsed()).as_millis() as i32 + 1) } <= 0 { continue; }
+        if unsafe { libc::poll(&mut p, 1, wait.as_millis() as i32 + 1) } <= 0 { continue; }
         let n = f.read(&mut b)?;
         let mut i = 0;
         while i + 16 <= n {
@@ -202,7 +208,7 @@ fn inotify(c: &Ctx) -> io::Result<()> {
             let p = d.join(std::ffi::OsStr::from_bytes(&name));
             if m & libc::IN_ISDIR != 0 { if m & (libc::IN_CREATE | libc::IN_MOVED_TO) != 0 { add(&mut dirs, &p, true); } }
             else if m & (libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO) != 0 { c.written(&p, 0); }
-            else if m & libc::IN_ATTRIB != 0 { c.relabelled(&p); }
+            else if m & libc::IN_ATTRIB != 0 { if c.relabelled(&p) { for ms in [200, 3000] { again.push((Instant::now() + Duration::from_millis(ms), p.clone())); } } }
         }
     }
 }
