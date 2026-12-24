@@ -15,7 +15,15 @@ A phone system built on Android 17, by Exp_Studio. White, calm, and changeable d
 | **Cleaner** | Frees storage. Everything it cleans can be undone |
 | **AI Chat** | AI on the phone, no internet needed. Models bigger than memory stream from storage |
 | **Server** | Turns the phone into a server: websites, file sharing, proxy, ad-blocking DNS, database, webhooks |
+| **Maker** | Design things in 3D and print them on a Bambu Lab printer. Also [for Windows](https://github.com/Expstudiooficial/Atlarilicos/tree/maker) |
 | **PyCmd** | A console with Python. The one system app you can remove |
+
+### New in 1.3
+
+- **The phone as a computer.** Plug in a monitor or TV and it gets a desktop with windows, a taskbar and a start menu, and the phone becomes its mouse and keyboard. To try it without a monitor: Control, "Phone as a computer". New and little tried, so tell us what breaks.
+- **A longer first start** with a checklist: tick the apps you want and they install by themselves. Gmail, YouTube and more go on the home screen as websites.
+- **Maker**, for 3D printing.
+- **No more restarts on PCs** when an app is closed.
 
 ### New in 1.2
 
@@ -44,14 +52,14 @@ This **erases the phone** and can go wrong. Only do it on a phone you can afford
 You need an arm64 phone that shipped with Android 10 or newer, whose maker allows unlocking the bootloader.
 
 1. Unlock the bootloader the way the maker describes.
-2. Download and unpack `atlarilic-1.2.0-arm64.img.xz`.
+2. Download and unpack `atlarilic-1.3.0-arm64.img.xz`.
 3. Restart the phone into `fastbootd`:
    ```bash
    adb reboot fastboot
    ```
 4. Install the system:
    ```bash
-   fastboot flash system atlarilic-1.2.0-arm64.img
+   fastboot flash system atlarilic-1.3.0-arm64.img
    ```
 5. Clear the old data and start:
    ```bash

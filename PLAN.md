@@ -53,22 +53,13 @@ Android's own app runtime stays, because Play Store and every APK need it.
 2. Android apps on top of them, and a feature list with a test that fails if a listed feature has no code behind it
 3. Image builder, and a Windows program that runs the system on a PC
 4. 1.2: updates by themselves, macros, a sandbox for code, one settings app, new names
-
-## In work for 1.3
-
-- **Maker**, a 3D design and printing app for Bambu Lab printers, comes with the phone. The same app is there for Windows. It has the branch [`maker`](https://github.com/Expstudiooficial/Atlarilicos/tree/maker) for itself, and releases of its own.
-- **A longer first start**: internet, look, text size, home screen, a checklist of apps that install themselves, websites as apps, screen lock.
-- **The whole system is tested on GitHub** after every change: it boots, goes through first start and installs apps for real (`tests/os.py`).
+5. 1.3: a longer first start with an app checklist, Maker for 3D printing (branch [`maker`](https://github.com/Expstudiooficial/Atlarilicos/tree/maker), releases of its own), the phone as a computer, and a test on GitHub that uses the whole system like a person (`tests/os.py`)
 
 ## Next
 
-**Desk: the phone as a computer.** Three levels, picked by what is plugged in:
-
-1. Mouse or keyboard on the phone itself: pointer, shortcuts and window snapping on the normal screen.
-2. A TV, by cable or over the air: a computer screen on the TV, driven by a keyboard and mouse or by the phone as touchpad and keyboard.
-3. A monitor with keyboard and mouse: taskbar, start menu, windows that snap, several desktops.
-
 **Windows programs (experimental, off until switched on).** Opens `.exe` files in the sandbox, with touch buttons you can move and resize.
+
+**Phone as a computer, the rest.** Shortcuts of our own, several desktops, and tries with real monitors and TVs.
 
 ## Limits
 

@@ -33,7 +33,9 @@ class Desk : Activity() {
         root = FrameLayout(this); setContentView(root); open[id] = this
         if (id != 0 && P.b("desk_tell")) runCatching { notify(this, 71, "This phone is a computer now", "Tap to use the phone as its mouse and keyboard.", R.drawable.ic_window, Pad::class.java) }
     }
-    override fun onResume() { super.onResume(); draw() }
+    override fun onStart() { super.onStart(); draw() }
+    // On the phone's own screen the taskbar goes when the home screen or a full screen app comes. On a monitor it stays.
+    override fun onStop() { super.onStop(); if (id == 0) { bar?.gone(); bar = null } }
     override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); draw() }
     override fun onDestroy() { super.onDestroy(); bar?.gone(); bar = null; if (open[id] === this) open.remove(id); if (id != 0) getSystemService(android.app.NotificationManager::class.java).cancel(71) }
     @Deprecated("Deprecated in Java") override fun onBackPressed() { if (id == 0) leave() }
@@ -49,7 +51,7 @@ class Desk : Activity() {
         root.setOnApplyWindowInsetsListener { _, i -> i }
         // Some systems bring a taskbar of their own for big screens. Two would be one too many.
         root.post { val theirs = if (Build.VERSION.SDK_INT >= 30) root.rootWindowInsets?.getInsets(WindowInsets.Type.navigationBars())?.bottom ?: 0 else 0
-            if (bar == null && !isDestroyed && (id == 0 || theirs < dp(40))) bar = Taskbar(this, id).also { it.show() } }
+            if (bar == null && !isDestroyed && root.isAttachedToWindow && (id == 0 || theirs < dp(40))) bar = Taskbar(this, id).also { it.show() } }
     }
     companion object {
         val open = HashMap<Int, Desk>(); private var step = 0
