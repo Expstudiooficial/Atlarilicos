@@ -1,0 +1,1 @@
+(function(css){var a=function(){try{var s=document.createElement('style');s.textContent=css;(document.head||document.documentElement).appendChild(s)}catch(e){}};if(document.documentElement)a();else document.addEventListener('readystatechange',a,{once:true})})(@@)

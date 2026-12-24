@@ -1,0 +1,1 @@
+(function(u){window.__alBlob=null;fetch(u).then(function(r){return r.blob()}).then(function(b){var f=new FileReader();f.onload=function(){window.__alBlob=f.result};f.onerror=function(){window.__alBlob='failed'};f.readAsDataURL(b)}).catch(function(){window.__alBlob='failed'})})(@@)

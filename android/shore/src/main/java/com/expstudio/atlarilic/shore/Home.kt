@@ -24,7 +24,7 @@ class Home : Activity() {
     private var ink = Color.WHITE; private var stamp = ""
     private val changed = object : android.content.pm.LauncherApps.Callback() {
         override fun onPackageRemoved(p: String, u: android.os.UserHandle) = reload()
-        override fun onPackageAdded(p: String, u: android.os.UserHandle) { Apps.load(this@Home); browser()
+        override fun onPackageAdded(p: String, u: android.os.UserHandle) { Apps.load(this@Home)
             if (P.b("auto_add")) Apps.byPkg(p)?.let { a -> if (Board.pages.flatten().none { a.id in it.ids }) Board.add(Item.app(a.id)) }; reload() }
         override fun onPackageChanged(p: String, u: android.os.UserHandle) { Apps.forgetIcons(); reload() }
         override fun onPackagesAvailable(p: Array<String>, u: android.os.UserHandle, r: Boolean) = reload()
@@ -184,16 +184,14 @@ class Home : Activity() {
     }
     /** First arrangement: the dock and first page get the apps people reach for. */
     private fun fill() {
-        val want = listOf("dialer", "messag", "browser", "camera", "harbor", "helm", "macros", "pycmd", "expstudio.maker", "fathom", "forge", "reef", "tide", "beacon", "gallery", "music", "calendar", "clock", "contacts")
+        val want = listOf("dialer", "messag", "aluminium", "camera", "harbor", "helm", "macros", "pycmd", "expstudio.maker", "fathom", "forge", "reef", "tide", "beacon", "gallery", "music", "calendar", "clock", "contacts")
         val pick = want.mapNotNull { w -> Apps.visible().firstOrNull { w in it.id.lowercase() } }.distinct()
         pick.take(P.i("dock_slots").coerceAtMost(4)).forEach { Board.dock.add(Item.app(it.id)) }
         val page = Board.pages[start()]; pick.drop(4).take(P.i("cols") * 2).forEachIndexed { n, a -> val i = Item.app(a.id); i.x = n % P.i("cols"); i.y = P.i("rows") - 2 + n / P.i("cols"); if (Board.free(page, i.x, i.y, 1, 1)) page.add(i) }
         // What was chosen on first start: websites, and apps that are already here.
         for (w in Sites.mine()) Board.add(Item.app("web:" + w.url), start())
-        browser(); Board.save()
+        Board.save()
     }
-    /** A real browser takes the place of Android's bare one in the dock. */
-    private fun browser() { val a = Apps.byPkg(Apps.better(this) ?: return) ?: return; val n = Board.dock.indexOfFirst { it.ids.singleOrNull()?.startsWith(Apps.PLAIN) == true }; if (n >= 0 && Board.dock.none { a.id in it.ids }) { Board.dock[n] = Item.app(a.id); Board.save() } }
 
     // --- widgets ---
     private var pending = -1
@@ -207,6 +205,7 @@ class Home : Activity() {
         val g = pager.getChildAt(pager.page) as Grid
         Board.add(Item(org.json.JSONObject().put("t", "widget").put("wid", id).put("w", ((info.minWidth + g.cw - 1) / maxOf(1, g.cw)).coerceIn(1, P.i("cols"))).put("h", ((info.minHeight + g.ch - 1) / maxOf(1, g.ch)).coerceIn(1, P.i("rows")))), pager.page); build()
     }
+    val at get() = if (::pager.isInitialized) pager.page else 0
     companion object { var shown: Home? = null }
 }
 /** App groups by what they are for. */
@@ -240,9 +239,9 @@ object Act2 {
         Apps[i.ids.first()]?.let { app(h, it, i) }
     }
     fun app(h: Home, a: App, i: Item?) = h.sheet(a.name) { d ->
-        if (a.web == null) runCatching { val la = h.getSystemService(android.content.pm.LauncherApps::class.java); if (la.hasShortcutHostPermission()) la.getShortcuts(android.content.pm.LauncherApps.ShortcutQuery().setPackage(a.pkg).setQueryFlags(9), android.os.Process.myUserHandle())?.take(4)?.forEach { s -> row((s.longLabel ?: s.shortLabel ?: "").toString(), icon = R.drawable.ic_play) { d.dismiss(); la.startShortcut(s, null, null) } } }
+        if (!a.loose) runCatching { val la = h.getSystemService(android.content.pm.LauncherApps::class.java); if (la.hasShortcutHostPermission()) la.getShortcuts(android.content.pm.LauncherApps.ShortcutQuery().setPackage(a.pkg).setQueryFlags(9), android.os.Process.myUserHandle())?.take(4)?.forEach { s -> row((s.longLabel ?: s.shortLabel ?: "").toString(), icon = R.drawable.ic_play) { d.dismiss(); la.startShortcut(s, null, null) } } }
         for (f in P.all.filter { it.app == P.app && it.group == "App menu" }) {
-            if (i == null && f.key in listOf("x_remove", "x_folder") || i != null && f.key == "x_add" || f.key == "x_uninstall" && a.system && !a.pkg.startsWith(PYCMD) || f.key == "x_back" && Apps.byPkg(MACROS) == null || a.web != null && f.key in listOf("x_back", "x_info")) continue
+            if (i == null && f.key in listOf("x_remove", "x_folder") || i != null && f.key == "x_add" || f.key == "x_uninstall" && a.system && !a.pkg.startsWith(PYCMD) || f.key == "x_back" && Apps.byPkg(MACROS) == null || a.loose && f.key in listOf("x_back", "x_info")) continue
             val on = when (f.key) { "x_lock" -> a.locked; "x_hide" -> a.hidden; else -> false }
             row(if (on) f.options else f.title, when (f.key) { "x_limit" -> Apps.over(a.id, "limit")?.let { "$it times a day" } ?: ""; "x_note" -> Apps.over(a.id, "note") ?: ""; else -> "" }) { d.dismiss(); menu(h, a, i, f.key) }
         }
@@ -265,7 +264,7 @@ object Act2 {
             "x_note" -> h.ask("Note for ${a.name}", "Words that also find this app", Apps.over(a.id, "note") ?: "") { set("note", it) }
             "x_info" -> h.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.pkg}")))
             "x_share" -> runCatching { h.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${a.real} (${a.web?.url ?: a.pkg})"), "Share")) }
-            "x_uninstall" -> if (a.web != null) { Sites.remove(h, a.web.url); h.reload() } else if (a.system) h.confirm("Remove ${a.name}?", "Its projects and files inside the app go with it. You can bring the app back in Control.", "Remove") { Native.run({ Grip.ask("app.remove", "app" to a.pkg) }, { android.widget.Toast.makeText(h, it, android.widget.Toast.LENGTH_LONG).show() }) { Apps.load(h) } } else h.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pkg}")))
+            "x_uninstall" -> if (a.web != null) { Sites.remove(h, a.web.url); h.reload() } else if (a.cut != null) { Apps.uncut(h, a); h.reload() } else if (a.system) h.confirm("Remove ${a.name}?", "Its projects and files inside the app go with it. You can bring the app back in Control.", "Remove") { Native.run({ Grip.ask("app.remove", "app" to a.pkg) }, { android.widget.Toast.makeText(h, it, android.widget.Toast.LENGTH_LONG).show() }) { Apps.load(h) } } else h.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pkg}")))
         }
     }
     fun pick(h: Activity, title: String, now: Set<String>, done: (Set<String>) -> Unit) = h.sheet(title) { d ->

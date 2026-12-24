@@ -43,17 +43,15 @@ class Desk : Activity() {
     fun leave() { if (PcMode.on) PcMode.ask(false) else away() }
     fun away() { bar?.gone(); bar = null; finish(); startActivity(Intent(this, Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     private fun draw() {
-        root.removeAllViews(); val low = dp(P.i("desk_bar")); val m = resources.displayMetrics
+        root.removeAllViews(); val wall = Wall(this).also { it.reload() }; root.addView(wall, -1, -1); val light = wall.light(); val low = dp(P.i("desk_bar")); val m = resources.displayMetrics
         if (P.b("desk_icons")) {
             val px = dp(52); val w = dp(104); val h = dp(108); val rows = ((m.heightPixels - low - dp(24)) / h).coerceAtLeast(1)
             val apps = (Board.pages.flatten() + Board.dock).flatMap { it.ids }.distinct().mapNotNull { Apps[it] }.ifEmpty { Apps.visible() }.take(rows * 3)
-            apps.forEachIndexed { i, a -> root.addView(tile(this, a, px, Color.WHITE, true) { start(this, a, id) }, FrameLayout.LayoutParams(w, h).apply { leftMargin = dp(12) + i / rows * w; topMargin = dp(12) + i % rows * h }) }
+            apps.forEachIndexed { i, a -> root.addView(tile(this, a, px, if (light) 0xFF10243A.toInt() else Color.WHITE, !light) { start(this, a, id) }, FrameLayout.LayoutParams(w, h).apply { leftMargin = dp(12) + i / rows * w; topMargin = dp(12) + i % rows * h }) }
         }
         bar?.gone(); bar = null
         root.setOnApplyWindowInsetsListener { _, i -> i }
-        // Some systems bring a taskbar of their own for big screens. Two would be one too many.
-        root.post { val theirs = if (Build.VERSION.SDK_INT >= 30) root.rootWindowInsets?.getInsets(WindowInsets.Type.navigationBars())?.bottom ?: 0 else 0
-            if (id == 0 && PcMode.on) PcMode.show() else if (bar == null && !isDestroyed && root.isAttachedToWindow && (id == 0 || theirs < dp(40))) bar = Taskbar(this, id).also { it.show() } }
+        root.post { if (id == 0 && PcMode.on) PcMode.show() else if (bar == null && !isDestroyed && root.isAttachedToWindow) bar = Taskbar(this, id).also { it.show() } }
     }
     companion object {
         val open = HashMap<Int, Desk>(); private var step = 0
@@ -79,7 +77,10 @@ class Taskbar(private val host: Context, private val id: Int) {
     private val c: Context = hands?.let { h -> h.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(id)?.let { h.createDisplayContext(it) } } ?: host
     private val wm = c.getSystemService(WindowManager::class.java)
     private val kind = if (hands != null) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else WindowManager.LayoutParams.TYPE_APPLICATION_PANEL
-    private val l = Pearl.look; private val high = c.dp(P.i("desk_bar")); private var menu: View? = null; private var wins: List<Win> = emptyList(); private var shown = false; private var hidden = false; private var peek = 0L
+    private val l = Pearl.look; 
+    /** Android draws a plain bar of its own on big screens. This one lies over it, so it must not be lower. */
+    private fun theirs() = if (Build.VERSION.SDK_INT < 30) 0 else runCatching { wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom }.getOrDefault(0)
+    private val high = maxOf(c.dp(P.i("desk_bar")), theirs().coerceAtMost(c.dp(90))); private var menu: View? = null; private var wins: List<Win> = emptyList(); private var shown = false; private var hidden = false; private var peek = 0L
     private val apps = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL }
     private val power = c.label("", 13f, l.muted)
     private val bar = LinearLayout(c).apply {
@@ -107,8 +108,8 @@ class Taskbar(private val host: Context, private val id: Int) {
         Native.run({ (Grip.ask("tasks") as JSONArray).objects().map(::Win).filter { it.display == id && !it.app.startsWith("${c.packageName}/.Desk") && !it.app.contains(".Home") && !it.pkg.startsWith("com.android.launcher") } }) { w ->
             val change = w.map { it.task } != wins.map { it.task } || w.map { it.seen } != wins.map { it.seen }; wins = w; if (change) fill()
             val tall = c.resources.displayMetrics.heightPixels; val top = w.firstOrNull { it.seen }; 
-            // On the phone's own screen Android keeps room for a bar, and gives it up only for films and games.
-            val whole = if (id == 0 && Build.VERSION.SDK_INT >= 30) runCatching { !wm.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.navigationBars()) }.getOrDefault(false) else top?.mode == 1
+            // Where Android keeps room for a bar, it gives it up only for films and games.
+            val whole = if (theirs() > 0 && Build.VERSION.SDK_INT >= 30) runCatching { !wm.currentWindowMetrics.windowInsets.isVisible(WindowInsets.Type.navigationBars()) }.getOrDefault(false) else top?.mode == 1
             hide(P.b("desk_hide") && menu == null && whole && SystemClock.uptimeMillis() > peek)
             // A window as high as the screen ends where the bar begins.
             for (x in w) { val b = x.box ?: continue; if (x.seen && x.mode == 5 && b.top <= c.dp(8) && b.bottom > tall - high + c.dp(2)) Native.run({ Grip.ask("place", "task" to x.task, "l" to b.left, "t" to b.top, "r" to b.right, "b" to tall - high) }) {} }

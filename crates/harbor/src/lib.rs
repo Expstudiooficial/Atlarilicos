@@ -1,4 +1,5 @@
 //! Harbor: the file explorer engine. Browsing, searching and long file jobs with progress.
+pub mod more;
 pub mod trash;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -119,7 +120,9 @@ fn civil(t: i64) -> (i64, i64, i64) {
 
 /// A long-running piece of work the screen can watch and stop.
 #[derive(Default)]
-pub struct Job { pub done: AtomicU64, pub total: AtomicU64, pub stop: AtomicBool, pub now: Mutex<String>, pub errors: Mutex<Vec<String>>, pub found: Mutex<Vec<Item>>, pub finished: AtomicBool }
+pub struct Job { pub done: AtomicU64, pub total: AtomicU64, pub stop: AtomicBool, pub now: Mutex<String>, pub errors: Mutex<Vec<String>>, pub found: Mutex<Vec<Item>>,
+    /// What went from where to where, so it can be taken back. An empty first half is something new.
+    pub moved: Mutex<Vec<(PathBuf, PathBuf)>>, pub finished: AtomicBool }
 impl Job {
     fn tick(&self, n: u64) -> bool { self.done.fetch_add(n, Relaxed); !self.stop.load(Relaxed) }
     fn at(&self, p: &Path) { *self.now.lock().unwrap() = p.file_name().unwrap_or_default().to_string_lossy().into_owned(); }
@@ -224,12 +227,16 @@ pub fn transfer(from: &[PathBuf], to: &Path, moving: bool, clash: Clash, j: &Job
         let here = f.parent().and_then(|p| fs::canonicalize(p).ok()) == Some(dest.clone());
         if moving && here { continue; }
         let clash = if here { Clash::Rename } else { clash };
-        if moving {
-            let free = fs::symlink_metadata(&t).is_err();
-            let t2 = if free { t.clone() } else if clash == Clash::Rename { free_name(&t) } else { PathBuf::new() };
-            if !t2.as_os_str().is_empty() && fs::rename(f, &t2).is_ok() { let b = tree_size(&t2).1; if !j.tick(b) { return Err(io::ErrorKind::Interrupted.into()); } continue; }
+        // Folders of the same name become one, unless a folder is copied right next to itself.
+        let old = fs::symlink_metadata(&t); let merge = !here && old.as_ref().is_ok_and(|m| m.is_dir()) && f.is_dir();
+        let t = if old.is_ok() && clash == Clash::Rename && !merge { free_name(&t) } else { t };
+        let new = fs::symlink_metadata(&t).is_err();
+        if moving && new {
+            if fs::rename(f, &t).is_ok() { j.moved.lock().unwrap().push((f.clone(), t.clone())); let b = tree_size(&t).1; if !j.tick(b) { return Err(io::ErrorKind::Interrupted.into()); } continue; }
         }
-        match copy_tree(f, &t, clash, j) {
+        let r = copy_tree(f, &t, clash, j);
+        if new && fs::symlink_metadata(&t).is_ok() && (!moving || matches!(r, Ok(true))) { j.moved.lock().unwrap().push((f.clone(), t.clone())); }
+        match r {
             // The original goes only when every part of it arrived.
             Ok(true) if moving => { let r = if fs::symlink_metadata(f)?.is_dir() { fs::remove_dir_all(f) } else { fs::remove_file(f) }; if let Err(e) = r { j.fail(f, e); } }
             Ok(_) => {}
@@ -256,7 +263,9 @@ pub fn delete(ps: &[PathBuf], volume: &Path, forever: bool, j: &Job) -> io::Resu
 
 #[derive(Deserialize, Default, Clone)]
 #[serde(default)]
-pub struct Query { pub text: String, pub inside: bool, pub kind: String, pub min: u64, pub max: u64, pub days: u64, pub hidden: bool, pub limit: usize }
+pub struct Query { pub text: String, pub inside: bool, pub kind: String, pub min: u64, pub max: u64, pub days: u64, pub hidden: bool, pub limit: usize,
+    /// Must be in the file, on top of what the name must have.
+    pub words: String }
 fn wild(p: &[char], s: &[char]) -> bool {
     let (mut i, mut j, mut star) = (0, 0, None);
     while j < s.len() {
@@ -280,6 +289,7 @@ pub fn search(root: &Path, q: &Query, j: &Job) {
             let n = i.name.to_lowercase();
             let name = match &glob { Some(g) => wild(g, &n.chars().collect::<Vec<_>>()), None => text.split_whitespace().all(|w| n.contains(w)) };
             let ok = (q.kind.is_empty() || q.kind == i.kind) && i.size >= q.min && (q.max == 0 || !i.dir && i.size <= q.max) && (q.days == 0 || i.time >= newest);
+            if ok && !q.words.is_empty() && (i.dir || !contains(&i.path, q.words.to_lowercase().as_bytes())) { continue; }
             if ok && (name || q.inside && !i.dir && !text.is_empty() && contains(&i.path, text.as_bytes())) {
                 let mut f = j.found.lock().unwrap();
                 f.push(i);

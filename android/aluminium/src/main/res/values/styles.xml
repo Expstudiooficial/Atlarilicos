@@ -1,0 +1,1 @@
+<resources><style name="Screen" parent="android:Theme.DeviceDefault.Light.NoActionBar"/><style name="Night" parent="android:Theme.DeviceDefault.NoActionBar"/></resources>

@@ -49,11 +49,13 @@ jobs:
           for i in $(seq 160); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; kill -0 $! || { cat "$RUNNER_TEMP/emu.log"; exit 1; }; sleep 3; done; adb shell getprop ro.atlarilic.version | grep . || { tail -40 "$RUNNER_TEMP/emu.log"; exit 1; }
       - name: Use it
         timeout-minutes: 25
-        env: { SPOILED: org.oxycblt.auxio, ALL: "${{ contains(github.event.head_commit.message, '[all apps]') }}", DESK: "${{ contains(github.event.head_commit.message, '[desk]') }}" }
+        env: { SPOILED: org.oxycblt.auxio, ALL: "${{ contains(github.event.head_commit.message, '[all apps]') }}", DESK: "${{ contains(github.event.head_commit.message, '[desk]') }}", WEB: "${{ contains(github.event.head_commit.message, '[web]') }}" }
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"; apps=(); [ "$ALL" != true ] || mapfile -t apps < <(awk -F'\t' '!/^#/ && $7 != "arm" && $2 != "org.oxycblt.auxio" { print $2 }' android/reef/src/main/assets/apps.tsv)
           # "[desk]" in the message: only a short look at computer mode.
           if [ "$DESK" = true ]; then ATLARILIC_TURN=5554 cargo test -q -p pc -- --ignored; python3 tests/desk.py out/pictures 7801 0123456789abcdef0123456789abcdef; exit; fi
+          # "[web]": only a short look at the browser and Files.
+          if [ "$WEB" = true ]; then python3 tests/web.py out/pictures; exit; fi
           python3 tests/os.py out/pictures "${apps[@]}"
       - name: Log
         if: failure()

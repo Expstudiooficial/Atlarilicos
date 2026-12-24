@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 NDK=${ANDROID_NDK_HOME:-$(ls -d "${ANDROID_HOME:?set ANDROID_HOME}"/ndk/* | sort -V | tail -1)}; BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$BIN/aarch64-linux-android26-clang CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=$BIN/x86_64-linux-android26-clang
-apps="shore harbor reef tide fathom beacon macros forge"
+apps="shore harbor reef tide fathom beacon macros forge aluminium"
 for abi in "${@:-arm64-v8a x86_64}"; do for abi in $abi; do
   tools/native.sh "$apps" "$abi"
   case $abi in arm64-v8a) t=aarch64;; *) t=x86_64;; esac

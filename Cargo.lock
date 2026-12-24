@@ -18,6 +18,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aluminium"
+version = "1.2.92"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "beacon"
 version = "1.2.92"
 dependencies = [
@@ -42,6 +50,7 @@ dependencies = [
 name = "bridge"
 version = "1.2.92"
 dependencies = [
+ "aluminium",
  "beacon",
  "fathom",
  "forge",

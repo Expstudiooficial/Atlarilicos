@@ -1,0 +1,49 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Asked for only when a website wants them and the user agrees. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <uses-feature android:name="android.hardware.location" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+    <queries>
+        <intent><action android:name="android.intent.action.VIEW"/></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
+        <package android:name="com.expstudio.atlarilic.fathom"/>
+        <package android:name="com.expstudio.atlarilic.harbor"/>
+        <provider android:authorities="com.expstudio.atlarilic.shore.theme"/>
+    </queries>
+    <!-- Old sites and devices at home still speak plain http, so a browser has to be able to. Aluminium tries https first. -->
+    <application android:name=".Start" android:label="Aluminium" android:icon="@mipmap/icon_aluminium" android:theme="@style/Screen" android:usesCleartextTraffic="true" android:hardwareAccelerated="true" android:resizeableActivity="true" android:enableOnBackInvokedCallback="true" android:allowBackup="false">
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true"/>
+        <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:supportsPictureInPicture="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|navigation|touchscreen">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.APP_BROWSER"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="http"/><data android:scheme="https"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="http"/><data android:scheme="https"/><data android:mimeType="text/html"/><data android:mimeType="application/xhtml+xml"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.WEB_SEARCH"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <intent-filter android:label="Open in Aluminium"><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
+        </activity>
+        <activity android:name=".Window" android:exported="false" android:documentLaunchMode="always" android:maxRecents="8" android:windowSoftInputMode="adjustResize" android:supportsPictureInPicture="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|navigation|touchscreen"/>
+        <!-- One website as an app of its own. The address must be http or https, and other sites open in the browser. -->
+        <activity android:name=".App" android:exported="true" android:documentLaunchMode="intoExisting" android:windowSoftInputMode="adjustResize" android:supportsPictureInPicture="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|navigation|touchscreen"/>
+        <!-- Private tabs live in a process of their own, with cookies of their own that go when it ends. -->
+        <activity android:name=".Private" android:exported="false" android:process=":private" android:label="Private tabs" android:launchMode="singleTask" android:taskAffinity="com.expstudio.atlarilic.aluminium.private" android:excludeFromRecents="false" android:windowSoftInputMode="adjustResize" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|navigation|touchscreen"/>
+        <activity android:name=".Shelves" android:exported="false" android:label="Aluminium" android:windowSoftInputMode="adjustResize"/>
+        <service android:name=".Play" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+        <service android:name=".Fresh" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <receiver android:name=".Tile" android:exported="false" android:label="Website"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/tile"/></receiver>
+        <provider android:name=".Lend" android:authorities="com.expstudio.atlarilic.aluminium.lend" android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>

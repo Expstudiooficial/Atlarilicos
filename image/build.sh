@@ -43,7 +43,7 @@ mkfs.ext4 -q -b 4096 -I 256 -m 0 -N 16000 -O ^has_journal,^metadata_csum,^64bit,
 mount -o loop "$work/new.img" "$work/new"
 N=$work/new; S=$N/system
 # Apps that Atlarilic replaces or that nobody needs.
-rsync -aHAX --exclude='/lost+found' --exclude='/system/app/'{EasterEgg,Traceur} --exclude='/system/product/app/'{PhotoTable,QuickSearchBox,WebViewShell} \
+rsync -aHAX --exclude='/lost+found' --exclude='/system/app/'{EasterEgg,Traceur} --exclude='/system/product/app/'{PhotoTable,QuickSearchBox,WebViewShell,Browser2} \
   --exclude='/system/fonts/NotoColorEmoji.ttf' "$work/base/" "$N/"
 
 # put MODE LABEL SOURCE TARGET: adds a file with the owner and security label Android expects.
@@ -56,7 +56,7 @@ emoji=$cache/emoji-$(sha256sum "$ROOT/image/emoji.py" | cut -c1-8)-${sum:0:8}.tt
 put 644 system_file "$emoji" "$S/fonts/NotoColorEmoji.ttf"
 
 say "Adding Atlarilic"
-for a in shore reef tide harbor beacon fathom macros forge; do
+for a in shore reef tide harbor beacon fathom macros forge aluminium; do
   apk=out/apks/$a-$lib.apk; [ -f "$apk" ] || { echo "Missing $apk: run tools/apps.sh first"; exit 1; }
   d=$S/priv-app/Atlarilic${a^}; put 644 system_file "$apk" "$d/Atlarilic${a^}.apk"; dirs "$d"
 done

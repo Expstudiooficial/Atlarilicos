@@ -371,3 +371,89 @@ forge	Installing	server	text			Another Alpine package server
 forge	Editor	text	int	14	9..28	Text size
 forge	Editor	wrap	bool	false		Wrap long lines
 forge	Editor	indent	bool	true		Indent new lines
+aluminium	Search	engine	pick	duckduckgo	duckduckgo|google|brave|startpage|bing|ecosia|qwant|custom	Search with
+aluminium	Search	engine_own	text			Address of my own search engine, with {} for the words
+aluminium	Search	hints_net	bool	false		Ask the search engine for ideas while I type
+aluminium	Search	hints_mine	bool	true		Show ideas from my history and stars
+aluminium	Look	bar	pick	bottom	bottom|top	Where the address bar is
+aluminium	Look	strip	pick	auto	auto|always|never	Tabs in a row at the top
+aluminium	Look	marks_bar	bool	false		Row with my starred pages
+aluminium	Look	hide_bar	bool	true		Hide the bar while scrolling down
+aluminium	Look	swipe_bar	bool	true		Swipe along the bar to change tabs
+aluminium	Look	full_url	bool	false		Show the whole address
+aluminium	Look	tab_cols	int	2	1..4	Columns of open tabs
+aluminium	Look	start_often	bool	true		Often opened sites on the first page
+aluminium	Look	start_count	bool	true		Blocked ads on the first page
+aluminium	Pages	dark	pick	auto	auto|on|off	Dark pages
+aluminium	Pages	zoom	int	100	60..220	Text size
+aluminium	Pages	zoom_all	bool	true		Zoom with two fingers on every page
+aluminium	Pages	desktop_all	bool	false		Ask for the desktop version of every site
+aluminium	Pages	pictures	pick	always	always|wifi|never	Load pictures
+aluminium	Pages	script	bool	true		Allow JavaScript
+aluminium	Pages	autoplay	bool	false		Videos may start by themselves with sound
+aluminium	Pages	pull	bool	true		Pull down to load again
+aluminium	Pages	background	bool	true		Sound goes on when I leave the browser
+aluminium	Pages	popout	bool	true		Videos float when I leave a full screen one
+aluminium	Reading view	read_size	int	19	13..34	Letters
+aluminium	Reading view	read_font	pick	serif	serif|sans|mono	Typeface
+aluminium	Reading view	read_paper	pick	auto	auto|white|sepia|night	Paper
+aluminium	Reading view	read_speed	int	10	5..25	Voice speed, 10 is normal
+aluminium	Protection	block_ads	bool	true		Block ads
+aluminium	Protection	block_track	bool	true		Block trackers
+aluminium	Protection	block_notes	bool	true		Hide cookie questions
+aluminium	Protection	block_popups	bool	true		Block windows that open by themselves
+aluminium	Protection	cookies3	bool	true		Block cookies of other sites
+aluminium	Protection	clean	bool	true		Remove tracking marks from links
+aluminium	Protection	https	bool	true		Use a secure connection wherever there is one
+aluminium	Protection	gpc	bool	true		Tell sites not to sell my data
+aluminium	Protection	lists_auto	bool	true		Update the block lists every week on Wi-Fi
+aluminium	Privacy	keep_history	bool	true		Remember where I was
+aluminium	Privacy	keep_logins	bool	true		Offer to save passwords
+aluminium	Privacy	clear_exit	bool	false		Forget cookies and history when I close the browser
+aluminium	Privacy	lock_private	bool	false		Private tabs need my screen lock
+aluminium	Privacy	private_shot	bool	false		Allow pictures of private tabs
+aluminium	Tabs and links	restore	bool	true		Open where I left off
+aluminium	Tabs and links	awake	int	6	2..20	Tabs kept ready, others sleep
+aluminium	Tabs and links	open_front	bool	false		New tabs from links come to the front
+aluminium	Tabs and links	apps	pick	ask	ask|always|never	Links may open other apps
+aluminium	Tabs and links	ask_save	bool	true		Ask before downloading
+aluminium	Tabs and links	devtools	bool	false		Let a PC look inside pages over USB
+aluminium	Page	p_find	act			Find in page
+aluminium	Page	p_read	act			Reading view
+aluminium	Page	p_listen	act			Read aloud
+aluminium	Page	p_translate	act			Translate
+aluminium	Page	p_ai	act			Ask the AI about it
+aluminium	Page	p_widget	act			Put it on the home screen as a widget
+aluminium	Page	p_app	act			Turn it into an app
+aluminium	Page	p_tile	act			Add to the first page
+aluminium	Page	p_star	act			Star
+aluminium	Page	p_share	act			Share
+aluminium	Page	p_qr	act			Show as QR code
+aluminium	Page	p_desktop	act			Desktop version
+aluminium	Page	p_size	act			Text size here
+aluminium	Page	p_zap	act			Remove something from it
+aluminium	Page	p_video	act			Video tools
+aluminium	Page	p_keep	act			Keep for offline
+aluminium	Page	p_print	act			Print or save as PDF
+aluminium	Page	p_shot	act			Picture of the whole page
+aluminium	Page	p_tools	act			Developer tools
+aluminium	Page	p_info	act			About this site
+aluminium	Tabs	t_new	act			New tab
+aluminium	Tabs	t_private	act			New private tab
+aluminium	Tabs	t_back	act			Open the last closed tab
+aluminium	Tabs	t_split	act			Two pages side by side
+aluminium	Tabs	t_window	act			New window
+aluminium	Tabs	t_group	act			Put into a group
+aluminium	Tabs	t_pin	act			Pin or unpin
+aluminium	Tabs	t_double	act			Open it twice
+aluminium	Tabs	t_others	act			Close the other tabs
+aluminium	Library	b_marks	act			Stars
+aluminium	Library	b_history	act			History
+aluminium	Library	b_down	act			Downloads
+aluminium	Library	b_kept	act			Offline pages
+aluminium	Library	b_keys	act			Passwords
+aluminium	Library	b_scripts	act			My scripts
+aluminium	Library	b_shield	act			Protection
+aluminium	Library	b_clear	act			Forget things
+aluminium	Library	b_main	act			Use Aluminium for all links
+aluminium	Library	b_options	act			Options

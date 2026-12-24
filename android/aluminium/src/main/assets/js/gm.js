@@ -1,0 +1,4 @@
+(function(){var N=@N@;var GM_info={script:{name:N},scriptHandler:'Aluminium'};function GM_addStyle(c){var s=document.createElement('style');s.textContent=c;(document.head||document.documentElement).appendChild(s);return s}function GM_getValue(k,d){try{var v=localStorage.getItem('__al.'+N+'.'+k);return v===null?d:JSON.parse(v)}catch(e){return d}}function GM_setValue(k,v){localStorage.setItem('__al.'+N+'.'+k,JSON.stringify(v))}function GM_deleteValue(k){localStorage.removeItem('__al.'+N+'.'+k)}function GM_openInTab(u){return window.open(u,'_blank')}var unsafeWindow=window;var GM={info:GM_info,addStyle:GM_addStyle,getValue:async function(k,d){return GM_getValue(k,d)},setValue:async function(k,v){GM_setValue(k,v)},deleteValue:async function(k){GM_deleteValue(k)}};
+var run=function(){try{(function(){
+@CODE@
+})()}catch(e){console.error('['+N+'] '+e)}};if(@START@||document.readyState!=='loading')run();else document.addEventListener('DOMContentLoaded',run)})()

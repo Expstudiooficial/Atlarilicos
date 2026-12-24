@@ -30,6 +30,10 @@
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.SECONDARY_HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
         </activity>
         <activity android:name=".Pad" android:exported="false" android:label="Touchpad" android:theme="@style/Screen" android:launchMode="singleTask" android:taskAffinity="com.expstudio.atlarilic.pad" android:windowSoftInputMode="adjustResize" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"/>
+        <!-- Asks before an app puts a widget or shortcut on the home screen. -->
+        <activity android:name=".Pin" android:exported="true" android:theme="@style/Clear" android:excludeFromRecents="true" android:taskAffinity="" android:permission="android.permission.START_ANY_ACTIVITY">
+            <intent-filter><action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT"/><action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+        </activity>
         <activity android:name=".Setup" android:exported="false" android:label="Welcome" android:theme="@style/Screen"/>
         <activity android:name=".Ready" android:exported="false" android:theme="@style/Clear" android:excludeFromRecents="true" android:taskAffinity="" android:showWhenLocked="false"/>
         <service android:name=".Watch" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>

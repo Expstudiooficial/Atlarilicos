@@ -28,7 +28,7 @@ object Open {
         if (lim != null) { val (d, n) = (P.data("opens.${a.id}") ?: "$day 0").split(' '); val k = if (d == day) n.toInt() else 0; if (k >= lim) { android.widget.Toast.makeText(c, "You have opened ${a.name} $lim times today. That was your limit.", 1).show(); return }; P.save("opens.${a.id}", "$day ${k + 1}") }
         if (Focus.on() && a.id !in Focus.apps()) { android.widget.Toast.makeText(c, "${a.name} is resting until ${P.i("focus_to")}:00", 1).show(); return }
         val i = Apps.startIntent(c, a); if (adjacent) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-        val go = { Apps.used(a.id); runCatching { c.startActivity(i, if (bounds != null) freeform(bounds, screen) else if (float) floating(c, cascade++) else null) }.onFailure { android.widget.Toast.makeText(c, "${a.name} could not be opened", 0).show() }; Unit }
+        val go = { Apps.used(a.id); runCatching { val o = if (bounds != null) freeform(bounds, screen) else if (float) floating(c, cascade++) else null; if (a.cut != null) c.getSystemService(android.content.pm.LauncherApps::class.java).startShortcut(a.cut, null, o) else c.startActivity(i, o) }.onFailure { android.widget.Toast.makeText(c, "${a.name} could not be opened", 0).show() }; Unit }
         if (a.locked && P.s("pin").isNotEmpty() && c !is Activity) android.widget.Toast.makeText(c, "${a.name} is locked. Open it from the home screen.", 1).show()
         else if (a.locked && P.s("pin").isNotEmpty() && c is Activity) c.ask("Enter your PIN to open ${a.name}", "PIN", ok = "Open", secret = true) { if (it == P.s("pin")) go() else android.widget.Toast.makeText(c, "Wrong PIN", 0).show() } else go()
     }

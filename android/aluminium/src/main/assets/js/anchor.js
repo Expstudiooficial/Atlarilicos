@@ -1,0 +1,2 @@
+(function(x,y){var e=document.elementFromPoint(x,y);for(;e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){var s='';if(e.id&&!/\d{4,}/.test(e.id))s='#'+CSS.escape(e.id);else{var c=[].filter.call(e.classList||[],function(k){return !/\d{4,}/.test(k)&&k.length<40});if(c.length)s=e.tagName.toLowerCase()+c.map(function(k){return '.'+CSS.escape(k)}).join('')}
+if(s){try{if(document.querySelectorAll(s).length===1)return JSON.stringify({s:s,y:e.getBoundingClientRect().top+window.scrollY})}catch(q){}}}return '{}'})(@X@,@Y@)

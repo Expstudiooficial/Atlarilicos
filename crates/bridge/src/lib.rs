@@ -22,6 +22,7 @@ pub fn call(q: &[u8]) -> Vec<u8> {
             #[cfg(feature = "fathom")] ("fathom", f) => fathom_(f, &a),
             #[cfg(feature = "beacon")] ("beacon", f) => beacon_(f, &a),
             #[cfg(feature = "forge")] ("forge", f) => forge_(f, &a),
+            #[cfg(feature = "aluminium")] ("aluminium", f) => aluminium_(f, &a),
             _ => Err(format!("unknown method {m}")),
         }
     }).unwrap_or_else(|_| Err("something went wrong inside the engine".into()));
@@ -35,6 +36,43 @@ fn shore_(f: &str, a: &Value) -> R {
         "palette" => json!(color::palette(color::Rgb::parse(a["accent"].as_str().unwrap_or("")).ok_or("bad colour")?, or(a, "dark", false), or(a, "tint", 0.0), or(a, "boost", 0.0))),
         "shape" => json!(shape::outline(a["name"].as_str().unwrap_or(""), or(a, "corner", 0.4)).into_iter().flat_map(|p| [p.0, p.1]).collect::<Vec<_>>()),
         "search" => { let q: String = arg(a, "q")?; json!({ "apps": find::rank(&q, &arg::<Vec<find::App>>(a, "apps")?, or(a, "limit", 24)), "answer": calc::answer(&q) }) }
+        _ => return Err("unknown".into()),
+    })
+}
+
+#[cfg(feature = "aluminium")]
+fn aluminium_(f: &str, a: &Value) -> R {
+    use aluminium::{address, block, library::*, qr, scripts};
+    static SHIELD: std::sync::RwLock<Option<block::Shield>> = std::sync::RwLock::new(None); static LIB: Mutex<Option<Library>> = Mutex::new(None);
+    let s = |k: &str| a[k].as_str().unwrap_or(""); let mut lib = LIB.lock().unwrap_or_else(|x| x.into_inner());
+    let ready = "the library is not open";
+    Ok(match f {
+        // Filter lists, one text each.
+        "lists" => { drop(lib); let mut n = block::Shield::default(); for t in arg::<Vec<String>>(a, "texts")? { n.read(&t); } let k = n.size(); *SHIELD.write().unwrap_or_else(|x| x.into_inner()) = Some(n); json!(k) }
+        "stops" => { drop(lib); let g = SHIELD.read().unwrap_or_else(|x| x.into_inner()); let k = if or(a, "popup", false) { block::POPUP } else { block::kind(s("url"), s("accept"), s("dest"), or(a, "main", false)) }; json!(g.as_ref().is_some_and(|g| g.stops(s("url"), s("page"), k))) }
+        "sheet" => { drop(lib); let g = SHIELD.read().unwrap_or_else(|x| x.into_inner()); json!(g.as_ref().map(|g| if a["names"].is_array() { g.named(s("page"), &or(a, "names", vec![])) } else { g.sheet(s("page")) }).unwrap_or_default()) }
+        "go" => json!(address::go(s("typed"), s("engine"), s("own"))),
+        "search" => json!(address::search(s("typed"), s("engine"), s("own"))),
+        "shortcut" => json!(address::shortcut(s("typed"))),
+        "clean" => json!(address::clean(s("url"))),
+        "upgrade" => json!(address::upgrade(s("url"))),
+        "short" => json!(address::short(s("url"))),
+        "qr" => json!(qr::make(s("text")).ok_or("This is too long for a QR code")?),
+        "script" => json!(scripts::about(s("code"))),
+        "script_runs" => json!(scripts::runs(&scripts::about(s("code")), s("url"))),
+        "open" => { *lib = Some(Library::open(&arg::<PathBuf>(a, "dir")?).map_err(e)?); json!(true) }
+        "visit" => { lib.as_mut().ok_or(ready)?.visit(or(a, "time", 0), s("url"), s("title")).map_err(e)?; json!(true) }
+        "history" => json!(lib.as_ref().ok_or(ready)?.history(s("find"), or(a, "limit", 500))),
+        "forget" => { lib.as_mut().ok_or(ready)?.forget(s("url")).map_err(e)?; json!(true) }
+        "clear" => { lib.as_mut().ok_or(ready)?.clear(or(a, "since", 0)).map_err(e)?; json!(true) }
+        "marks" => json!(lib.as_ref().ok_or(ready)?.marks()),
+        "mark" => { lib.as_mut().ok_or(ready)?.mark(Mark { url: arg(a, "url")?, title: arg(a, "title")?, folder: or(a, "folder", String::new()), time: or(a, "time", 0) }).map_err(e)?; json!(true) }
+        "unmark" => { lib.as_mut().ok_or(ready)?.unmark(s("url")).map_err(e)?; json!(true) }
+        "starred" => json!(lib.as_ref().ok_or(ready)?.starred(s("url"))),
+        "hints" => json!(lib.as_ref().ok_or(ready)?.hints(s("typed"), or(a, "time", 0), or(a, "limit", 8))),
+        "often" => json!(lib.as_ref().ok_or(ready)?.often(or(a, "time", 0), or(a, "limit", 8))),
+        "export" => json!(lib.as_ref().ok_or(ready)?.export()),
+        "import" => json!(lib.as_mut().ok_or(ready)?.import(s("html"), or(a, "time", 0)).map_err(e)?),
         _ => return Err("unknown".into()),
     })
 }
@@ -63,6 +101,17 @@ fn harbor_(f: &str, a: &Value) -> R {
         "zip_list" => json!(zipkit::Zip::open(&path()?).map_err(e)?.entries.iter().take(5000).map(|x| json!({ "name": x.name, "size": x.size, "dir": x.is_dir() })).collect::<Vec<_>>()),
         "transfer" => { let (p, to, mv, c) = (paths()?, arg::<PathBuf>(a, "to")?, or(a, "move", false), arg(a, "clash")?); json!(jobs.start(move |j| transfer(&p, &to, mv, c, j))) }
         "delete" => { let (p, v, x) = (paths()?, arg::<PathBuf>(a, "volume")?, or(a, "forever", false)); json!(jobs.start(move |j| delete(&p, &v, x, j).map(|id| *j.now.lock().unwrap() = id.unwrap_or_default()))) }
+        "ask" => { let (r, t) = (path()?, arg::<String>(a, "text")?); let mut q = more::ask(&t); q.hidden |= or(a, "hidden", false); json!(jobs.start(move |j| { search(&r, &q, j); Ok(()) })) }
+        "pick" => json!(more::pick(&arg::<Vec<String>>(a, "names")?, &arg::<String>(a, "pattern")?)),
+        "folders" => json!(more::folders(&path()?, or(a, "hidden", false)).map_err(e)?),
+        "empties" => { let p = path()?; json!(jobs.start(move |j| { *j.found.lock().unwrap() = more::empties(&p); Ok(()) })) }
+        "compare" => { let (l, r) = (path()?, arg::<PathBuf>(a, "with")?); json!(jobs.start(move |j| { let d = more::compare(&l, &r, j); *j.now.lock().unwrap() = json!(d).to_string(); Ok(()) })) }
+        "sync" => { let (l, r, both, vl, vr) = (path()?, arg::<PathBuf>(a, "with")?, or(a, "both", false), arg::<PathBuf>(a, "volume")?, arg::<PathBuf>(a, "volume2")?); json!(jobs.start(move |j| more::sync(&l, &r, both, &vl, &vr, j))) }
+        "shelve" => { let mut n = std::collections::BTreeMap::<String, u32>::new(); for (_, f) in more::shelve(&path()?, &arg::<String>(a, "by")?).map_err(e)? { *n.entry(f).or_default() += 1; } json!(n) }
+        "tidy" => { let (p, by) = (path()?, arg::<String>(a, "by")?); json!(jobs.start(move |j| more::tidy(&p, &by, j))) }
+        "back" => { let (m, c, v) = (arg::<Vec<(PathBuf, PathBuf)>>(a, "moved")?, or(a, "copies", false), arg::<PathBuf>(a, "volume")?); json!(jobs.start(move |j| more::back(&m, c, &v, j))) }
+        "split" => { let (p, n) = (path()?, arg::<u64>(a, "part")?); json!(jobs.start(move |j| more::split(&p, n, j))) }
+        "join" => { let p = path()?; json!(jobs.start(move |j| more::join(&p, j))) }
         "search" => { let (r, q) = (path()?, arg::<Query>(a, "query")?); json!(jobs.start(move |j| { search(&r, &q, j); Ok(()) })) }
         "extract" => { let (p, to) = (path()?, free_name(&arg::<PathBuf>(a, "to")?)); json!(jobs.start(move |j| { j.total.store(std::fs::metadata(&p)?.len(), Relaxed); zipkit::extract(&p, &to, |n| { j.done.fetch_add(n, Relaxed); !j.stop.load(Relaxed) }).map(|_| ()) })) }
         "compress" => { let (p, to) = (paths()?, free_name(&arg::<PathBuf>(a, "to")?)); json!(jobs.start(move |j| { j.total.store(p.iter().map(|x| tree_size(x).1).sum(), Relaxed); zipkit::create(&to, &p, |n| { j.done.fetch_add(n, Relaxed); !j.stop.load(Relaxed) }) })) }
@@ -72,7 +121,7 @@ fn harbor_(f: &str, a: &Value) -> R {
             if or(a, "stop", false) { j.stop.store(true, Relaxed); }
             let end = j.finished.load(Relaxed);
             let from: usize = or(a, "from", 0);
-            let v = json!({ "done": j.done.load(Relaxed), "total": j.total.load(Relaxed), "now": *j.now.lock().unwrap(), "errors": *j.errors.lock().unwrap(), "found": j.found.lock().unwrap().iter().skip(from).collect::<Vec<_>>(), "finished": end });
+            let v = json!({ "done": j.done.load(Relaxed), "total": j.total.load(Relaxed), "now": *j.now.lock().unwrap(), "errors": *j.errors.lock().unwrap(), "found": j.found.lock().unwrap().iter().skip(from).collect::<Vec<_>>(), "moved": if end { std::mem::take(&mut *j.moved.lock().unwrap()) } else { vec![] }, "finished": end });
             if end { jobs.forget(id); }
             v
         }

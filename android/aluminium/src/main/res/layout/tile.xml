@@ -1,0 +1,5 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/tile_back" android:clipToOutline="true">
+    <ImageView android:id="@+id/picture" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="Website"/>
+    <TextView android:id="@+id/words" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:padding="12dp" android:textColor="#5A6878" android:textSize="14sp" android:text="Loading…"/>
+    <ImageView android:id="@+id/again" android:layout_width="34dp" android:layout_height="34dp" android:layout_gravity="bottom|end" android:layout_margin="6dp" android:padding="8dp" android:background="@drawable/tile_dot" android:src="@drawable/ic_refresh" android:contentDescription="Load again"/>
+</FrameLayout>

@@ -5,4 +5,6 @@
     <bool name="config_freeformWindowManagement">true</bool>
     <bool name="config_supportsMultiWindow">true</bool>
     <bool name="config_supportsSplitScreenMultiWindow">true</bool>
+    <!-- Links open in Aluminium until the user picks another browser. -->
+    <string name="config_defaultBrowser" translatable="false">com.expstudio.atlarilic.aluminium</string>
 </resources>
