@@ -5,10 +5,18 @@ permissions: { contents: read }
 jobs:
   look:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 14
     strategy:
       fail-fast: false
-      matrix: { n: [1, 2, 3, 4], how: ["-gpu swiftshader_indirect", "-gpu swiftshader_indirect -feature GLDirectMem,GLDMA2", "-gpu swangle", "-gpu lavapipe"] }
+      matrix:
+        n: [1, 2]
+        how:
+          - "-gpu swiftshader_indirect"
+          - "-gpu swiftshader_indirect -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator"
+          - "-gpu swiftshader_indirect -feature Vulkan,GLDirectMem,HasSharedSlotsHostMemoryAllocator"
+          - "-gpu auto"
+          - "-gpu auto -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator"
+          - "-gpu swiftshader_indirect -accel off"
     steps:
       - name: Look
         env: { HOW: "${{ matrix.how }}" }
@@ -17,9 +25,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"; export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"; I="system-images;android-37.0;default;x86_64"
           (yes || true) | sdkmanager --install emulator platform-tools "$I" > /dev/null; echo no | avdmanager create avd -n t -k "$I" -d pixel_5 --force > /dev/null
-          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot $HOW -memory 4096 -cores 4 > emu.log 2>&1 &
-          for i in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; kill -0 $! || { cat emu.log; exit 1; }; sleep 2; done; sleep 5
-          echo "EXT $(adb shell dumpsys SurfaceFlinger | grep -oE 'ANDROID_EMU_[A-Za-z0-9_]+' | sort -u | tr '\n' ' ')"
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot $HOW -verbose -memory 4096 -cores 4 > emu.log 2>&1 &
+          for i in $(seq 200); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; kill -0 $! || { cat emu.log; exit 1; }; sleep 2; done; sleep 5
+          set +e; echo "EXT $(adb shell dumpsys SurfaceFlinger | grep -oE 'ANDROID_EMU_[A-Za-z0-9_]+' | sort -u | tr '\n' ' ')"
           for i in 1 2 3; do echo "SHOT $(adb exec-out screencap -p | wc -c)"; done
           a=$(adb shell pidof system_server); for i in 1 2 3 4 5 6; do adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 1.5; adb shell input keyevent HOME; sleep 1.5; done; b=$(adb shell pidof system_server); echo "RESTART $([ "$a" = "$b" ] && echo no || echo yes) $a $b"
-          grep -iE "feature|direct|vulkan_mode|amd|intel|disab|Selecting" emu.log | cut -c1-220 | head -40
+          adb logcat -d -b crash | grep -m3 "Abort message"; echo "LOG"; cut -c1-260 emu.log | grep -vE "TCG doesn|Extensions" | head -90
