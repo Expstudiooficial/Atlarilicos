@@ -13,7 +13,8 @@ import java.io.File
 
 /** Control: everything that can be changed on this phone, in one place and searchable. */
 class Helm : Screen() {
-    internal val phone by lazy { PhonePages(this) }; private val moving by lazy { Move(this) }
+    internal val phone by lazy { PhonePages(this) }
+    private fun move() { val i = Intent().setClassName("com.expstudio.atlarilic.harbor", "com.expstudio.atlarilic.harbor.Move").putExtra("setup", P.export().apply { remove("pin") }.toString(1)); runCatching { startActivity(i) }.onFailure { note("This needs the app Files") } }
     override fun home() = Page("Control") {
         val own = P.all.filter { it.app == "shore" && it.type != "act" }
         val q = field("Search ${own.size + Phone.all.size} settings"); val hits = put(Col(context)) { setPadding(0, 0, 0, 0) }; val rest = put(Col(context)) { setPadding(0, 0, 0, 0) }
@@ -27,14 +28,14 @@ class Helm : Screen() {
             head("Home screen"); row("Looks and home screen", count(own.size, "option"), R.drawable.ic_image) { looks() }
             head("System")
             row("System updates", if (Updates.mine.isEmpty()) "" else "Version ${Updates.mine}", R.drawable.ic_refresh) { updates() }
-            row("Move to another phone", "Take your contacts, messages and apps with you, also to other systems", R.drawable.ic_send) { moving.open() }
+            row("Move to another phone", "Take your contacts, messages and apps with you, also to other systems", R.drawable.ic_send) { move() }
             packageManager.getInstalledApplications(android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES).firstOrNull { it.packageName.startsWith(PYCMD) && it.flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED == 0 }?.let { p -> row("Bring PyCmd back", "You removed it", R.drawable.ic_code) { Native.run({ Grip.ask("app.back", "app" to p.packageName) }, { note(it) }) { note("PyCmd is back"); refresh() } } }
             row("Hidden settings", "Everything Android remembers, by its inner name", R.drawable.ic_database) { phone.raw() }
             row("Android's own pages", "All the settings that came with Android", R.drawable.ic_window) { phone.more() }
             row("Restart or switch off", icon = R.drawable.ic_power) { choose("Restart or switch off", listOf("Restart", "Switch off")) { i -> Native.run({ Grip.ask(if (i == 0) "power.restart" else "power.off") }, { note(it) }) {} } }
         }
     }
-    private fun go(k: String) = when (k) { "updates" -> updates(); "move" -> moving.open(); "raw" -> phone.raw(); "debug" -> Debug(this).open(); "looks" -> looks(); else -> phone.more() }
+    private fun go(k: String) = when (k) { "updates" -> updates(); "move" -> move(); "raw" -> phone.raw(); "debug" -> Debug(this).open(); "looks" -> looks(); else -> phone.more() }
     private val PLACES = listOf(Triple("System updates", "new version upgrade ota", "updates"), Triple("Move to another phone", "backup export leave iphone switch restore", "move"), Triple("Hidden settings", "raw all advanced", "raw"), Triple("Debugging", "log logcat crash memory cpu bug", "debug"), Triple("Looks and home screen", "theme wallpaper icons launcher", "looks"), Triple("Android's own pages", "settings classic", "more"))
 
     private fun looks() = open("Looks and home screen") {
@@ -58,7 +59,6 @@ class Helm : Screen() {
         row("Paste a look", icon = R.drawable.ic_copy) { ask("Paste a look", "Text from Share my look", ok = "Use it") { t -> runCatching { val o = JSONObject(t); val c = JSONObject(); o.keys().forEach { k -> if (!k.startsWith("data.") && k != "pin") c.put(k, o.getString(k)) }; P.import(c) }.onSuccess { again() }.onFailure { note("That is not a look") } } }
         row("Reset every option", "Your apps and pages stay where they are", R.drawable.ic_refresh, tint = Pearl.look.danger) { confirm("Reset every option?", "All ${P.sp.all.keys.count { !it.startsWith("data.") }} changed options go back to normal. Pages, folders and app names stay.", "Reset options") { P.all.filter { it.app == "shore" }.forEach { P.reset(it.key) }; again() } }
     }
-    override fun onRequestPermissionsResult(q: Int, p: Array<String>, r: IntArray) { super.onRequestPermissionsResult(q, p, r); if (q == 8) moving.pick() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (i.getStringExtra("page") == "updates") updates() }
     override fun onCreate(b: android.os.Bundle?) { Phone.load(this); super.onCreate(b); Apps.load(this); Board.load(); Updates.plan(this); if (intent.getStringExtra("page") == "updates") updates(); intent.getStringExtra("find")?.let { k -> Phone.all.find { it.key == k }?.let { phone.group(it.group) } }; intent.getStringExtra("group")?.let { g -> open(g) { P.all.filter { it.app == "shore" && it.group == g && it.type != "act" }.forEach { settingRow(this, it, ::changed) } } } }
     private val themed = setOf("theme", "night_from", "night_to", "accent", "accent_all", "accent_wall", "tint", "contrast", "radius", "shimmer", "shimmer_width", "tilt", "press", "text_scale", "font", "bold", "motion", "bounce", "haptics")
@@ -69,7 +69,6 @@ class Helm : Screen() {
         runCatching { when (q) {
             5 -> { contentResolver.openInputStream(u)!!.use { i -> File(filesDir, "wall").outputStream().use { i.copyTo(it) } }; P.set("wall", "photo"); P.save("wallAt", "${System.currentTimeMillis()}"); note("Wallpaper set") }
             6 -> { contentResolver.openOutputStream(u)!!.use { it.write(P.export().apply { remove("pin") }.toString(1).toByteArray()) }; note("Setup saved") }
-            9 -> moving.write(u)
             7 -> { P.import(JSONObject(contentResolver.openInputStream(u)!!.use { String(it.readBytes()) }).apply { remove("pin") }); note("Setup loaded"); again() }
         } }.onFailure { note("That file could not be used") }
     }

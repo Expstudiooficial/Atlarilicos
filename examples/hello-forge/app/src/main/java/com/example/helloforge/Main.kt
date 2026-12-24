@@ -36,7 +36,7 @@ class Main : Activity() {
             val end = p.end(); say("\n[${end.stage} ended with ${end.code} after ${end.millis} ms${if (end.why.isEmpty()) "" else ": " + end.why}]\n")
         } catch (e: Forge.Needs) {
             // The user has to do something. Show them the screen for it, and let them press the button again afterwards.
-            say(e.message + "\n"); e.reasons.forEach { say(" - $it\n") }; startIntentSender(e.ask.intentSender, null, 0, 0, 0)
+            say(e.message + "\n"); e.reasons.forEach { say(" - $it\n") }; runOnUiThread { e.show(this) }
         } catch (e: Forge.Blocked) { say("Blocked:\n"); e.reasons.forEach { say(" - $it\n") } } catch (e: Exception) { say("${e.message}\n") }
     }
     private fun pour(i: InputStream) = i.bufferedReader().use { r -> val b = CharArray(4096); while (true) { val n = r.read(b); if (n < 0) break; say(String(b, 0, n)) } }

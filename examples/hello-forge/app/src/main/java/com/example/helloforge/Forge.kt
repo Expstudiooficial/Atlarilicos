@@ -1,8 +1,11 @@
 package com.example.helloforge
 
+import android.app.Activity
+import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import java.io.InputStream
@@ -18,8 +21,11 @@ class Forge(private val c: Context) {
         /** Is this Atlarilic OS, with Forge in it? */
         fun here(c: Context) = c.packageManager.hasSystemFeature("com.expstudio.atlarilic.forge")
     }
-    /** Something the user has to do first: allow your app, look at odd code, or install a language. Send [ask], then try again. */
-    class Needs(val what: String, message: String, val ask: PendingIntent, val reasons: List<String>) : Exception(message)
+    /** Something the user has to do first: allow your app, look at odd code, or install a language. Call [show], then try again. */
+    class Needs(val what: String, message: String, val ask: PendingIntent, val reasons: List<String>) : Exception(message) {
+        /** Opens the screen for it. Since Android 15 the app that sends such a request has to say that it may open one. */
+        fun show(a: Activity) = a.startIntentSender(ask.intentSender, null, 0, 0, 0, if (Build.VERSION.SDK_INT >= 34) ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null)
+    }
     /** The safety checker said no. [reasons] says why, with line numbers. Trying again with the same code gives the same answer. */
     class Blocked(message: String, val reasons: List<String>) : Exception(message)
     class Failed(message: String) : Exception(message)

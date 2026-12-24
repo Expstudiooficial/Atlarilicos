@@ -10,6 +10,8 @@ if [ -z "${ATLARILIC_KEYSTORE:-}" ]; then
   rm -f "$ATLARILIC_KEYSTORE"; keytool -genkeypair -keystore "$ATLARILIC_KEYSTORE" -alias atlarilic -keyalg RSA -keysize 4096 -validity 12000 -dname "CN=Atlarilic OS, O=Exp_Studio" -storepass:env ATLARILIC_KEYSTORE_PASSWORD
 fi
 [ -n "${SKIP_APPS:-}" ] || tools/apps.sh x86_64 arm64-v8a
+# Our own virus scanner must not mind our own apps.
+cargo run -q --release -p reef --example scan -- out/apks/*.apk
 SUDO=""; [ "$(id -u)" = 0 ] || SUDO="sudo -E env PATH=$PATH"
 $SUDO image/build.sh --abi x86_64; $SUDO image/build.sh --abi arm64; [ -z "$SUDO" ] || sudo chown -R "$(id -u)" out
 mv "out/atlarilic-$VERSION-x86_64.img" "$R/"

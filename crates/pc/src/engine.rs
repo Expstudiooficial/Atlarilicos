@@ -157,8 +157,8 @@ impl Home {
     fn phone(&self) -> io::Result<()> {
         let d = self.0.join("phones"); let a = d.join("Atlarilic.avd"); fs::create_dir_all(&a)?;
         fs::write(d.join("Atlarilic.ini"), format!("avd.ini.encoding=UTF-8\npath={}\npath.rel=Atlarilic.avd\ntarget=android-37.0\n", a.display()))?;
-        let cores = std::thread::available_parallelism().map_or(2, |n| n.get() / 2).clamp(2, 6);
-        fs::write(a.join("config.ini"), format!("AvdId=Atlarilic\navd.ini.displayname=Atlarilic OS\navd.ini.encoding=UTF-8\nPlayStore.enabled=no\nabi.type=x86_64\nhw.cpu.arch=x86_64\nhw.cpu.ncore={cores}\nhw.ramSize={}\ndisk.dataPartition.size=8G\nhw.lcd.width=1080\nhw.lcd.height=2340\nhw.lcd.density=420\nhw.gpu.enabled=yes\nhw.gpu.mode=auto\nhw.keyboard=yes\nhw.mainKeys=no\nhw.audioInput=yes\nhw.audioOutput=yes\nhw.camera.back=emulated\nhw.camera.front=emulated\nhw.accelerometer=yes\nhw.gyroscope=yes\nhw.sdCard=no\nshowDeviceFrame=no\nfastboot.forceFastBoot=yes\nimage.sysdir.1=system-images/android-37.0/atlarilic/x86_64/\ntag.id=atlarilic\ntag.display=Atlarilic OS\n", memory()))
+        let cores = std::thread::available_parallelism().map_or(2, |n| n.get() / 2).clamp(2, 8);
+        fs::write(a.join("config.ini"), format!("AvdId=Atlarilic\navd.ini.displayname=Atlarilic OS\navd.ini.encoding=UTF-8\nPlayStore.enabled=no\nabi.type=x86_64\nhw.cpu.arch=x86_64\nhw.cpu.ncore={cores}\nhw.ramSize={}\nvm.heapSize=512\ndisk.dataPartition.size=8G\nhw.lcd.width=1080\nhw.lcd.height=2340\nhw.lcd.density=420\nhw.gpu.enabled=yes\nhw.gpu.mode=auto\nhw.keyboard=yes\nhw.mainKeys=no\nhw.audioInput=yes\nhw.audioOutput=yes\nhw.camera.back=emulated\nhw.camera.front=emulated\nhw.accelerometer=yes\nhw.gyroscope=yes\nhw.sdCard=no\nshowDeviceFrame=no\nfastboot.forceFastBoot=yes\nimage.sysdir.1=system-images/android-37.0/atlarilic/x86_64/\ntag.id=atlarilic\ntag.display=Atlarilic OS\n", memory()))
     }
     fn command(&self, p: PathBuf) -> Command { let mut c = quiet(p); c.env("ANDROID_HOME", self.sdk()).env("ANDROID_SDK_ROOT", self.sdk()).env("ANDROID_AVD_HOME", self.0.join("phones")).env("ANDROID_EMULATOR_HOME", &self.0); c }
     /// Why the processor's virtual machine support cannot be used, if it cannot.
@@ -180,5 +180,5 @@ fn memory() -> u64 {
     #[cfg(windows)] let all = { use windows_sys::Win32::System::SystemInformation::*; // SAFETY: the structure is sized as the call asks.
         unsafe { let mut m: MEMORYSTATUSEX = std::mem::zeroed(); m.dwLength = size_of::<MEMORYSTATUSEX>() as u32; GlobalMemoryStatusEx(&mut m); m.ullTotalPhys >> 20 } };
     #[cfg(not(windows))] let all = fs::read_to_string("/proc/meminfo").ok().and_then(|s| s.split_whitespace().nth(1)?.parse::<u64>().ok()).unwrap_or(8 << 20) >> 10;
-    (all / 3).clamp(2048, 6144)
+    (all / 3).clamp(2048, 8192)
 }

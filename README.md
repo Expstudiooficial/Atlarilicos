@@ -2,23 +2,38 @@
 
 A phone system built on Android 17, by Exp_Studio. White, calm, and changeable down to the last corner. Your apps still work: anything that installs on Android installs here.
 
+## What is in it
+
 | App | What it does |
 |---|---|
-| **Shore** | Home screen, app drawer, side panel, floating windows, app groups |
-| **Helm** | Every option for how the phone looks and behaves, with search |
-| **Harbor** | File explorer. Drag files between two panes, or into other open apps |
-| **Reef** | Antivirus. Checks apps before they install, scans the phone, shows who can use your camera, location and more |
-| **Keel** | The guard under Reef. New files are checked as they appear, and the kernel refuses to open harmful ones |
-| **Tide** | Storage cleaner. Everything it cleans can be undone |
-| **Fathom** | AI on the phone, no internet needed. Models bigger than memory stream from storage; small ones run at full speed |
-| **Beacon** | Turns the phone into a server: websites, file sharing, proxy, ad-blocking DNS, database, webhooks |
-| **PyCmd** | Preinstalled, and kept on its newest version |
+| **Home** | Home screen, drawer, side panel, floating windows, groups of apps that open together |
+| **Control** | Every setting in one place, with search: Android's, ours, and the hidden ones. Debugging, system updates, and moving to another phone |
+| **Files** | What is new, what takes space, pictures, music and documents. Drag files between folders, windows and apps, or carry them on the shelf |
+| **Macros** | Records your taps and plays them back, at any speed, in a loop, even on a hidden screen while you do something else |
+| **Code** | Write and run Python, C, C++, Rust, Go, Java, Node and 8 more, on the phone's own processor |
+| **Antivirus** | Checks apps before they install and files as they appear, and shows who can use your camera, location and more |
+| **Cleaner** | Frees storage. Everything it cleans can be undone |
+| **AI Chat** | AI on the phone, no internet needed. Models bigger than memory stream from storage |
+| **Server** | Turns the phone into a server: websites, file sharing, proxy, ad-blocking DNS, database, webhooks |
+| **PyCmd** | A console with Python. The one system app you can remove |
 
-336 features and options are listed in [`features/features.tsv`](features/features.tsv). A test checks that every one of them has code.
+### New in 1.2
+
+- **Updates by themselves.** The system finds new versions, gets them in the background when you say so, and restarts into them when you are ready. From 1.1 to 1.2 you open the new `AtlarilicOS.exe` once by hand.
+- **Things keep running.** One switch keeps every app alive in the background. Any app can move to a hidden screen and go on there while you use the phone.
+- **Macros**, with ready-made ones such as auto jump, auto clicker and anti-idle. Some games forbid macros and can ban you for them, so check their rules first.
+- **Forge**, which lets apps build and run code in a sandbox, with a real terminal and a checker that refuses harmful code and says why.
+- **Easy to leave.** Contacts, messages, calls, calendar and your apps go into one ZIP that iPhones, other Androids and computers can read.
+
+## For developers
+
+- [`FORGE.md`](FORGE.md): run code from your app. With a [small example app](examples/hello-forge) and a client file to copy
+- [`AGENTS.md`](AGENTS.md): what an AI coding agent needs to know to build for this system or change it
+- [`features/features.tsv`](features/features.tsv) and [`features/android.tsv`](features/android.tsv): every option there is. A test checks that each of ours has code
 
 ## Try it on a Windows PC
 
-Download `AtlarilicOS.exe` from [Releases](../../releases) and open it. It gets the rest by itself (about 2.5 GB, 16 GB of free space) and starts the phone in a window. You need 64-bit Windows 10 or 11 with an Intel or AMD processor. If Windows' virtual machine support is off, the program offers to turn it on.
+Download `AtlarilicOS.exe` from [Releases](../../releases) and open it. It gets the rest by itself (about 2.5 GB, 16 GB of free space) and starts the phone in a window. Over an older version it only gets the new system, and your apps and files stay. You need 64-bit Windows 10 or 11 with an Intel or AMD processor. If Windows' virtual machine support is off, the program offers to turn it on.
 
 Windows may warn that the program is from an unknown publisher, because it is not signed with a paid certificate.
 
@@ -29,14 +44,14 @@ This **erases the phone** and can go wrong. Only do it on a phone you can afford
 You need an arm64 phone that shipped with Android 10 or newer, whose maker allows unlocking the bootloader.
 
 1. Unlock the bootloader the way the maker describes.
-2. Download and unpack `atlarilic-1.0.0-arm64.img.xz`.
+2. Download and unpack `atlarilic-1.2.0-arm64.img.xz`.
 3. Restart the phone into `fastbootd`:
    ```bash
    adb reboot fastboot
    ```
 4. Install the system:
    ```bash
-   fastboot flash system atlarilic-1.0.0-arm64.img
+   fastboot flash system atlarilic-1.2.0-arm64.img
    ```
 5. Clear the old data and start:
    ```bash
@@ -44,6 +59,15 @@ You need an arm64 phone that shipped with Android 10 or newer, whose maker allow
    ```
 
 If fastboot says there is not enough space, `fastboot delete-logical-partition product_a` (or `product_b`) makes room: Atlarilic does not use it. If the phone restarts over and over, its maker's boot check is still on; flash the phone's own `vbmeta` with `--disable-verity --disable-verification`.
+
+**Updating a phone** works the same way, without the last step: `fastboot reboot` in place of `fastboot -w reboot` keeps your data. A phone cannot replace the system it runs from, so Control downloads and checks the file, and a computer puts it on.
+
+## Going back
+
+Control, "Move to another phone" makes one file with your contacts, messages, calls, calendar and apps. Then:
+
+- **On a PC**, close Atlarilic OS, delete the program and the folder `AtlarilicOS` in `%LOCALAPPDATA%`. Nothing else was changed, apart from Windows' virtual machine support if the program switched it on for you.
+- **On a phone**, put the maker's system back with their tool: [flash.android.com](https://flash.android.com) for Google phones, Smart Switch or Odin for Samsung, Mi Flash for Xiaomi. This erases the phone, so make the file first.
 
 ## Google Play
 
@@ -63,16 +87,19 @@ sudo image/build.sh --abi arm64
 
 ## What is where
 
-- `crates/` the engines, in Rust: `fathom`, `reef`, `keel`, `tide`, `harbor`, `beacon`, `shore`, plus `bridge` (connects them to the apps), `disk` and `pc` (the Windows program)
+- `crates/` the engines, in Rust, plus `keel` (guards files), `forge` (runs code), `bridge` (connects the engines to the apps), `disk` and `pc` (the Windows program)
 - `android/` the screens, in Kotlin, with no outside libraries. Android apps must talk to Android in Kotlin or Java, so this part cannot be Rust
 - `image/` turns Google's open-source Android 17 image into Atlarilic OS
 
 ## Good to know
 
-- Beacon serves plain HTTP. Use it on your own network, or put an HTTPS tunnel in front of it.
+- Server speaks plain HTTP. Use it on your own network, or put an HTTPS tunnel in front of it.
 - A model bigger than the phone's memory works, but slowly: every word means reading a lot from storage.
-- No antivirus catches everything. Reef's built-in rules are few; a free abuse.ch key adds daily fingerprints of known malware.
-- Keel blocks a harmful file by giving it a security label that no app may open. The kernel enforces that through SELinux, which every Android phone has. A program that is already running is not stopped by it.
+- No antivirus catches everything, and the checker in Forge can be fooled too. What protects the phone in the end are the walls between apps and around the sandbox.
+- A harmful file is blocked by giving it a security label that no app may open. The kernel enforces that. A program that is already running is not stopped by it.
+- An update is checked against the fingerprint published on this page, over an encrypted connection to GitHub. There is no second signature yet.
+- When an app asks for a file, Files opens. For a few special requests, such as "give this app a whole folder", Android insists on its own picker, so that one is still inside.
+- An unlocked phone is easier to attack for somebody who holds it in their hands. That is the price of any system the maker did not install.
 
 ## Licence
 

@@ -35,7 +35,7 @@ impl Forge {
     }
     /// Programs expect these. They are borrowed from the phone inside this service's own view of the file system.
     fn mounts(&self) -> io::Result<()> {
-        let mut m = self.mounted.lock().unwrap(); if *m { return Ok(()); }
+        let mut m = self.mounted.lock().unwrap(); if *m { return Ok(()); } fs::set_permissions(self.root(), fs::Permissions::from_mode(0o755))?;
         for f in ["dev/null", "dev/zero", "dev/full", "dev/random", "dev/urandom", "dev/tty", "proc"] {
             let (a, b) = (c(&format!("/{f}")), c(&self.root().join(f).to_string_lossy())); os(unsafe { libc::mount(a.as_ptr(), b.as_ptr(), std::ptr::null(), libc::MS_BIND, std::ptr::null()) }).map_err(|e| fail(format!("{f} could not be prepared: {e}")))?;
         }
@@ -49,7 +49,7 @@ impl Forge {
         if !h.exists() { fs::DirBuilder::new().mode(0o700).create(&h)?; chown(&h, Some(uid), Some(uid))?; } Ok((uid, h))
     }
     fn inside(&self, home: &Path, rel: &str) -> io::Result<PathBuf> { let p = Path::new(rel); if rel.is_empty() || rel.len() > 500 || p.components().any(|x| !matches!(x, Component::Normal(_))) { return Err(fail("File names may not leave their folder")); } Ok(home.join(p)) }
-    fn dns(&self, servers: &Value) -> io::Result<()> { let s: String = servers.as_array().into_iter().flatten().filter_map(|x| x.as_str()?.parse::<std::net::IpAddr>().ok()).map(|a| format!("nameserver {a}\n")).collect(); fs::write(self.root().join("etc/resolv.conf"), if s.is_empty() { "nameserver 1.1.1.1\nnameserver 9.9.9.9\n".into() } else { s }) }
+    fn dns(&self, servers: &Value) -> io::Result<()> { let s: String = servers.as_array().into_iter().flatten().filter_map(|x| x.as_str()?.parse::<std::net::IpAddr>().ok()).map(|a| format!("nameserver {a}\n")).collect(); let p = self.root().join("etc/resolv.conf"); fs::write(&p, if s.is_empty() { "nameserver 1.1.1.1\nnameserver 9.9.9.9\n".into() } else { s })?; fs::set_permissions(p, fs::Permissions::from_mode(0o644)) }
 }
 
 /// How a job runs.
@@ -188,6 +188,8 @@ fn as_user<T>(uid: u32, f: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
     let r = f(); unsafe { libc::syscall(libc::SYS_setfsuid, 0); libc::syscall(libc::SYS_setfsgid, 0); } r
 }
 fn main() -> io::Result<()> {
+    // Android starts services so that nobody else may read what they make. Here the programs in the sandbox have to.
+    unsafe { libc::umask(0o022); }
     let a: Vec<String> = std::env::args().skip(1).collect(); let get = |k: &str| a.iter().position(|x| x == k).and_then(|i| a.get(i + 1)).cloned();
     let dir = PathBuf::from(get("--dir").unwrap_or("/data/forge".into())); fs::create_dir_all(&dir)?;
     // Before any thread starts: borrowed mounts stay private to this service.

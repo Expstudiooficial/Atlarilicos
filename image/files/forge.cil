@@ -74,6 +74,15 @@
 (allow forge_inside forge_data_file (lnk_file (create read getattr setattr unlink rename link)))
 (allow forge_inside forge_data_file (sock_file (create read write open getattr setattr unlink)))
 (allow forge_inside forge_data_file (fifo_file (create read write open getattr setattr unlink ioctl lock append)))
+; Questions about terminals and whether data is waiting. Android allows no others by default, and neither does this.
+(allowx forge_inside forge_data_file (ioctl file (range 0x5400 0x54ff)))
+(allowx forge_inside forge_data_file (ioctl dir (range 0x5400 0x54ff)))
+(allowx forge_inside forge_data_file (ioctl fifo_file (range 0x5400 0x54ff)))
+(allowx forge_inside forge (ioctl fifo_file (range 0x5400 0x54ff)))
+(allowx forge_inside forge_inside (ioctl fifo_file (range 0x5400 0x54ff)))
+; Looking for other processes is common and harmless: they simply are not shown.
+(dontaudit forge_inside kernel (dir (search getattr)))
+(dontaudit forge_inside kernel (file (read open getattr)))
 (allow forge_inside self (process (execmem execstack signal sigkill sigstop signull setpgid getsession setrlimit setsched)))
 (allow forge_inside self (unix_stream_socket (connectto)))
 (allow forge_inside forge_inside (unix_stream_socket (connectto)))

@@ -67,7 +67,8 @@ class Hands : AccessibilityService() {
         val left = P.s("panel_side") == "left"; val g = (if (left) Gravity.LEFT else Gravity.RIGHT) or Gravity.TOP; val y = resources.displayMetrics.heightPixels * P.i("panel_y") / 100
         val v = FrameLayout(this).apply { contentDescription = "Open the side panel"; addView(View(context).apply { background = pearl(Pearl.look.accent, 6, false); alpha = P.i("panel_alpha") / 100f }, FrameLayout.LayoutParams(dp(5), -1, if (left) Gravity.LEFT else Gravity.RIGHT)) }
         var x = 0f; v.setOnTouchListener { _, e -> if (e.actionMasked == 0) x = e.rawX else if (e.actionMasked == 2 && kotlin.math.abs(e.rawX - x) > dp(14) && open == null) show(g, y, left); true }; v.setOnClickListener { show(g, y, left) }
-        wm.addView(v, lp(dp(18), dp(P.i("panel_size")), g, y, 0)); handle = v
+        // Android sometimes connects this service twice in a row, and the first connection is already dead. The second one draws it.
+        if (runCatching { wm.addView(v, lp(dp(18), dp(P.i("panel_size")), g, y, 0)) }.isSuccess) handle = v
     }
     private fun show(g: Int, y: Int, left: Boolean) {
         val l = Pearl.look; Apps.load(this); val px = dp(48)

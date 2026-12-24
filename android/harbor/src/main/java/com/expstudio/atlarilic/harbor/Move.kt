@@ -1,8 +1,9 @@
-package com.expstudio.atlarilic.shore
+package com.expstudio.atlarilic.harbor
 
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.provider.CalendarContract
 import android.provider.CallLog
 import android.provider.ContactsContract
@@ -17,22 +18,29 @@ import java.util.TimeZone
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Leaving should be as easy as arriving: one ZIP file in formats that every other phone and computer understands. */
-class Move(private val s: Helm) {
+/**
+ * Leaving should be as easy as arriving: one ZIP file in formats that every other phone and computer understands.
+ * This lives in Files because Files has no right to use the internet: what it reads here cannot leave the phone by itself.
+ */
+class Move : Screen() {
+    private val s get() = this
+    private val setup by lazy { intent.getStringExtra("setup") }
+    override fun onRequestPermissionsResult(q: Int, p: Array<String>, r: IntArray) { super.onRequestPermissionsResult(q, p, r); if (q == 8) pick() }
+    @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: Intent?) { @Suppress("DEPRECATION") super.onActivityResult(q, r, d); if (q == 9 && r == RESULT_OK) d?.data?.let(::write) }
     private class Part(val key: String, val title: String, val note: String, val needs: String?)
     private val parts = listOf(
         Part("contacts", "Contacts", "One .vcf file for iPhone, Android, Google and Outlook", Manifest.permission.READ_CONTACTS), Part("sms", "Text messages", "A page to read and a file for SMS Backup & Restore", Manifest.permission.READ_SMS), Part("calls", "Call history", "A table", Manifest.permission.READ_CALL_LOG),
         Part("calendar", "Calendar", "One .ics file for every calendar app", Manifest.permission.READ_CALENDAR), Part("apps", "My apps", "The install files and a list with links to the stores", null), Part("setup", "My Atlarilic setup", "For coming back", null))
-    fun open() = s.open("Move to another phone") {
+    override fun home() = Page("Move to another phone") {
         text("Take everything with you, to an iPhone, another Android or a computer. Nothing is sent anywhere: you get one file and choose where it goes.")
         val off = P.data("moveOff")?.split(',').orEmpty().toMutableSet()
-        for (p in parts) switch(p.title, p.note, p.key !in off) { if (it) off -= p.key else off += p.key; P.save("moveOff", off.joinToString(",")) }
-        button("Make the file", icon = R.drawable.ic_archive) { val want = parts.filter { it.key !in off }; val ask = want.mapNotNull { it.needs }.filter { s.checkSelfPermission(it) != 0 }; if (ask.isNotEmpty()) s.requestPermissions(ask.toTypedArray(), 8); else pick() }
+        for (p in parts) if (p.key != "setup" || setup != null) switch(p.title, p.note, p.key !in off) { if (it) off -= p.key else off += p.key; P.save("moveOff", off.joinToString(",")) }
+        button("Make the file", icon = R.drawable.ic_archive) { val want = parts.filter { it.key !in off && (it.key != "setup" || setup != null) }; val ask = want.mapNotNull { it.needs }.filter { s.checkSelfPermission(it) != 0 }; if (ask.isNotEmpty()) s.requestPermissions(ask.toTypedArray(), 8); else pick() }
         head("Photos, videos and other files"); text("They are ordinary files. Connect the phone to a computer with a cable and copy the folders DCIM, Pictures, Movies, Music, Documents and Download, or use Server to copy them over Wi-Fi.")
         row("Copy over Wi-Fi", "Opens Server", R.drawable.ic_server) { s.packageManager.getLaunchIntentForPackage("com.expstudio.atlarilic.beacon")?.let(s::startActivity) }
         head("Going back to the old system"); text("On a PC, close Atlarilic OS and delete it from Settings, Apps, or just delete the program and the folder AtlarilicOS in your AppData, Local folder. Nothing else on the PC was changed.\n\nOn a phone, first make the file above. Then put the maker's own system back: Google phones at flash.android.com, Samsung with Smart Switch or Odin, others with the tool from their maker. That erases the phone.")
         row("Step by step", icon = R.drawable.ic_globe) { s.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Expstudiooficial/Atlarilicos#going-back"))) }
-        row("Erase this phone", "Android's own page for it", R.drawable.ic_trash, tint = Pearl.look.danger) { val k = Phone.pages(s).firstOrNull { it.second.className.contains("FactoryReset") }?.second; runCatching { s.startActivity(if (k != null) Intent().setComponent(k) else Intent("android.settings.PRIVACY_SETTINGS")) }.onFailure { s.note("Open Android's own pages and look for Reset") } }
+        row("Erase this phone", "Android's own page for it", R.drawable.ic_trash, tint = Pearl.look.danger) { runCatching { s.startActivity(Intent("com.android.settings.action.FACTORY_RESET")) }.recoverCatching { s.startActivity(Intent("android.settings.PRIVACY_SETTINGS")) }.onFailure { s.note("Open Android's own pages and look for Reset") } }
     }
     fun pick() { @Suppress("DEPRECATION") s.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, "my-phone-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.zip"), 9) }
 
@@ -40,9 +48,9 @@ class Move(private val s: Helm) {
         lateinit var line: android.widget.TextView; var stop = false; val d = s.sheet("Making the file") { line = text("Starting"); text("Keep this open.") }; d.setOnDismissListener { stop = true }
         val off = P.data("moveOff")?.split(',').orEmpty(); val said = ArrayList<String>()
         Native.run({ ZipOutputStream(s.contentResolver.openOutputStream(u, "w")!!.buffered(1 shl 16)).use { z ->
-            for (p in parts) if (p.key !in off && !stop) { s.runOnUiThread { line.text = p.title }
+            for (p in parts) if (p.key !in off && !stop && (p.key != "setup" || setup != null)) { s.runOnUiThread { line.text = p.title }
                 if (p.needs != null && s.checkSelfPermission(p.needs) != 0) { said += "${p.title}: not allowed"; continue }
-                said += "${p.title}: " + runCatching { when (p.key) { "contacts" -> contacts(z); "sms" -> sms(z); "calls" -> calls(z); "calendar" -> calendar(z); "apps" -> apps(z) { t -> s.runOnUiThread { line.text = t }; !stop }; else -> { z.file("atlarilic-setup.json", P.export().apply { remove("pin") }.toString(1)); "saved" } } }.getOrElse { "did not work (${it.message})" } }
+                said += "${p.title}: " + runCatching { when (p.key) { "contacts" -> contacts(z); "sms" -> sms(z); "calls" -> calls(z); "calendar" -> calendar(z); "apps" -> apps(z) { t -> s.runOnUiThread { line.text = t }; !stop }; else -> { z.file("atlarilic-setup.json", setup!!); "saved" } } }.getOrElse { "did not work (${it.message})" } }
             z.file("HOW TO USE THIS.html", guide(said)); if (stop) throw EngineError("Stopped") } }, { d.setOnDismissListener(null); d.dismiss(); s.note(it) }) { d.setOnDismissListener(null); d.dismiss(); s.sheet("Your file is ready") { e -> said.forEach { row(it, icon = R.drawable.ic_check, tint = Pearl.look.good, f = null) }; text("Open \"HOW TO USE THIS.html\" inside it for the next steps. It holds private things, so keep it somewhere safe."); button("Done") { e.dismiss() } } }
     }
     private fun ZipOutputStream.file(n: String, t: String) { putNextEntry(ZipEntry(n)); write(t.toByteArray()); closeEntry() }

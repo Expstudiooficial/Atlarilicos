@@ -8,6 +8,8 @@
     <!-- Every app may ask. The user decides, app by app. -->
     <permission android:name="com.expstudio.atlarilic.permission.RUN_CODE" android:label="ask to run code" android:description="@string/run_code" android:protectionLevel="normal"/>
     <uses-permission android:name="com.expstudio.atlarilic.permission.RUN_CODE"/>
+    <!-- So nothing can float over the question whether an app may run code. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>
     <application android:label="Code" android:icon="@mipmap/icon_forge" android:theme="@style/Screen" android:enableOnBackInvokedCallback="true" android:usesCleartextTraffic="true">
         <!-- Without encryption only for a package server the user names. Everything from it is checked against fixed fingerprints and keys. -->
         <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout">

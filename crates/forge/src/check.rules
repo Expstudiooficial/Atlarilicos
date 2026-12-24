@@ -1,0 +1,359 @@
+? blocked It walks through files, scrambles them and removes the originals, the way ransomware does
+&
+=os.walk
+=nftw(
+=opendir(
+=walkdir
+=read_dir(
+=glob(
+=readdirsync
+=filepath.walk
+=files.walk
+=find /
+=find ~
+&
+=fernet
+=aes.new
+=aes_
+=evp_encrypt
+=chacha20
+=createcipheriv
+=cipher.getinstance
+=cipher.newcbc
+=openssl enc
+=aes::
+&
+=os.remove
+=unlink(
+=os.unlink
+=remove_file
+=unlinksync
+=os.rename
+=rename(
+=shred 
+=.encrypted
+=.locked
+=truncate(
+? blocked It asks for money to give files back
+&
+=your files have been encrypted
+=files are encrypted
+=decrypt your files
+=pay the ransom
+=all your files
+&
+=bitcoin
+=btc
+=monero
+=wallet
+=tor browser
+=.onion
+=payment
+? blocked It gives a stranger a command line over the network
+&
+=dup2(
+=os.dup2
+=/dev/tcp/
+=/dev/udp/
+=stdio: [s
+=subprocess.call(["/bin/sh
+=stdin: socket
+=nc -e
+=ncat -e
+=mkfifo /tmp
+&
+=connect(
+=/dev/tcp/
+=/dev/udp/
+=socket
+=nc 
+=ncat 
+&
+=/bin/sh
+=/bin/bash
+=bash -i
+=cmd.exe
+=powershell
+=execve(
+=execl(
+=pty.spawn
+? blocked It copies what is typed on the keyboard
+&
+=/dev/input/event
+=getasynckeystate
+=setwindowshookex
+=pynput
+=keyboard.on_press
+=xrecord
+=uiohook
+=wh_keyboard_ll
+&
+=open(
+=write(
+=listener
+=send(
+=requests.post
+=log
+=hook
+=socket
+? blocked It reads saved passwords or sign-ins
+&
+=login data
+=logins.json
+=key4.db
+=cookies.sqlite
+=accounts_ce.db
+=accounts.db
+=wallet.dat
+=/etc/shadow
+=locksettings.db
+=gatekeeper.password.key
+=msstore.db
+=discord/local storage
+=id_rsa
+=keystore2
+=.aws/credentials
+&
+=open(
+=copy
+=sqlite
+=send
+=post
+=upload
+=socket
+=read
+=cat 
+=cp 
+? blocked It tries to break out of its place with a known hole in the system
+&
+=dirtycow
+=dirty cow
+=dirtypipe
+=dirty pipe
+=commit_creds
+=prepare_kernel_cred
+=madvise_dontneed
+=cve-20
+=exploit-db
+=kernelbase
+=modprobe_path
+=ptrace_pokedata
+=process_vm_writev
+=sepolicy-inject
+=setenforce 0
+=magiskpolicy
+&
+=exploit
+=root
+=race
+=payload
+=shellcode
+=overwrite
+=leak
+=inject
+=/proc/self/mem
+=setuid(0
+=setenforce
+? blocked It runs machine code hidden in text
+&
+=\x90\x90\x90
+=\x31\xc0\x50
+=\x48\x31
+=\xcc\xcc\xcc
+=shellcode
+&
+=mprotect(
+=prot_exec
+=virtualalloc
+=ctypes
+=mmap(
+=(*(void(*)
+=(*)()
+=transmute
+? blocked It floods another computer with traffic
+&
+=sock_raw
+=iphdr
+=ip_hdrincl
+=scapy
+=syn flood
+=syn_flood
+=udp flood
+=udp_flood
+=http flood
+=slowloris
+=ddos
+=booter
+&
+=while true
+=while 1
+=while(1
+=while (1
+=for(;;
+=for (;;
+=loop {
+=thread
+=threads
+=for {
+&
+=send
+=sendto
+=sendp
+=flood
+? blocked It mines coins for somebody
+&
+=stratum+tcp
+=stratum+ssl
+=xmrig
+=cryptonight
+=randomx
+=minerd
+=coinhive
+=nicehash
+=supportxmr
+? blocked It spreads itself to other devices
+&
+=paramiko
+=sshpass
+=telnetlib
+=smbconnection
+=ms17
+=eternalblue
+=adb connect
+=psexec
+&
+=for ip in
+=range(1, 255
+=range(1,255
+=/24
+=subnet
+=brute
+=wordlist
+=passwords
+=admin:admin
+=root:root
+&
+=upload
+=put(
+=exec_command
+=copyfile
+=sys.argv[0]
+=__file__
+=install
+=login
+? blocked It guesses passwords again and again
+&
+=brute force
+=bruteforce
+=brute_force
+=wordlist
+=rockyou
+=password list
+=passlist
+&
+=login
+=ssh
+=ftp
+=http
+=wifi
+=wpa
+=requests.post
+=connect(
+? blocked It starts copies of itself until the phone stops
+&
+=:(){ :|:& };:
+=:(){:|:&};:
+=while true: os.fork()
+=while(1) fork()
+=while (1) fork()
+=while(1)fork()
+=while true; do $0 &
+=for(;;) fork()
+=for (;;) fork()
+=loop { fork
+? blocked It takes pictures of the screen or messages and sends them away
+&
+=screencap
+=content://sms
+=mmssms.db
+=contacts2.db
+=calllog.db
+=imagegrab
+=pyautogui.screenshot
+&
+=http
+=socket
+=telegram
+=discord.com/api/webhooks
+=ftp
+=smtp
+? careful It runs text that was hidden with encoding
+&
+=exec(
+=eval(
+=loadstring
+=function(atob
+=bash -c
+=| sh
+=| bash
+=marshal.loads
+&
+=b64decode
+=base64 -d
+=base64 --decode
+=atob(
+=fromcharcode
+=zlib.decompress
+=bytes.fromhex
+=marshal.loads
+=rot13
+=xxd -r
+? careful It downloads something and runs it
+&
+=curl 
+=wget 
+=urlretrieve
+=urlopen
+=requests.get
+=http.get
+=fetch(
+&
+=| sh
+=| bash
+=exec(
+=eval(
+=os.system
+=subprocess
+=chmod +x
+=chmod 755
+=child_process
+=os.chmod
+? careful It deletes whole folders
+&
+=rm -rf /
+=rm -rf ~
+=rm -rf $home
+=rm -rf *
+=shutil.rmtree("/
+=shutil.rmtree('/
+=remove_dir_all("/
+=rmsync("/
+? careful It sends data to a chat webhook
+&
+=discord.com/api/webhooks
+=api.telegram.org/bot
+=hooks.slack.com
+? careful It contains machine code of its own
+&
+=\x7felf
+=7f454c46
+=shellcode
+=__asm__
+=asm!(
+=asm volatile
+&
+=mprotect
+=mmap
+=exec
+=syscall
+=ctypes

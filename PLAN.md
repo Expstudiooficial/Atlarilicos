@@ -16,17 +16,18 @@ distribute needs a certification agreement between Exp_Studio and Google.
 
 ## What we build
 
-| Name | What it is | What it does |
+| App | Name in the code | What it does |
 |---|---|---|
-| **Shore** | Home | Home screen, drawer, dock, gestures, themes, floating windows, saved app groups, first-time setup |
-| **Harbor** | Files | Two panes, tabs, search, archives, drag and drop to and from other apps |
-| **Reef** | Antivirus | Scanning, install blocking, quarantine |
-| **Tide** | Cleaner | Junk, duplicates, leftovers, storage map, undo |
-| **Fathom** | Local AI | Streaming mode for models bigger than RAM, fast mode for phones with RAM |
-| **Beacon** | Server | 24/7 web, files, proxy, port forwarding, DNS ad-block, database, dashboard |
-| **Helm** | Tweaks | Every customisation switch in one searchable place |
-| **Keel** | System service | Real-time protection below the apps |
-| **PyCmd** | Console | Preinstalled, newest version from its release feed, checksum verified |
+| **Home** and **Control** | Shore, Helm | Home screen, drawer, floating windows, first-time setup; every setting of the phone in one searchable place, system updates, debugging |
+| **Files** | Harbor | Overview, two panes, tabs, shelf, archives, drag and drop to and from other apps |
+| **Antivirus** | Reef | Scanning, install blocking, quarantine |
+| **Cleaner** | Tide | Junk, duplicates, leftovers, storage map, undo |
+| **AI Chat** | Fathom | Streaming mode for models bigger than RAM, fast mode for phones with RAM |
+| **Server** | Beacon | 24/7 web, files, proxy, port forwarding, DNS ad-block, database, dashboard |
+| **Macros** | Macros, Crew | Records taps and plays them back, also on a hidden screen |
+| **Code** | Forge | Builds and runs programs in a sandbox, for the user and for other apps |
+| **PyCmd** | | Preinstalled, newest version from its release feed, checksum verified. The only one that can be removed |
+| (no screen) | Keel | Real-time protection below the apps |
 
 Engines are Rust. Screens are a thin Kotlin layer, because Android only lets apps draw through it.
 
@@ -46,19 +47,27 @@ Android's own app runtime stays, because Play Store and every APK need it.
 4. For mixture-of-experts models, only the experts each word needs are read.
 5. Any RAM you allow is used to keep chunks loaded. Allow enough and it is the normal fast mode.
 
-## Order of work
+## Done
 
 1. Rust engines, each with tests
-2. Android apps on top of them
-3. The 300+ feature list, with a test that fails if a listed feature has no code behind it
-4. Image builder
-5. Boot it, screenshot it, fix it
-6. Rename the repository
+2. Android apps on top of them, and a feature list with a test that fails if a listed feature has no code behind it
+3. Image builder, and a Windows program that runs the system on a PC
+4. 1.2: updates by themselves, macros, a sandbox for code, one settings app, new names
+
+## Next
+
+**Desk: the phone as a computer.** Three levels, picked by what is plugged in:
+
+1. Mouse or keyboard on the phone itself: pointer, shortcuts and window snapping on the normal screen.
+2. A TV, by cable or over the air: a computer screen on the TV, driven by a keyboard and mouse or by the phone as touchpad and keyboard.
+3. A monitor with keyboard and mouse: taskbar, start menu, windows that snap, several desktops.
+
+**Windows programs (experimental, off until switched on).** Opens `.exe` files in the sandbox, with touch buttons you can move and resize.
 
 ## Limits
 
 - Needs an unlockable bootloader and Android's Treble support. iPhones and locked phones cannot take it.
 - The apps also install on ordinary Android phones, without the system-level parts.
 - Streaming a huge model saves RAM but is slow. Storage speed is the limit.
-- Stock Android kernels ship with `fanotify` off. Blocking a file before it runs needs our kernel
-  setting. On stock kernels Reef blocks bad apps at install time and quarantines files after they land.
+- Stock Android kernels cannot hold a program before it starts. Keel blocks files with a security label instead, right after they land.
+- An unlocked bootloader means someone who holds the phone can change its system. No software can undo that.

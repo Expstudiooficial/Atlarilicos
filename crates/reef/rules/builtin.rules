@@ -23,6 +23,23 @@ rule Android.AndroRAT.RAT malicious apk,dex 1
 = my/app/client/ProcessCommand
 why Contains the AndroRAT remote control spyware.
 
+rule Android.AndroRAT.ReverseShell malicious apk,dex 1
+= com/example/reverseshell2
+why Contains the AndroRAT remote control spyware.
+
+rule Android.L3MON.RAT malicious apk,dex 1
+= com/etechd/l3mon
+why Contains the L3MON remote control spyware.
+
+rule Android.Rafel.RAT malicious apk,dex 1
+= com/velociraptor/raptor
+why Contains the Rafel remote control spyware, which can also lock your files.
+
+rule Android.Rooting.Tool suspicious apk,dex 1
+= com/geohot/towelroot
+= com/kingroot/kinguser
+why Breaks into the system through a security hole to get full control of the phone.
+
 rule Linux.Mirai.Botnet malicious elf 2
 = /bin/busybox MIRAI
 = dvrHelper
@@ -47,6 +64,32 @@ rule Script.ReverseShell malicious script 1
 = sh -i
 = 0>&1
 why Opens a hidden remote control connection to another computer.
+
+rule Script.PythonShell malicious script,text 2
+! os.dup2(
+! socket.socket(
+= pty.spawn(
+= subprocess.call(["/bin/sh"
+= subprocess.call(["/bin/bash"
+= .fileno(),2)
+= .fileno(), 2)
+why Gives a stranger on the internet a command line on your device.
+
+rule Script.ForkBomb malicious script,text 1
+= :(){ :|:& };:
+= :(){ :|: & };:
+why Starts copies of itself until the device hangs.
+
+rule Windows.HiddenDownloader suspicious script,text 2
+= DownloadString(
+= DownloadFile(
+= Net.WebClient
+= powershell -enc
+= -ExecutionPolicy Bypass
+= -WindowStyle Hidden
+= IEX(
+= IEX (
+why Makes a Windows PC download something and run it without asking.
 
 rule Script.HiddenDownloader suspicious script 1
 ! /data/local/tmp

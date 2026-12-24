@@ -160,7 +160,7 @@ class Pane(private val a: Main, private val n: Int, var dir: String) : LinearLay
         if (!a.picking) { row("Trash", if (o == null) "" else size(o.getLong("trash")), R.drawable.ic_trash) { folder("d_trash") }
             head("Make room"); row("Biggest files", "The 40 that take the most space", R.drawable.ic_sort) { seen?.let { show("Biggest files", it.getJSONArray("big").objects()) } ?: a.note("Still counting") }
             row("Same file twice", "Finds copies by what is in them, not by name", R.drawable.ic_copy) { a.job("Comparing files", "harbor.same", "path" to a.home) { j -> show("Copies", j.getJSONArray("found").objects()) } }
-            head("More"); row("Send files over Wi-Fi", "Opens Server, so any computer nearby can fetch and send", R.drawable.ic_network) { a.packageManager.getLaunchIntentForPackage("com.expstudio.atlarilic.beacon")?.let(a::startActivity) ?: a.note("Server is not on this phone") } }
+            head("More"); row("Move to another phone", "Contacts, messages, calls, calendar and apps in one file", R.drawable.ic_send) { a.startActivity(Intent(a, Move::class.java)) }; row("Send files over Wi-Fi", "Opens Server, so any computer nearby can fetch and send", R.drawable.ic_network) { a.packageManager.getLaunchIntentForPackage("com.expstudio.atlarilic.beacon")?.let(a::startActivity) ?: a.note("Server is not on this phone") } }
     }
     private fun draw() {
         head.removeAllViews(); a.touch(this)

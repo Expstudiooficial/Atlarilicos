@@ -89,7 +89,7 @@ s.languages     // everything Forge knows:   [python, c, cpp, rust, …]
 s.installed     // what is on this phone:    [python, c, make]
 s.detailsJson   // names, download sizes, and the exact build and run commands
 
-try { forge.install("rust", "clang", "make") } catch (e: Forge.Needs) { startIntentSender(e.ask.intentSender, null, 0, 0, 0) }
+try { forge.install("rust", "clang", "make") } catch (e: Forge.Needs) { e.show(activity) }
 ```
 
 `install` takes the language names above, the tools `clang` `make` `cmake` `git` `gdb` `curl` `ssh` `vim` `nano` `tmux`, and the name of any other [Alpine package](https://pkgs.alpinelinux.org/packages?branch=v3.25), such as `ffmpeg` or `sqlite`. The user sees what is asked for and how big it is, and decides. Everything is signed by Alpine and checked before it is installed.
@@ -102,11 +102,11 @@ A call that did not work says exactly why. `Forge.kt` turns each kind into its o
 
 | Exception | Meaning | What to do |
 |---|---|---|
-| `Forge.Needs` | The user has to do something first. `what` is `permission`, `review`, `language` or `install` | Start `ask`, then try again |
+| `Forge.Needs` | The user has to do something first. `what` is `permission`, `review`, `language` or `install` | Call `show(activity)`, then try again |
 | `Forge.Blocked` | The safety checker refused. `reasons` is a list such as `It gives a stranger a command line over the network (line 3)` | Show the reasons. The same code gets the same answer |
 | `Forge.Failed` | Something else, in plain words, such as `Eight programs of your app are running already` | Show the message |
 
-A program that did start ends with `End`: `code` is its exit code, `stage` says whether that was the `build` or the `run`, and `why` is filled in when a limit ended it, such as `It ran longer than 60 seconds`.
+A program that did start ends with `End`: `code` is its exit code, `stage` says whether that was the `build` or the `run`, and `why` is filled in when a limit ended it, such as `It took too long` or `It used too much memory`.
 
 ### What the checker looks for
 
@@ -152,4 +152,6 @@ If your app is closed, its programs end. For something that should go on, hold a
 | `wipe` | | | |
 
 Limits: `network` `seconds` `memory` `terminal` `columns` `rows`.
+`ask` is a `PendingIntent`. An app that targets Android 15 or newer has to send it with `ActivityOptions.setPendingIntentBackgroundActivityStartMode(MODE_BACKGROUND_ACTIVITY_START_ALLOWED)`, or Android silently opens nothing.
+
 Any answer can instead hold `need` + `message` + `ask`, or `blocked` + `error` + `reasons[]`, or just `error`.
