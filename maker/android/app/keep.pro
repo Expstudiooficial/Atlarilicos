@@ -1,0 +1,2 @@
+-keep class com.expstudio.maker.Native { *; }
+-keepclassmembers class com.expstudio.maker.** { @android.webkit.JavascriptInterface <methods>; }

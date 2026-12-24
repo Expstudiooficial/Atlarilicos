@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Rust
         run: rustup update stable --no-self-update && rustup target add wasm32-unknown-unknown
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\nmaker/target", key: "maker-windows-${{ hashFiles('maker/Cargo.lock') }}" }
       - name: Build
         run: ./build-ui.sh && cargo build --release -p maker-windows && mkdir -p dist && cp target/release/Maker.exe dist/ && ls -l dist
       - name: Use it
