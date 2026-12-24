@@ -1,6 +1,6 @@
 name: Maker
 # Builds Maker for Windows and Android and uses both like a person.
-# Only the branch "maker" holds this program. Its releases are named maker-v0.1.0 and so on, and are made by hand.
+# When the version in Cargo.toml is new and the Windows program passed its test, it is released as maker-v0.1.0 and so on.
 on:
   push:
     branches: [maker]
@@ -64,3 +64,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: maker-android, path: dist, if-no-files-found: ignore }
+  release:
+    needs: windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: maker-windows, path: got }
+      - name: Release it, if this version is new
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); tag=maker-v$v
+          if gh release view "$tag" > /dev/null 2>&1; then echo "$tag is already out"; exit 0; fi
+          mkdir out; cp got/Maker.exe Maker-guide.pdf out/; cd out; zip -9 Maker-Windows.zip Maker.exe Maker-guide.pdf; sha256sum Maker* > SHA256SUMS
+          # Never the latest release: phones and PCs with Atlarilic OS look for system updates there.
+          gh release create "$tag" ./* --target "$GITHUB_SHA" --title "Maker $v" --notes-file ../.github/release-notes.md --prerelease --latest=false
