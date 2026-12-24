@@ -14,12 +14,12 @@ import com.expstudio.atlarilic.kit.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-class App(val id: String, val info: LauncherActivityInfo) {
-    val pkg: String get() = info.componentName.packageName
-    val real: String = SystemApps.names[pkg] ?: info.label.toString()
+class App(val id: String, val info: LauncherActivityInfo?, val web: Site? = null) {
+    val pkg: String get() = info?.componentName?.packageName ?: id
+    val real: String = web?.name ?: SystemApps.names[pkg] ?: info?.label.toString()
     val name: String get() = Apps.over(id, "name") ?: real
-    val system: Boolean get() = info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
-    val since: Long get() = info.firstInstallTime
+    val system: Boolean get() = info != null && info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+    val since: Long get() = info?.firstInstallTime ?: 0
     val uses: Int get() = Apps.uses.optInt(id)
     val hidden: Boolean get() = Apps.over(id, "hide") == "1"
     val locked: Boolean get() = Apps.over(id, "lock") == "1"
@@ -39,7 +39,7 @@ object Apps {
         fun j(k: String) = runCatching { JSONObject(P.data(k) ?: "{}") }.getOrDefault(JSONObject())
         uses = j("uses"); last = j("last"); overs = j("overs")
         val la = c.getSystemService(LauncherApps::class.java)
-        list = la.getActivityList(null, Process.myUserHandle()).map { App(it.componentName.flattenToShortString(), it) }.filter { it.info.componentName.className != "com.expstudio.atlarilic.shore.Home" && it.pkg !in SystemApps.gone }.sortedBy { it.name.lowercase() }
+        list = la.getActivityList(null, Process.myUserHandle()).map { App(it.componentName.flattenToShortString(), it) }.filter { it.info?.componentName?.className != "com.expstudio.atlarilic.shore.Home" && it.pkg !in SystemApps.gone }.plus(Sites.mine().map { App("web:" + it.url, null, it) }).sortedBy { it.name.lowercase() }
         by = list.associateBy { it.id }
     }
     operator fun get(id: String) = by[id]
@@ -58,7 +58,31 @@ object Apps {
     }
     fun forgetIcons() = icons.evictAll()
     fun icon(c: Context, a: App, px: Int): Bitmap = icons.get("${a.id}@$px") ?: Forge.make(c, a, px).also { icons.put("${a.id}@$px", it) }
-    fun startIntent(a: App) = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName.unflattenFromString(a.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+    fun startIntent(a: App) = if (a.web != null) Intent(Intent.ACTION_VIEW, android.net.Uri.parse(a.web.url)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName.unflattenFromString(a.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+}
+
+/** A website that sits between the apps. It opens in the browser. */
+class Site(val name: String, val url: String, val color: Int)
+object Sites {
+    /** Offered on first start. Their makers do not let other systems include the apps themselves. */
+    val known = listOf(Site("Gmail", "https://mail.google.com", 0xFFD94235.toInt()), Site("YouTube", "https://m.youtube.com", 0xFFE02020.toInt()), Site("Google Maps", "https://maps.google.com", 0xFF2E8B57.toInt()), Site("Google Drive", "https://drive.google.com", 0xFF2F6FDE.toInt()), Site("Google Photos", "https://photos.google.com", 0xFFE0A100.toInt()),
+        Site("Instagram", "https://www.instagram.com", 0xFFC13584.toInt()), Site("TikTok", "https://www.tiktok.com", 0xFF111111.toInt()), Site("Spotify", "https://open.spotify.com", 0xFF1E8E5A.toInt()), Site("Facebook", "https://m.facebook.com", 0xFF2A5BD7.toInt()), Site("Reddit", "https://www.reddit.com", 0xFFE4703A.toInt()), Site("Netflix", "https://www.netflix.com", 0xFF8E1B1B.toInt()), Site("Claude", "https://claude.ai", 0xFFC96442.toInt()))
+    fun mine(): List<Site> = runCatching { JSONArray(P.data("sites") ?: "[]").objects().map { Site(it.getString("n"), it.getString("u"), it.getInt("c")) } }.getOrDefault(emptyList())
+    private fun save(l: List<Site>) = P.save("sites", JSONArray(l.map { JSONObject().put("n", it.name).put("u", it.url).put("c", it.color) }).toString())
+    fun has(s: Site) = mine().any { it.url == s.url }
+    /** Adds it to the app list and to the home screen. */
+    fun add(c: Context, s: Site) { if (has(s)) return; save(mine() + s); Apps.load(c); if (!Board.empty) Board.add(Item.app("web:" + s.url)) }
+    fun remove(c: Context, url: String) { save(mine().filter { it.url != url }); Apps.load(c); Board.tidy(); Board.save() }
+    /** What people type, as a safe address. Null when it is not one. */
+    fun address(t: String): String? { val u = t.trim().let { if ("://" in it) it else "https://$it" }; val p = runCatching { android.net.Uri.parse(u) }.getOrNull() ?: return null; return if (p.scheme in listOf("https", "http") && p.host?.contains('.') == true && ' ' !in u) u else null }
+    private class Letter(private val t: String, private val c: Int) : Drawable() {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c; textAlign = Paint.Align.CENTER; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
+        override fun draw(v: Canvas) { val b = bounds; p.textSize = b.height() * .36f; v.drawText(t, b.exactCenterX(), b.exactCenterY() - (p.ascent() + p.descent()) / 2, p) }
+        override fun setAlpha(a: Int) { p.alpha = a }; override fun setColorFilter(f: ColorFilter?) { p.colorFilter = f }
+        override fun setTintList(t: android.content.res.ColorStateList?) { p.color = t?.defaultColor ?: c }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+    fun icon(s: Site): Drawable { val t = s.name.trim().take(1).uppercase(); val back = android.graphics.drawable.ColorDrawable(s.color); return if (Build.VERSION.SDK_INT >= 33) AdaptiveIconDrawable(back, Letter(t, Color.WHITE), Letter(t, Color.WHITE)) else AdaptiveIconDrawable(back, Letter(t, Color.WHITE)) }
 }
 
 /** Android's own apps, made to fit in: clear names, and logos from the same family as ours. */
@@ -82,7 +106,7 @@ object Forge {
         val skin = Apps.over(a.id, "skin") ?: P.s("icon_skin")
         val sh = P.i("icon_shadow"); val pad = px * 0.03f + if (sh > 0) px * 0.03f else 0f
         val out = Path().also { val m = Matrix(); m.setRectToRect(RectF(0f, 0f, 1f, 1f), RectF(pad, pad, px - pad, px - pad), Matrix.ScaleToFit.FILL); shapeNow().transform(m, it) }
-        val d: Drawable = (if (P.b("icon_system")) SystemApps.icons[a.pkg]?.let { c.getDrawable(it) } else null) ?: a.info.getIcon(0) ?: c.packageManager.defaultActivityIcon
+        val d: Drawable = (if (P.b("icon_system")) SystemApps.icons[a.pkg]?.let { c.getDrawable(it) } else null) ?: a.web?.let { Sites.icon(it) } ?: a.info?.getIcon(0) ?: c.packageManager.defaultActivityIcon
         val own = Apps.over(a.id, "color")?.let { runCatching { Color.parseColor(it) }.getOrNull() }
         val fill = own ?: when (skin) { "pearl" -> l.raised; "tinted" -> l.soft; "mono" -> l.ink; else -> l.raised }
         val glyph = when (skin) { "tinted", "outline" -> l.accent; "mono" -> l.ground; else -> l.ink }

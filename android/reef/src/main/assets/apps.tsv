@@ -1,0 +1,21 @@
+# The checklist of first start. group, package, name, what it is, ticked, where from, phone rule, MB, SHA-256 of the maker's key.
+# Phone rule: empty = one file for every phone, arm = only for phones with an ARM chip, m:a:x = the number of the version, divided by m, leaves a on ARM and x on x86_64.
+Every day	org.mozilla.fennec_fdroid	Web browser	Firefox under the name Fennec, with ad blockers	yes	fdroid	100:20:10	130	06665358efd8ba05be236a47a12cb0958d7d75dd939d77c2b31f5398537ebdc5
+Every day	net.thunderbird.android	Mail	Thunderbird. Works with Gmail, Outlook, iCloud and others	yes	fdroid		11	b6524779b3dbbc5ac17a5ac271ddb29dcfbf723578c238e03c3c217811356dd1
+Every day	app.organicmaps	Maps	Organic Maps. Finds the way without internet too	yes	fdroid		62	e216fc386c327ec88d056026f1dea27be2bc3f9d7ee956e4361c4b64ec459fe9
+Every day	org.breezyweather	Weather	Breezy Weather, with a home screen widget	yes	fdroid		19	29d435f70aa9aec3c1faff7f7ffa6e15785088d87f06ecfcab9c3cc62dc269d8
+Every day	org.fossify.notes	Notes	Fossify Notes, with lists to tick off	yes	fdroid		9	affdb124d3f4720c2f98dbca9eacba0514fba4306e20a2786c861c3c0d6ff292
+Every day	com.artifex.mupdf.viewer.app	PDF reader	MuPDF, small and quick	yes	fdroid	arm	16	f7de6763f66a3c6e7b0c8b78e528cb1c1f5dd3b3b0e2859e36e49988d7fadcce
+Talk to people	org.thoughtcrime.securesms	Signal	Private messages and calls	no	signal		114	4be4f6cd5be844083e900279dc822af65a547fecc26aba7ff1f5203a45518cd8,29f34e5f27f211b424bc5bf9d67162c0eafba2da35af35c16416fc446276ba26
+Talk to people	org.telegram.messenger.web	Telegram	Chats, groups and channels	no	https://telegram.org/dl/android/apk		94	49c1522548ebacd46ce322b6fd47f6092bb745d0f88082145caf35e14dcc38e1
+Music and video	org.videolan.vlc	VLC	Plays every kind of video and music	yes	fdroid	10:6:8	48	80535be61eedb9a03b0476a6f493d496c3498770404339ea7a8000f5e61d22c0
+Music and video	org.oxycblt.auxio	Music	Auxio plays the songs on your phone	no	fdroid		10	65b3e62a2b57bf73235be6d2d42ae546fcb02fd17f62cd14500d1c412a285972
+Music and video	de.danoeh.antennapod	Podcasts	AntennaPod. No account needed	no	fdroid		15	179430565a4a04bfe7827483243099bd10870410800cd7c4c7b48d8d3226df55
+Safety	com.kunzisoft.keepass.libre	Passwords	KeePassDX keeps them in one locked file	no	fdroid		15	c810aab7efa4d5ad3fc2941fdf5f99b88a3b73f86219715627edb4dabac541a4
+Safety	com.beemdevelopment.aegis	Sign-in codes	Aegis makes the 6 numbers that websites ask for	no	fdroid		6	09cfde62e2a81c8050d3be4c20e3f8d8ddd01531be1b47cb3b0eec213f641f89
+Handy	org.localsend.localsend_app	Send to a PC	LocalSend sends files to any phone or computer nearby	no	fdroid	10:3:1	45	3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6
+Handy	org.kde.kdeconnect_tp	Link to a PC	KDE Connect shares messages, files and the clipboard	no	fdroid		7	79b50031486746dffbc746f48fb0eb62fc7bb0ae7b976e7d6507b2c078840d92
+Handy	net.sourceforge.opencamera	Better camera	Open Camera, with many settings	no	fdroid		4	438991c968e8d308ca34078d37511c90c502d596baf9f0d0c5fbd1c9bf67df6d
+Handy	helium314.keyboard	Keyboard	HeliBoard. Never goes online	no	fdroid		21	5ec0a5313aa43558ee75b20b58ccd8194cdbf066df94a43ba288d933d60b86ce
+Handy	org.wikipedia	Wikipedia	All of it, to read offline too	no	fdroid		103	1c3ddb0e8f3258b0ff3b7b6a608d19e7cdeed38a5897bbda23bac155923b1267
+Handy	org.fdroid.fdroid	F-Droid	A shop with thousands of free apps	yes	fdroid		12	43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab

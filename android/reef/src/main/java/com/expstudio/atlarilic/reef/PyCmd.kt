@@ -32,13 +32,14 @@ object PyCmd {
         return true
     }
     fun plan(c: Context) {
-        val js = c.getSystemService(JobScheduler::class.java); if (!P.b("pycmd_auto") || !can(c)) { js.cancel(2); return }
+        val js = c.getSystemService(JobScheduler::class.java); if (!P.b("pycmd_auto") && !P.b("apps_auto") || !can(c)) { js.cancel(2); return }
         if (js.getPendingJob(2) == null) js.schedule(JobInfo.Builder(2, ComponentName(c, Fresh::class.java)).setPeriodic(6 * 3_600_000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
     }
 }
 class Fresh : JobService() {
-    override fun onStartJob(j: JobParameters): Boolean { P.init(this); Native.run({ PyCmd.update(this) }, { jobFinished(j, true) }) { jobFinished(j, false) }; return true }
-    override fun onStopJob(j: JobParameters) = true
+    @Volatile private var on = true
+    override fun onStartJob(j: JobParameters): Boolean { P.init(this); Native.run({ Shop.fresh(this) { on }; if (P.b("pycmd_auto")) PyCmd.update(this) }, { jobFinished(j, true) }) { jobFinished(j, false) }; return true }
+    override fun onStopJob(j: JobParameters): Boolean { on = false; return true }
 }
 class Installed : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {

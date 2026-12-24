@@ -237,6 +237,9 @@ reef	Scan	r_file	act			Scan one file
 reef	Scan	r_update	act			Update malware fingerprints
 reef	Protection	pycmd_auto	bool	true		Keep PyCmd on its newest version
 reef	Scan	r_pycmd	act			Update PyCmd now
+reef	Scan	r_apps	act			Get apps from the checklist
+reef	Getting apps	apps_wifi	bool	true		Download apps only on Wi-Fi
+reef	Getting apps	apps_auto	bool	true		Keep apps from the checklist up to date
 reef	Scan	r_vault	act			Quarantine
 reef	Scan	r_events	act			Protection log
 reef	Privacy check	v_camera	act			Apps that can use the camera

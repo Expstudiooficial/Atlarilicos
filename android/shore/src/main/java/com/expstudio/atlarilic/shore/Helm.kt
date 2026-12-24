@@ -27,6 +27,7 @@ class Helm : Screen() {
             head("This phone"); for (g in Phone.groups) row(g, Phone.all.count { it.group == g }.let { count(it, "setting") }, Phone.icon(g)) { phone.group(g) }
             head("Home screen"); row("Looks and home screen", count(own.size, "option"), R.drawable.ic_image) { looks() }
             head("System")
+            row("Get apps", "Browser, mail, maps, chats and more", R.drawable.ic_download) { shop() }
             row("System updates", if (Updates.mine.isEmpty()) "" else "Version ${Updates.mine}", R.drawable.ic_refresh) { updates() }
             row("Move to another phone", "Take your contacts, messages and apps with you, also to other systems", R.drawable.ic_send) { move() }
             packageManager.getInstalledApplications(android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES).firstOrNull { it.packageName.startsWith(PYCMD) && it.flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED == 0 }?.let { p -> row("Bring PyCmd back", "You removed it", R.drawable.ic_code) { Native.run({ Grip.ask("app.back", "app" to p.packageName) }, { note(it) }) { note("PyCmd is back"); refresh() } } }
@@ -35,8 +36,14 @@ class Helm : Screen() {
             row("Restart or switch off", icon = R.drawable.ic_power) { choose("Restart or switch off", listOf("Restart", "Switch off")) { i -> Native.run({ Grip.ask(if (i == 0) "power.restart" else "power.off") }, { note(it) }) {} } }
         }
     }
-    private fun go(k: String) = when (k) { "updates" -> updates(); "move" -> move(); "raw" -> phone.raw(); "debug" -> Debug(this).open(); "looks" -> looks(); else -> phone.more() }
-    private val PLACES = listOf(Triple("System updates", "new version upgrade ota", "updates"), Triple("Move to another phone", "backup export leave iphone switch restore", "move"), Triple("Hidden settings", "raw all advanced", "raw"), Triple("Debugging", "log logcat crash memory cpu bug", "debug"), Triple("Looks and home screen", "theme wallpaper icons launcher", "looks"), Triple("Android's own pages", "settings classic", "more"))
+    private fun shop() { runCatching { startActivity(Intent().setClassName("com.expstudio.atlarilic.reef", "com.expstudio.atlarilic.reef.Starter")) }.onFailure { note("This needs the app Antivirus") } }
+    private fun sites() = open("Websites as apps") {
+        text("A website you add here sits between your apps and opens in the browser."); button("Add a website", icon = R.drawable.ic_plus) { ask("Address", "example.com", ok = "Next") { a -> val u = Sites.address(a); if (u == null) note("That is not a web address") else ask("Name", "Name", android.net.Uri.parse(u).host.orEmpty().removePrefix("www.").substringBefore('.').replaceFirstChar { it.uppercase() }, ok = "Add") { n -> Sites.add(this@Helm, Site(n.trim().ifEmpty { "Website" }, u, Pearl.look.accent)); refresh() } } }
+        val mine = Sites.mine(); for (s in mine.filter { m -> Sites.known.none { it.url == m.url } }) row(s.name, s.url, R.drawable.ic_globe) { confirm("Remove ${s.name}?", "Only the icon goes. The website stays as it is.", "Remove") { Sites.remove(this@Helm, s.url); refresh() } }
+        head("Often used"); for (s in Sites.known) switch(s.name, android.net.Uri.parse(s.url).host.orEmpty(), Sites.has(s)) { v -> if (v) Sites.add(this@Helm, s) else Sites.remove(this@Helm, s.url) }
+    }
+    private fun go(k: String) = when (k) { "apps" -> shop(); "sites" -> sites(); "updates" -> updates(); "move" -> move(); "raw" -> phone.raw(); "debug" -> Debug(this).open(); "looks" -> looks(); else -> phone.more() }
+    private val PLACES = listOf(Triple("Get apps", "install store shop browser mail gmail checklist", "apps"), Triple("Websites as apps", "gmail youtube maps web shortcut", "sites"), Triple("System updates", "new version upgrade ota", "updates"), Triple("Move to another phone", "backup export leave iphone switch restore", "move"), Triple("Hidden settings", "raw all advanced", "raw"), Triple("Debugging", "log logcat crash memory cpu bug", "debug"), Triple("Looks and home screen", "theme wallpaper icons launcher", "looks"), Triple("Android's own pages", "settings classic", "more"))
 
     private fun looks() = open("Looks and home screen") {
         head("Looks"); val now = P.data("look")
@@ -45,6 +52,7 @@ class Helm : Screen() {
         row("Choose a wallpaper photo", icon = R.drawable.ic_image) { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 5) }
         head("Options"); settings(this, ::changed)
         head("Apps")
+        row("Websites as apps", count(Sites.mine().size, "website"), R.drawable.ic_globe) { sites() }
         row("Hidden apps", count(Apps.list.count { it.hidden }, "app"), R.drawable.ic_eye) { Act2.pick(this@Helm, "Hidden apps", Apps.list.filter { it.hidden }.map { it.id }.toSet()) { s -> Apps.list.forEach { Apps.setOver(it.id, "hide", if (it.id in s) "1" else null) }; refresh() } }
         row("Apps allowed during focus", count(Focus.apps().count { it.isNotEmpty() }, "app"), R.drawable.ic_moon) { Act2.pick(this@Helm, "Allowed during focus", Focus.apps()) { P.save("focus", it.joinToString("\n")); refresh() } }
         row("Apps shown in kid mode", count(Apps.kids().count { it.isNotEmpty() }, "app"), R.drawable.ic_lock) { Act2.pick(this@Helm, "Shown in kid mode", Apps.kids()) { P.save("kids", it.joinToString("\n")); refresh() } }
@@ -76,21 +84,39 @@ class Helm : Screen() {
         private fun Toast(a: Activity) = android.widget.Toast.makeText(a, "This already is your home app", 0).show() }
 }
 
-/** First start: white, short, and every step can be skipped. */
+/** First start: white, one thing at a time, and every step can be skipped. */
 class Setup : Screen() {
+    private val steps = listOf("hello", "internet", "look", "read", "home", "apps", "sites", "safe", "finish", "end")
     private var step = 0
-    override fun home() = Page("") { when (step) {
-        0 -> { space(110); mark(); big("Atlarilic OS"); text("Your phone, arranged your way. Four short steps, and everything can be changed later in Control."); space(28); button("Get started") { next() }; button("Skip setup", false) { done() } }
-        1 -> { big("Choose a look"); text("Tap one to try it on."); for (l in Looks.all) row(l.name, icon = if (P.data("look") == l.name) R.drawable.ic_check else 0) { Looks.use(l); restyle() }; row("Surprise me", icon = R.drawable.ic_star) { Looks.surprise(); P.save("look", "Surprise"); restyle() }; button("Next") { next() } }
-        2 -> { big("How much fits on a page?"); for ((n, s, g) in listOf(Triple("Roomy", "4 across, large icons", listOf(4, 5, 64)), Triple("Balanced", "4 across", listOf(4, 6, 56)), Triple("Dense", "5 across, small icons", listOf(5, 7, 48)))) row(n, s, if (P.i("cols") == g[0] && P.i("rows") == g[1]) R.drawable.ic_check else 0) { P.set("cols", g[0]); P.set("rows", g[1]); P.set("icon_size", g[2]); refresh() }; head("What should we call you?"); field("Your name, if you like", P.s("glance_name")).addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(s: android.text.Editable) { P.set("glance_name", s.trim()); P.set("glance_greet", s.isNotBlank()) }; override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} }); button("Next") { next() } }
-        3 -> { big("Finishing touches"); row("Use the Atlarilic home screen", icon = R.drawable.ic_check) { Helm.homeRole(this@Setup) }; row("Turn on gestures and the side panel", "Opens Android's accessibility list. Pick Atlarilic gestures.", R.drawable.ic_app) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }; row("Turn on notification badges", icon = R.drawable.ic_bell) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }; button("Next") { next() } }
-        else -> { space(70); mark(); big("You're set"); text("Swipe up for all your apps. Press and hold empty space for widgets, app groups and looks. Hold an app to float it, lock it or restyle it."); space(20); button("Go to my home screen") { done() } }
+    override fun onCreate(b: android.os.Bundle?) { P.init(this); Phone.load(this); step = P.data("step")?.toIntOrNull()?.coerceIn(steps.indices) ?: 0; super.onCreate(b); Apps.load(this) }
+    private fun online(): Boolean { val m = getSystemService(android.net.ConnectivityManager::class.java); return m.getNetworkCapabilities(m.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
+    private fun page(action: String, or: String = "This phone does not have that page") { runCatching { startActivity(Intent(action)) }.onFailure { note(or) } }
+    private fun put(space: String, key: String, v: String) = Native.run({ Phone.put(this, space, key, v) }, ::note) { }
+    override fun home() = Page("") { if (step in 1 until steps.size - 1) { bar(step / (steps.size - 1f)); space(6) }; when (steps[step]) {
+        "hello" -> { space(110); mark(); big("Atlarilic OS"); text("Let's make this phone yours. It takes about three minutes. You can skip any step and change everything later in Control."); space(28); button("Get started") { next() }; row("Language", java.util.Locale.getDefault().displayName, R.drawable.ic_globe) { page(Settings.ACTION_LOCALE_SETTINGS) }; button("Skip setup", false) { done() } }
+        "internet" -> { big("Go online"); val on = online(); text(if (on) "You are online." else "Pick your Wi-Fi, so apps and updates can come in. Without it everything on the phone still works."); row(if (on) "Connected" else "Choose Wi-Fi", icon = if (on) R.drawable.ic_check else R.drawable.ic_wave, tint = if (on) Pearl.look.good else Pearl.look.accent) { page(Settings.ACTION_WIFI_SETTINGS) }; if (packageManager.hasSystemFeature("android.hardware.telephony")) row("SIM and mobile data", icon = R.drawable.ic_network) { page(Settings.ACTION_NETWORK_OPERATOR_SETTINGS) }; row("Bluetooth", "Headphones, watch or keyboard", R.drawable.ic_share) { page(Settings.ACTION_BLUETOOTH_SETTINGS) }; foot() }
+        "look" -> { big("Choose a look"); text("Tap one to try it on."); for (l in Looks.all) row(l.name, icon = if (P.data("look") == l.name) R.drawable.ic_check else 0) { Looks.use(l); restyle() }; row("Surprise me", icon = R.drawable.ic_star) { Looks.surprise(); P.save("look", "Surprise"); restyle() }; foot() }
+        "read" -> { big("Easy to read?"); text("This changes every app at once."); val now = Settings.System.getFloat(contentResolver, "font_scale", 1f); for ((n, v) in listOf("Small text" to .85f, "Normal text" to 1f, "Large text" to 1.15f, "Larger text" to 1.3f, "Very large text" to 1.5f)) row(n, icon = if (kotlin.math.abs(now - v) < .04f) R.drawable.ic_check else 0) { put("system", "font_scale", "$v") }
+            switch("Dark apps", "Easier on the eyes at night", resources.configuration.uiMode and 0x30 == 0x20) { v -> Native.run({ Grip.ask("night", "on" to v) }, ::note) {} }; switch("24-hour clock", "", android.text.format.DateFormat.is24HourFormat(this@Setup)) { v -> put("system", "time_12_24", if (v) "24" else "12") }; foot() }
+        "home" -> { big("How much fits on a page?"); for ((n, s, g) in listOf(Triple("Roomy", "4 across, large icons", listOf(4, 5, 64)), Triple("Balanced", "4 across", listOf(4, 6, 56)), Triple("Dense", "5 across, small icons", listOf(5, 7, 48)))) row(n, s, if (P.i("cols") == g[0] && P.i("rows") == g[1]) R.drawable.ic_check else 0) { P.set("cols", g[0]); P.set("rows", g[1]); P.set("icon_size", g[2]); refresh() }; head("What should we call you?"); field("Your name, if you like", P.s("glance_name")).addTextChangedListener(After { t -> P.set("glance_name", t.trim()); P.set("glance_greet", t.isNotBlank()) }); foot() }
+        "apps" -> { big("Get your apps"); text("Browser, mail, maps, video, chats and more. Tick what you want and they install by themselves while you go on here."); val shop = Intent().setClassName("com.expstudio.atlarilic.reef", "com.expstudio.atlarilic.reef.Starter").putExtra("setup", true); space(8)
+            button("Open the checklist", icon = R.drawable.ic_check) { @Suppress("DEPRECATION") runCatching { startActivityForResult(shop, 4) }.onFailure { note("This needs the app Antivirus") } }; button("Go on without apps", false) { next() } }
+        "sites" -> { big("Websites as apps"); text("Google, Meta and others do not let new systems include their apps. Their websites do nearly the same. Tick some to put them between your apps."); for (s in Sites.known) switch(s.name, android.net.Uri.parse(s.url).host.orEmpty(), Sites.has(s)) { v -> if (v) Sites.add(this@Setup, s) else Sites.remove(this@Setup, s.url) }; foot() }
+        "safe" -> { big("Keep others out"); val locked = getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure; text(if (locked) "Your screen lock is on. It also scrambles everything on the phone." else "Without a screen lock, whoever finds this phone can read all of it."); row(if (locked) "Screen lock is on" else "Set a PIN, pattern or password", icon = if (locked) R.drawable.ic_check else R.drawable.ic_lock, tint = if (locked) Pearl.look.good else Pearl.look.accent) { page("android.app.action.SET_NEW_PASSWORD") }
+            if (packageManager.hasSystemFeature("android.hardware.fingerprint")) row("Add a fingerprint", icon = R.drawable.ic_scan) { page("android.settings.FINGERPRINT_ENROLL") }; row("Emergency information", "Blood type and who to call. Helpers can read it while the phone is locked", R.drawable.ic_warn) { page("android.settings.EDIT_EMERGENCY_INFO") }; foot() }
+        "finish" -> { big("Finishing touches"); val home = Build.VERSION.SDK_INT >= 29 && getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME); val badges = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
+            fun tick(on: Boolean, i: Int) = if (on) R.drawable.ic_check else i
+            row("Use the Atlarilic home screen", if (home) "On" else "", tick(home, R.drawable.ic_grid)) { Helm.homeRole(this@Setup) }; row("Turn on gestures and the side panel", if (Hands.now != null) "On" else "Opens Android's accessibility list. Pick Atlarilic gestures.", tick(Hands.now != null, R.drawable.ic_app)) { page(Settings.ACTION_ACCESSIBILITY_SETTINGS) }; row("Turn on notification badges", if (badges) "On" else "", tick(badges, R.drawable.ic_bell)) { page(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }; foot() }
+        else -> { space(70); mark(); big("You're set"); text("Swipe up for all your apps. Press and hold empty space for widgets, app groups and looks. Hold an app to float it, lock it or restyle it. Apps you ticked appear as they arrive."); space(20); button("Go to my home screen") { done() } }
     } }
+    private fun Col.foot() { space(6); button("Next") { next() } }
+    @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: Intent?) { if (q == 4 && r == RESULT_OK && steps[step] == "apps") next() }
     private fun Col.space(n: Int) = put(View(context), 0, context.dp(n))
     private fun Col.big(t: String): TextView = put(context.label(t, 34f, Pearl.look.ink, true), 8) { letterSpacing = -.02f; setPadding(context.dp(6), 0, 0, 0) }
     private fun Col.mark() { addView(android.widget.ImageView(context).apply { setImageResource(R.mipmap.icon_shore); importantForAccessibility = 2 }, android.widget.LinearLayout.LayoutParams(context.dp(92), context.dp(92)).apply { bottomMargin = context.dp(18) }) }
-    private fun next() { step++; stack.last().scroll = 0; render(true) }
+    private fun next() = to(step + 1)
+    private fun to(n: Int) { step = n; P.save("step", "$n"); stack.last().scroll = 0; render(true) }
     private fun restyle() { Theme.apply(this); Pearl.window(this); refresh() }
-    private fun done() { P.save("ready", "${System.currentTimeMillis()}"); finish() }
-    override fun back() { if (step > 0) { step--; render(true) } }
+    private fun done() { P.save("step", null); P.save("ready", "${System.currentTimeMillis()}"); finish() }
+    override fun back() { if (step > 0) to(step - 1) }
 }
