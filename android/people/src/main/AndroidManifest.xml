@@ -1,0 +1,27 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <uses-permission android:name="android.permission.WRITE_CONTACTS"/>
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT"/>
+    <queries>
+        <intent><action android:name="android.intent.action.DIAL"/></intent>
+        <intent><action android:name="android.intent.action.SENDTO"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent>
+        <provider android:authorities="com.expstudio.atlarilic.shore.theme"/>
+    </queries>
+    <application android:label="People" android:icon="@mipmap/icon_people" android:theme="@style/Screen" android:enableOnBackInvokedCallback="true" android:allowBackup="false" android:resizeableActivity="true">
+        <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.APP_CONTACTS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <intent-filter><action android:name="com.android.contacts.action.LIST_CONTACTS"/><action android:name="com.android.contacts.action.LIST_DEFAULT"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW"/><action android:name="android.intent.action.EDIT"/><action android:name="android.provider.action.QUICK_CONTACT"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="vnd.android.cursor.item/contact"/><data android:mimeType="vnd.android.cursor.item/raw_contact"/><data android:mimeType="vnd.android.cursor.item/person"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="vnd.android.cursor.dir/contact"/><data android:mimeType="vnd.android.cursor.dir/person"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.INSERT"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="vnd.android.cursor.dir/contact"/><data android:mimeType="vnd.android.cursor.dir/raw_contact"/><data android:mimeType="vnd.android.cursor.dir/person"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.INSERT_OR_EDIT"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="vnd.android.cursor.item/contact"/><data android:mimeType="vnd.android.cursor.item/raw_contact"/><data android:mimeType="vnd.android.cursor.item/person"/></intent-filter>
+            <intent-filter><action android:name="com.android.contacts.action.SHOW_OR_CREATE_CONTACT"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="tel"/><data android:scheme="mailto"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.PICK"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="vnd.android.cursor.dir/contact"/><data android:mimeType="vnd.android.cursor.dir/person"/><data android:mimeType="vnd.android.cursor.dir/phone_v2"/><data android:mimeType="vnd.android.cursor.dir/phone"/><data android:mimeType="vnd.android.cursor.dir/email_v2"/><data android:mimeType="vnd.android.cursor.dir/postal-address_v2"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.GET_CONTENT"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.OPENABLE"/><data android:mimeType="vnd.android.cursor.item/contact"/><data android:mimeType="vnd.android.cursor.item/phone_v2"/><data android:mimeType="vnd.android.cursor.item/person"/></intent-filter>
+            <intent-filter android:label="Save to People"><action android:name="android.intent.action.VIEW"/><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/x-vcard"/><data android:mimeType="text/vcard"/><data android:mimeType="text/directory"/></intent-filter>
+        </activity>
+        <provider android:name=".Lend" android:authorities="com.expstudio.atlarilic.people.lend" android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>

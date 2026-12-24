@@ -477,3 +477,53 @@ aluminium	Library	b_shield	act			Protection
 aluminium	Library	b_clear	act			Forget things
 aluminium	Library	b_main	act			Use Aluminium for all links
 aluminium	Library	b_options	act			Options
+calls	Start	start	pick	recents	recents|keypad|people	Which page opens first
+calls	Recent calls	group	bool	true		Put calls with the same person together
+calls	Recent calls	ask_first	bool	true		Ask before I call from the list
+calls	Keypad	tones	bool	true		Sounds of the keys
+calls	Keypad	buzz	bool	true		Keys buzz a little
+calls	Keypad	t9	bool	true		Find people by their name on the number keys
+calls	When it rings	say_name	bool	false		Say out loud who is calling
+calls	When it rings	flip	bool	true		Lay the phone on its face to silence it
+calls	When it rings	reply1	text	I will call you back		Quick answer 1
+calls	When it rings	reply2	text	I am in a meeting		Quick answer 2
+calls	When it rings	reply3	text	I am driving		Quick answer 3
+calls	When it rings	reply4	text	Please write to me		Quick answer 4
+calls	During a call	near	bool	true		Turn the screen off at my ear
+calls	During a call	buzz_on	bool	true		Buzz when somebody picks up
+calls	During a call	buzz_off	bool	false		Buzz when the call ends
+calls	During a call	after	bool	true		Offer the next steps after a call
+calls	Unwanted calls	block_hidden	pick	ring	ring|quiet|decline	Hidden numbers
+calls	Unwanted calls	block_strangers	pick	ring	ring|quiet|decline	Numbers I have not saved
+calls	More	x_blocked	act			Blocked numbers
+calls	More	x_speed	act			Quick dial
+calls	More	x_sims	act			SIM cards for calls
+calls	More	x_network	act			Voicemail and call forwarding
+calls	More	x_clear	act			Clear the call list
+calls	More	x_role	act			Calls is the phone app
+texts	Messages	arrived	bool	false		Tell me when a message has arrived
+texts	Messages	undo	int	3	0..10	Seconds to take a message back after sending
+texts	Messages	group	bool	true		Write to several people as one group
+texts	Messages	mms_auto	bool	true		Get picture messages by itself
+texts	Messages	times	bool	false		Show the time under every message
+texts	Codes	codes	bool	true		Offer to copy codes in the notification
+texts	Codes	codes_apart	bool	false		Keep messages with codes out of the list
+texts	Codes	codes_go	bool	false		Delete codes a day after I read them
+texts	Safety	links	bool	true		Show the full address before a link from a stranger opens
+texts	Safety	private	bool	false		Do not show what a message says in notifications
+texts	More	x_role	act			Texts is the message app
+people	List	stars	bool	true		Favourites on top
+people	List	under	bool	true		Show the company or number under the name
+people	List	quick	bool	true		A button to call beside every name
+people	More	x_home	act			Where new people are saved
+people	More	x_in	act			Bring in a contact file
+people	More	x_out	act			Save everybody to a file
+planner	Look	start	pick	month	month|week|list|todo	Which page opens first
+planner	Look	first	pick	auto	auto|monday|sunday|saturday	The week starts on
+planner	Look	weeks	bool	false		Show week numbers
+planner	Look	birthdays	bool	true		Show birthdays from People
+planner	Reminders	before	int	10	0..120	Remind me this many minutes before a new date
+planner	Reminders	snooze	int	10	1..60	Minutes until a reminder comes again
+planner	More	x_new	act			New calendar
+planner	More	x_in	act			Bring in a calendar file
+planner	More	x_out	act			Save all dates to a file

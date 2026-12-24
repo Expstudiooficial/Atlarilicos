@@ -18,7 +18,8 @@ fun count(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one
 
 /** Base screen: Pearl window, a scrolling column, and a back stack of pages inside one activity. */
 abstract class Screen : Activity() {
-    class Page(val title: String, val build: Col.() -> Unit) { var scroll = 0 }
+    /** A page scrolls as a whole. One with a view of its own in [full], such as a long list, takes the space as it is. */
+    class Page(val title: String, val full: (() -> View)? = null, val build: Col.() -> Unit = {}) { var scroll = 0 }
     val stack = ArrayList<Page>()
     private lateinit var root: FrameLayout
     private var scroller: ScrollView? = null
@@ -41,7 +42,8 @@ abstract class Screen : Activity() {
     override fun onPause() { super.onPause(); Tilt.stop(this) }
     @Deprecated("Deprecated in Java") override fun onBackPressed() = back()
     open fun back() { if (stack.size > 1) { stack.removeAt(stack.size - 1); render() } else finish() }
-    fun open(title: String, build: Col.() -> Unit) { scroller?.let { stack.last().scroll = it.scrollY }; stack.add(Page(title, build)); render(true) }
+    fun open(title: String, build: Col.() -> Unit) { scroller?.let { stack.last().scroll = it.scrollY }; stack.add(Page(title, null, build)); render(true) }
+    fun full(title: String, f: () -> View) { scroller?.let { stack.last().scroll = it.scrollY }; stack.add(Page(title, f)); render(true) }
     fun refresh() { scroller?.let { stack.last().scroll = it.scrollY }; render() }
 
     fun render(enter: Boolean = false) {
@@ -53,11 +55,18 @@ abstract class Screen : Activity() {
         bar.addView(label(page.title, 26f, Pearl.look.ink, true).apply { if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }, LinearLayout.LayoutParams(0, -2, 1f))
         for ((i, d, f) in tools(page)) bar.addView(iconButton(i, d, f), dp(48), dp(48))
         box.addView(bar)
+        page.full?.let { f ->
+            scroller = null; box.addView(f(), LinearLayout.LayoutParams(-1, 0, 1f)); finish(box); return
+        }
         val col = Col(this).apply(page.build)
         val sv = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false; addView(col); setPadding(0, 0, 0, dp(32)) }
         scroller = sv
         if (page.scroll > 0) sv.post { sv.scrollTo(0, page.scroll) }
         box.addView(sv, LinearLayout.LayoutParams(-1, 0, 1f))
+        finish(box)
+        if (enter && Pearl.look.motion > 0) { col.translationY = dpf(14); col.alpha = 0f; col.animate().translationY(0f).alpha(1f).setDuration(Pearl.ms(220)).start() }
+    }
+    private fun finish(box: LinearLayout) {
         bottom?.let { b -> (b.parent as? ViewGroup)?.removeView(b); box.addView(b) }
         root.addView(box)
         root.setOnApplyWindowInsetsListener { _, i ->
@@ -66,7 +75,6 @@ abstract class Screen : Activity() {
             i
         }
         root.requestApplyInsets()
-        if (enter && Pearl.look.motion > 0) { col.translationY = dpf(14); col.alpha = 0f; col.animate().translationY(0f).alpha(1f).setDuration(Pearl.ms(220)).start() }
     }
     fun note(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
 }

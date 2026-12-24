@@ -23,6 +23,8 @@ pub fn call(q: &[u8]) -> Vec<u8> {
             #[cfg(feature = "beacon")] ("beacon", f) => beacon_(f, &a),
             #[cfg(feature = "forge")] ("forge", f) => forge_(f, &a),
             #[cfg(feature = "aluminium")] ("aluminium", f) => aluminium_(f, &a),
+            #[cfg(any(feature = "calls", feature = "texts", feature = "planner", feature = "people"))] ("strand", f) => strand_(f, &a),
+            #[cfg(feature = "people")] ("people", "qr") => Ok(json!(aluminium::qr::make(a["text"].as_str().unwrap_or("")).ok_or("This is too long for a QR code")?)),
             _ => Err(format!("unknown method {m}")),
         }
     }).unwrap_or_else(|_| Err("something went wrong inside the engine".into()));
@@ -36,6 +38,31 @@ fn shore_(f: &str, a: &Value) -> R {
         "palette" => json!(color::palette(color::Rgb::parse(a["accent"].as_str().unwrap_or("")).ok_or("bad colour")?, or(a, "dark", false), or(a, "tint", 0.0), or(a, "boost", 0.0))),
         "shape" => json!(shape::outline(a["name"].as_str().unwrap_or(""), or(a, "corner", 0.4)).into_iter().flat_map(|p| [p.0, p.1]).collect::<Vec<_>>()),
         "search" => { let q: String = arg(a, "q")?; json!({ "apps": find::rank(&q, &arg::<Vec<find::App>>(a, "apps")?, or(a, "limit", 24)), "answer": calc::answer(&q) }) }
+        _ => return Err("unknown".into()),
+    })
+}
+
+#[cfg(any(feature = "calls", feature = "texts", feature = "planner", feature = "people"))]
+fn strand_(f: &str, a: &Value) -> R {
+    use strand::{card, day, ics, number, words};
+    // The address book is handed over once and kept, so typing stays quick.
+    static BOOK: Mutex<Vec<number::Person>> = Mutex::new(Vec::new()); let s = |k: &str| a[k].as_str().unwrap_or("");
+    let moment = |k: &str| -> Result<day::Moment, String> { let v: Vec<i64> = arg(a, k)?; if v.len() != 4 { return Err("bad time".into()); } Ok(day::Moment { date: day::Date::new(v[0] as i32, v[1] as u32, v[2] as u32).ok_or("bad date")?, min: v[3].clamp(0, 1439) as u32 }) };
+    Ok(match f {
+        "book" => { let l: Vec<number::Person> = arg(a, "people")?; let n = l.len(); *BOOK.lock().unwrap_or_else(|x| x.into_inner()) = l; json!(n) }
+        "find" => { let mut h = number::find(&BOOK.lock().unwrap_or_else(|x| x.into_inner()), s("q")); h.truncate(or(a, "limit", 60)); json!(h) }
+        "twins" => json!(number::twins(&BOOK.lock().unwrap_or_else(|x| x.into_inner()))),
+        "same" => json!(number::same(s("a"), s("b"))),
+        "bare" => json!(number::bare(s("n"))),
+        // Three questions at once, as every message on the screen needs them.
+        "read" => json!({ "code": words::code(s("text")), "parts": words::parts(s("text")), "trick": words::trick(s("text"), or(a, "known", false)) }),
+        "code" => json!(words::code(s("text"))),
+        "plan" => json!(day::read(s("text"), moment("now")?)),
+        "ics" => json!(ics::read(s("text"))),
+        "ics_make" => json!(ics::write(&arg::<Vec<ics::Event>>(a, "events")?)),
+        "cards" => json!(card::read(s("text"))),
+        "cards_make" => json!(card::write(&arg::<Vec<card::Card>>(a, "cards")?)),
+        "card_small" => json!(card::small(&arg::<card::Card>(a, "card")?)),
         _ => return Err("unknown".into()),
     })
 }

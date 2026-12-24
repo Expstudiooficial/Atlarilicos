@@ -1,0 +1,24 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.READ_CALENDAR"/>
+    <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent><provider android:authorities="com.expstudio.atlarilic.shore.theme"/></queries>
+    <application android:label="Planner" android:icon="@mipmap/icon_planner" android:theme="@style/Screen" android:enableOnBackInvokedCallback="true" android:allowBackup="false" android:resizeableActivity="true">
+        <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.APP_CALENDAR"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="time/epoch"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="content" android:host="com.android.calendar"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW"/><action android:name="android.intent.action.EDIT"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="vnd.android.cursor.item/event"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.INSERT"/><action android:name="android.intent.action.EDIT"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="vnd.android.cursor.dir/event"/></intent-filter>
+            <intent-filter android:label="Add to Planner"><action android:name="android.intent.action.VIEW"/><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/calendar"/><data android:mimeType="text/x-vcalendar"/><data android:mimeType="application/ics"/></intent-filter>
+        </activity>
+        <!-- Android's calendar storage says when a reminder is due. -->
+        <receiver android:name=".Remind" android:exported="true"><intent-filter><action android:name="android.intent.action.EVENT_REMINDER"/><data android:scheme="content"/></intent-filter><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
+        <receiver android:name=".Tile" android:exported="false" android:label="Next dates"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/tile"/></receiver>
+        <service android:name=".Fresh" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <provider android:name=".Lend" android:authorities="com.expstudio.atlarilic.planner.lend" android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>

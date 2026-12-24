@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/box" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp" android:background="@drawable/tile">
+    <TextView android:id="@+id/day" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textStyle="bold" android:textColor="#D8342F" android:maxLines="1"/>
+    <TextView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent" android:paddingTop="6dp" android:textSize="14sp" android:textColor="#17222B" android:lineSpacingMultiplier="1.25"/>
+</LinearLayout>

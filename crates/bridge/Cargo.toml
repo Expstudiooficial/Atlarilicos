@@ -6,7 +6,7 @@ license.workspace = true
 
 # Each app ships only the engine it uses.
 [features]
-default = ["shore", "harbor", "reef", "tide", "fathom", "beacon", "macros", "forge", "aluminium"]
+default = ["shore", "harbor", "reef", "tide", "fathom", "beacon", "macros", "forge", "aluminium", "calls", "texts", "planner", "people"]
 shore = ["dep:shore"]
 harbor = ["dep:harbor", "dep:zipkit"]
 reef = ["dep:reef"]
@@ -16,6 +16,10 @@ beacon = ["dep:beacon"]
 macros = []
 forge = ["dep:forge"]
 aluminium = ["dep:aluminium"]
+calls = ["dep:strand"]
+texts = ["dep:strand"]
+planner = ["dep:strand"]
+people = ["dep:strand", "dep:aluminium"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -33,3 +37,4 @@ tide = { path = "../tide", optional = true }
 fathom = { path = "../fathom", optional = true }
 beacon = { path = "../beacon", optional = true }
 aluminium = { path = "../aluminium", optional = true }
+strand = { path = "../strand", optional = true }

@@ -1,0 +1,1 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/fade_calls"/><foreground android:drawable="@drawable/mark_calls"/><monochrome android:drawable="@drawable/mark_calls"/></adaptive-icon>
