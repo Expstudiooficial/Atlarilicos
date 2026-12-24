@@ -5,9 +5,9 @@ use std::{ptr::{null, null_mut}, sync::{Arc, Mutex, OnceLock, atomic::{AtomicBoo
 use windows_sys::{core::{w, BOOL}, Win32::{Foundation::*, Graphics::Gdi::*, System::LibraryLoader::GetModuleHandleW, UI::{HiDpi::GetDpiForSystem, Input::KeyboardAndMouse::*, WindowsAndMessaging::*}}};
 
 static HOST: OnceLock<Arc<Host>> = OnceLock::new();
-/// Style and place of the phone's window before it filled the screen, and the dark window behind it.
+/// Style and place of the phone's window before it filled the screen.
 static BEFORE: Mutex<Option<(isize, [i32; 4])>> = Mutex::new(None);
-static HOVER: AtomicBool = AtomicBool::new(false); static KEY: AtomicBool = AtomicBool::new(false); static PORT: AtomicU16 = AtomicU16::new(0);
+static HOVER: AtomicBool = AtomicBool::new(false); static KEY: AtomicBool = AtomicBool::new(false); static ABOVE: AtomicBool = AtomicBool::new(false); static PORT: AtomicU16 = AtomicU16::new(0);
 const WIDE: f32 = 176.0; const HIGH: f32 = 36.0;
 
 fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
@@ -17,25 +17,36 @@ unsafe extern "system" fn each(h: HWND, to: LPARAM) -> BOOL { unsafe {
 } }
 fn phone(port: u16) -> Option<HWND> { PORT.store(port, Relaxed); let mut h: HWND = null_mut(); // SAFETY: `each` writes one window into `h`, which outlives the call.
     unsafe { EnumWindows(Some(each), &mut h as *mut HWND as LPARAM); } if h.is_null() { None } else { Some(h) } }
+/// Google's strip of buttons beside the phone. It would lie on top of a full screen.
+unsafe fn strip(h: HWND, show: bool) { unsafe {
+    let mut mine = 0; GetWindowThreadProcessId(h, &mut mine); let mut t = null_mut();
+    loop { t = FindWindowExW(null_mut(), t, null(), w!("Emulator")); if t.is_null() { break; } let mut its = 0; GetWindowThreadProcessId(t, &mut its); if its == mine { ShowWindow(t, if show { SW_SHOWNA } else { SW_HIDE }); } }
+} }
+/// Above the Windows taskbar while the phone is in front, and out of the way when another program is.
+unsafe fn above(h: HWND, yes: bool) { unsafe {
+    if ABOVE.swap(yes, Relaxed) == yes { return; } let back = FindWindowW(w!("AtlarilicBack"), null()); let to = if yes { HWND_TOPMOST } else { HWND_NOTOPMOST }; let f = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    SetWindowPos(back, to, 0, 0, 0, 0, f); SetWindowPos(h, to, 0, 0, 0, 0, f); if !yes { let front = GetForegroundWindow(); SetWindowPos(front, HWND_TOP, 0, 0, 0, 0, f); }
+} }
 unsafe fn screen(h: HWND) -> RECT { unsafe { let mut m: MONITORINFO = std::mem::zeroed(); m.cbSize = size_of::<MONITORINFO>() as u32; GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut m); m.rcMonitor } }
 
 pub fn fill(port: u16, on: bool) {
-    let Some(h) = phone(port) else { return }; let mut old = BEFORE.lock().unwrap();
+    // The lock is never held during a window call: those may wait for the thread that runs `follow`, which wants the lock too.
+    let Some(h) = phone(port) else { return }; let old = *BEFORE.lock().unwrap();
     // SAFETY: plain window calls on a window that was just found. If it closed meanwhile, they do nothing.
     unsafe {
         let back = FindWindowW(w!("AtlarilicBack"), null());
         if on && old.is_none() {
-            let mut r: RECT = std::mem::zeroed(); GetWindowRect(h, &mut r); let style = GetWindowLongPtrW(h, GWL_STYLE); *old = Some((style, [r.left, r.top, r.right - r.left, r.bottom - r.top]));
+            let mut r: RECT = std::mem::zeroed(); GetWindowRect(h, &mut r); let style = GetWindowLongPtrW(h, GWL_STYLE); *BEFORE.lock().unwrap() = Some((style, [r.left, r.top, r.right - r.left, r.bottom - r.top]));
             let m = screen(h); let (mw, mh) = (m.right - m.left, m.bottom - m.top);
             // The picture of the phone on its side, as large as it fits.
             let mut c: RECT = std::mem::zeroed(); GetClientRect(h, &mut c); let shape = if c.right > c.bottom && c.bottom > 0 { c.right as f32 / c.bottom as f32 } else { 2340.0 / 1080.0 };
             let (w, hh) = if mw as f32 / shape <= mh as f32 { (mw, (mw as f32 / shape) as i32) } else { ((mh as f32 * shape) as i32, mh) };
             SetWindowLongPtrW(h, GWL_STYLE, style & !((WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX) as isize));
             SetWindowPos(h, HWND_TOP, m.left + (mw - w) / 2, m.top + (mh - hh) / 2, w, hh, SWP_FRAMECHANGED | SWP_NOACTIVATE);
-            SetWindowPos(back, h, m.left, m.top, mw, mh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            SetWindowPos(back, h, m.left, m.top, mw, mh, SWP_NOACTIVATE | SWP_SHOWWINDOW); strip(h, false); above(h, true);
         } else if !on {
-            let Some((style, [x, y, w, hh])) = old.take() else { return };
-            ShowWindow(back, SW_HIDE); SetWindowLongPtrW(h, GWL_STYLE, style); SetWindowPos(h, HWND_TOP, x, y, w, hh, SWP_FRAMECHANGED | SWP_NOACTIVATE);
+            let Some((style, [x, y, w, hh])) = old else { return }; *BEFORE.lock().unwrap() = None;
+            above(h, false); ShowWindow(back, SW_HIDE); strip(h, true); SetWindowLongPtrW(h, GWL_STYLE, style); SetWindowPos(h, HWND_TOP, x, y, w, hh, SWP_FRAMECHANGED | SWP_NOACTIVATE);
         }
     }
 }
@@ -48,8 +59,9 @@ unsafe fn follow(me: HWND) { unsafe {
     let seen = h.is_some() && a == b && IsIconic(h.unwrap()) == 0;
     // F11 belongs to the phone only while it is in front.
     if seen != KEY.load(Relaxed) { KEY.store(seen, Relaxed); if seen { RegisterHotKey(me, 1, 0, VK_F11 as u32); } else { UnregisterHotKey(me, 1); } }
+    let full = BEFORE.lock().unwrap().is_some(); if let Some(h) = h { if full { above(h, seen); if seen { strip(h, false); } } }
     if !seen { ShowWindow(me, SW_HIDE); return; } let h = h.unwrap();
-    let k = GetDpiForSystem() as f32 / 96.0; let (w, hh, gap) = ((WIDE * k) as i32, (HIGH * k) as i32, (10.0 * k) as i32); let m = screen(h); let mut r: RECT = std::mem::zeroed(); GetWindowRect(h, &mut r); let full = BEFORE.lock().unwrap().is_some();
+    let k = GetDpiForSystem() as f32 / 96.0; let (w, hh, gap) = ((WIDE * k) as i32, (HIGH * k) as i32, (10.0 * k) as i32); let m = screen(h); let mut r: RECT = std::mem::zeroed(); GetWindowRect(h, &mut r);
     let (x, y) = if full { (m.right - w - gap, m.top + gap) } else if r.left - w - gap >= m.left { (r.left - w - gap, r.top.max(m.top) + gap) } else { (r.left.max(m.left) + gap, (r.top - hh - gap / 2).max(m.top)) };
     let mut p: POINT = std::mem::zeroed(); GetCursorPos(&mut p); let hover = p.x >= x && p.x < x + w && p.y >= y && p.y < y + hh; HOVER.store(hover, Relaxed);
     SetLayeredWindowAttributes(me, 0, if full && !hover { 90 } else { 245 }, LWA_ALPHA); SetWindowPos(me, HWND_TOPMOST, x, y, w, hh, SWP_NOACTIVATE | SWP_SHOWWINDOW); InvalidateRect(me, null(), 0);

@@ -6,6 +6,7 @@
 
 ### New
 - **The phone as a computer**: plug in a monitor or TV and it gets a desktop with windows, a taskbar and a start menu. The phone becomes its mouse and keyboard. No monitor? Control, *Phone as a computer*, *Try it on this screen*. This part is new and was not tried with real monitors yet
+- **Computer mode on Windows**: a button beside the phone's window, or F11, turns the phone into a full screen desktop and back
 - **A longer first start** with a checklist: tick the apps you want and they install by themselves, straight from their makers. Gmail, YouTube and more go on the home screen as websites
 - **Maker**, a 3D design and printing app for Bambu Lab printers. [For Windows too](https://github.com/Expstudiooficial/Atlarilicos/releases/tag/maker-v0.1.1)
 

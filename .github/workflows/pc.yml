@@ -3,11 +3,12 @@ name: Test the Windows program
 on:
   push:
     branches: [v1.3]
+  workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "pc-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   windows:
-    if: contains(github.event.head_commit.message, '[pc]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pc]')
     runs-on: windows-latest
     timeout-minutes: 25
     steps:

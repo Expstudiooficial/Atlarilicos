@@ -20,7 +20,7 @@ A phone system built on Android 17, by Exp_Studio. White, calm, and changeable d
 
 ### New in 1.3
 
-- **The phone as a computer.** Plug in a monitor or TV and it gets a desktop with windows, a taskbar and a start menu, and the phone becomes its mouse and keyboard. To try it without a monitor: Control, "Phone as a computer". New and little tried, so tell us what breaks.
+- **The phone as a computer.** Plug in a monitor or TV and it gets a desktop with windows, a taskbar and a start menu, and the phone becomes its mouse and keyboard. To try it without a monitor: Control, "Phone as a computer". On a PC, the button beside the phone or F11 turns it into a full screen desktop and back. New and little tried, so tell us what breaks.
 - **A longer first start** with a checklist: tick the apps you want and they install by themselves. Gmail, YouTube and more go on the home screen as websites.
 - **Maker**, for 3D printing.
 - **No more restarts on PCs** when an app is closed.
