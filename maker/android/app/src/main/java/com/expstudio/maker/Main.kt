@@ -50,12 +50,15 @@ class Main : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
         web = WebView(this); setContentView(web); web.setBackgroundColor(0)
         web.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false; setSupportZoom(false); textZoom = (100 * resources.configuration.fontScale).toInt().coerceAtMost(130) }
         web.isVerticalScrollBarEnabled = false; web.overScrollMode = View.OVER_SCROLL_NEVER
         web.setOnApplyWindowInsetsListener { v, i -> if (Build.VERSION.SDK_INT >= 30) { val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()); (v.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { it.setMargins(b.left, b.top, b.right, b.bottom); v.layoutParams = it }; WindowInsets.CONSUMED } else i }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse = serve(r.url)
+            // The page viewer runs in a process of its own. If Android ends it, the screens start again; projects are saved all the time.
+            override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { if (open) { (v.parent as? android.view.ViewGroup)?.removeView(v); recreate() }; return true }
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !r.url.toString().startsWith(HOME)
         }
         web.webChromeClient = object : WebChromeClient() {

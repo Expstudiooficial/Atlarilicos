@@ -12,5 +12,5 @@ for abi in "${@:-arm64-v8a x86_64}"; do for abi in $abi; do
   RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" cargo build -q --release -p maker-printer --features android --target $t
   mkdir -p target/jni/$abi; cp target/$t/release/libmaker_printer.so target/jni/$abi/
 done; done
-(cd android; ${GRADLE:-gradle} :app:assembleRelease --console=plain -q)
-mkdir -p dist; cp android/app/build/outputs/apk/release/app-release.apk dist/Maker.apk; ls -l dist/Maker.apk
+(cd android; ${GRADLE:-gradle} :app:assembleRelease ${MAKER_TEST:+:app:assembleDebug} --console=plain -q)
+mkdir -p dist; [ -z "${MAKER_TEST:-}" ] || cp android/app/build/outputs/apk/debug/app-debug.apk dist/Maker-test.apk; cp android/app/build/outputs/apk/release/app-release.apk dist/Maker.apk; ls -l dist/Maker.apk
