@@ -190,12 +190,12 @@ private val KEYS = mapOf("f_open" to "Enter", "f_look" to "Space", "f_copy" to "
     private fun wire(v: View, o: JSONObject, n: Int) {
         val p = o.path; v.background = plain(o, n); if (Build.VERSION.SDK_INT >= 30) v.stateDescription = if (p in sel) "Selected" else null
         v.setOnClickListener { Pearl.tick(it); press(o, n) }
-        v.setOnLongClickListener { if (mouse) return@setOnLongClickListener true; Pearl.tick(it, true); a.touch(this); if (a.picking) { if (a.many && !o.dir) { holding = true; flip(p) }; return@setOnLongClickListener true }; holding = true; if (p !in sel) flip(p); a.lift(it, sel.toList(), dir); true }
+        v.setOnLongClickListener { if (mouse) return@setOnLongClickListener true; Pearl.tick(it, true); a.touch(this); if (a.picking) { if (a.many && !o.dir) { holding = true; flip(p) }; return@setOnLongClickListener true }; holding = true; a.lift(it, if (p in sel) sel.toList() else sel.toList() + p, dir); if (p !in sel) flip(p); true }
         var x = 0f; var y = 0f; v.setOnTouchListener { t, e -> when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { mouse = e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE; meta = e.metaState; x = e.rawX; y = e.rawY; a.touch(this)
                 if (e.buttonState and MotionEvent.BUTTON_SECONDARY != 0) { if (p !in sel) { sel.clear(); holding = false; sel += p; cur = n; pin = n; draw() }; val (u, w) = a.at(e); if (!a.picking) a.pop(u, w, fileMenu(sel.toList())); return@setOnTouchListener true }
                 if (e.buttonState and MotionEvent.BUTTON_TERTIARY != 0) { if (o.dir) a.open(p); return@setOnTouchListener true }; if (mouse) t.parent.requestDisallowInterceptTouchEvent(true); false }
-            MotionEvent.ACTION_MOVE -> if (mouse && !a.picking && Math.hypot((e.rawX - x).toDouble(), (e.rawY - y).toDouble()) > a.dp(9)) { mouse = false; if (p !in sel) { sel.clear(); holding = false; sel += p }; a.lift(t, sel.toList(), dir); true } else false
+            MotionEvent.ACTION_MOVE -> if (mouse && !a.picking && Math.hypot((e.rawX - x).toDouble(), (e.rawY - y).toDouble()) > a.dp(9)) { mouse = false; if (p !in sel) { sel.clear(); holding = false; sel += p }; a.lift(t, sel.toList(), dir); draw(); true } else false
             else -> false } }
         if (o.dir) v.setOnDragListener { t, e -> if (e.action == DragEvent.ACTION_DRAG_ENTERED) t.background = a.pearl(l.soft) else if (e.action == DragEvent.ACTION_DRAG_EXITED) t.background = plain(o, n); hover(t, e, p); a.drop(e, p) }
     }
