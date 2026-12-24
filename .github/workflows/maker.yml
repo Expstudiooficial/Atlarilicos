@@ -1,0 +1,27 @@
+name: Maker for Windows
+# Builds the Windows program and uses it on a real Windows.
+on:
+  push:
+    branches: ["v1.3"]
+    paths: ["maker/**", ".github/workflows/maker.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: maker-${{ github.ref }}, cancel-in-progress: true }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash, working-directory: maker } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup update stable --no-self-update && rustup target add wasm32-unknown-unknown
+      - name: Build
+        run: ./build-ui.sh && cargo build --release -p maker-windows && mkdir -p dist && cp target/release/Maker.exe dist/ && ls -l dist
+      - name: Use it
+        timeout-minutes: 6
+        run: npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright-core@1.56.1 && NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/windows.js dist/Maker.exe dist/pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: maker-windows, path: maker/dist, if-no-files-found: ignore }
