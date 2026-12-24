@@ -48,10 +48,14 @@ class Main : Activity() {
     @Volatile private var ready = false
     @Volatile private var open = true
 
+    /** Dark clock and battery on the white screens, light ones at night. */
+    private fun bars() { val day = resources.configuration.uiMode and 48 != 32
+        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(if (day) 24 else 0, 24) else @Suppress("DEPRECATION") run { window.decorView.systemUiVisibility = if (day) 0x2010 else 0 } }
+    override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); bars() }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
-        web = WebView(this); setContentView(web); web.setBackgroundColor(0)
+        web = WebView(this); setContentView(web); web.setBackgroundColor(0); bars()
         web.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false; setSupportZoom(false); textZoom = (100 * resources.configuration.fontScale).toInt().coerceAtMost(130) }
         web.isVerticalScrollBarEnabled = false; web.overScrollMode = View.OVER_SCROLL_NEVER
         web.setOnApplyWindowInsetsListener { v, i -> if (Build.VERSION.SDK_INT >= 30) { val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()); (v.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { it.setMargins(b.left, b.top, b.right, b.bottom); v.layoutParams = it }; WindowInsets.CONSUMED } else i }
