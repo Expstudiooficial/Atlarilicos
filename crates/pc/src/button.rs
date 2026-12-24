@@ -59,6 +59,8 @@ unsafe fn follow(me: HWND) { unsafe {
     let seen = h.is_some() && a == b && IsIconic(h.unwrap()) == 0;
     // F11 belongs to the phone only while it is in front.
     if seen != KEY.load(Relaxed) { KEY.store(seen, Relaxed); if seen { RegisterHotKey(me, 1, 0, VK_F11 as u32); } else { UnregisterHotKey(me, 1); } }
+    // The emulator suggests 16 GB of memory in a box of its own. That is only a suggestion, and this program has already chosen what fits.
+    let t = FindWindowW(null(), w!("Compatibility Warnings")); if !t.is_null() && h.is_some() { let mut its = 0; GetWindowThreadProcessId(t, &mut its); if its == b { PostMessageW(t, WM_CLOSE, 0, 0); } }
     let full = BEFORE.lock().unwrap().is_some(); if let Some(h) = h { if full { above(h, seen); if seen { strip(h, false); } } }
     if !seen { ShowWindow(me, SW_HIDE); return; } let h = h.unwrap();
     let k = GetDpiForSystem() as f32 / 96.0; let (w, hh, gap) = ((WIDE * k) as i32, (HIGH * k) as i32, (10.0 * k) as i32); let m = screen(h); let mut r: RECT = std::mem::zeroed(); GetWindowRect(h, &mut r);

@@ -43,9 +43,14 @@ def top(d=0): m = re.search(rf"Display #{d} .*?topResumedActivity=ActivityRecord
 def bars(): return len(set(re.findall(r"Window\{(\w+) u0 Atlarilic taskbar\}", sh("dumpsys window windows"))))
 def tap(t):
     for _ in range(12):
-        for m in re.finditer(r'<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("uiautomator dump /dev/tty >&1 2>/dev/null")):
-            if m.group(1).startswith(t): x = [int(v) for v in m.groups()[1:]]; sh(f"input tap {(x[0]+x[2])//2} {(x[1]+x[3])//2}"); time.sleep(1); return
-        sh("input swipe 540 1650 540 750 250"); time.sleep(.5)
+        d = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+        for m in re.finditer(r"<node [^>]*>", d):
+            g = lambda k: (re.search(k + r'="([^"]*)"', m.group(0)) or [0, ""])[1]
+            if (g("text") or g("content-desc")).startswith(t):
+                x = [int(v) for v in re.findall(r"\d+", g("bounds"))]
+                if x[3] - x[1] > 20 and (x[1] + x[3]) // 2 < 2180: sh(f"input tap {(x[0]+x[2])//2} {(x[1]+x[3])//2}"); time.sleep(1.2); return
+        if "<node" in d: sh("input swipe 540 1650 540 750 350")
+        time.sleep(.8)
     shot("stuck"); raise SystemExit(f"FAILED: no '{t}'")
 alive = sh("pidof system_server"); size = sh("wm density")
 for t in ("Get started", "Next", "Next", "Next", "Next", "Go on without", "Next", "Next", "Next", "Go to my home"): tap(t)
