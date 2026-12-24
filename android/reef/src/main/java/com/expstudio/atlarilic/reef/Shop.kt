@@ -154,9 +154,13 @@ class Starter : Screen() {
         head("Gmail, YouTube and WhatsApp"); text("Google and Meta do not let other systems include their apps. Mail above works with your Gmail address. First start and Control can put Gmail, YouTube and more on your home screen as websites.")
         sum = text(""); count(); if (P.b("apps_wifi") && Shop.missing(this@Starter) == "Waiting for Wi-Fi") switch("Use mobile data for this", "You are not on Wi-Fi", false) { P.set("apps_wifi", !it) }
         if (Shop.missing(this@Starter) == "Waiting for internet") text("There is no internet right now. They install as soon as there is.")
-        if (able) button("Install what I ticked", icon = R.drawable.ic_download) { val l = left().map { it.pkg }.toSet(); if (l.isEmpty()) note("Tick an app first") else { Shop.add(this@Starter, l); if (intent.getBooleanExtra("setup", false)) { setResult(RESULT_OK); finish() } else refresh() } }
+        if (able) button("Install what I ticked", icon = R.drawable.ic_download) { val l = left().map { it.pkg }.toSet(); if (l.isEmpty()) note("Tick an app first") else if (Shop.missing(this@Starter) == "Waiting for Wi-Fi") costs(l) else start(l) }
         if (intent.getBooleanExtra("setup", false)) button("Not now", false) { finish() }
     }
+    private fun start(l: Set<String>) { Shop.add(this, l); if (intent.getBooleanExtra("setup", false)) { setResult(RESULT_OK); finish() } else refresh() }
+    /** Without Wi-Fi the download can cost money, so the user decides, and nobody waits without knowing for what. */
+    private fun costs(l: Set<String>) { sheet("You are not on Wi-Fi") { d -> text("Your apps are about ${Shop.list(this@Starter).filter { it.pkg in l }.sumOf { it.mb }} MB. Download them now, or as soon as there is Wi-Fi?")
+        button("Download now") { P.set("apps_wifi", false); d.dismiss(); start(l) }; button("Wait for Wi-Fi", false) { d.dismiss(); start(l) } } }
     private val tick = object : Runnable { override fun run() { if (!open) return; val m = Shop.missing(this@Starter); for ((p, t) in lines) t.text = Shop.state[p]?.takeIf { it != "Waiting" } ?: m ?: "Waiting"; val now = Shop.wanted.hashCode(); if (now != seen) { seen = now; refresh() }; Native.ui.postDelayed(this, 600) } }
     private var seen = 0
     override fun onCreate(b: Bundle?) { super.onCreate(b); seen = Shop.wanted.hashCode(); if (Shop.wanted.isNotEmpty() && !Shop.busy) runCatching { startForegroundService(Intent(this, Shopping::class.java)) } }

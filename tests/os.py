@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Uses Atlarilic OS like a person on a phone that adb can reach. Usage: tests/os.py PICTURES [package ...]
 Goes through first start, installs apps from the checklist for real, and looks whether they arrived."""
-import html, os, re, subprocess, sys, time
+import html, os, re, subprocess, sys, tempfile, time
 OUT, WANT = sys.argv[1], sys.argv[2:] or ["org.fossify.notes", "net.thunderbird.android", "org.videolan.vlc"]
 SPOILED = os.environ.get("SPOILED")  # An app whose key in the list was made wrong on purpose. It must not get in.
 os.makedirs(OUT, exist_ok=True); shots = 0; REEF = "com.expstudio.atlarilic.reef"
@@ -9,7 +9,12 @@ os.makedirs(OUT, exist_ok=True); shots = 0; REEF = "com.expstudio.atlarilic.reef
 def adb(*a, t=60): return subprocess.run(["adb", *a], capture_output=True, timeout=t).stdout
 def sh(c, t=60): return adb("shell", c, t=t).decode(errors="replace").strip()
 def shot(name):
-    global shots; shots += 1; open(f"{OUT}/{shots:02d}-{name}.png", "wb").write(adb("exec-out", "screencap", "-p"))
+    # The emulator takes the picture itself: on some of them the phone's own tool stops with an error.
+    global shots; shots += 1; to = f"{OUT}/{shots:02d}-{name}.png"
+    with tempfile.TemporaryDirectory() as d:
+        adb("emu", "screenrecord", "screenshot", d); time.sleep(.5); got = [os.path.join(d, x) for x in os.listdir(d)]
+        b = open(got[0], "rb").read() if got else adb("exec-out", "screencap", "-p")
+    if b[:4] == b"\x89PNG": open(to, "wb").write(b)
 def screen():
     for _ in range(6):
         s = adb("exec-out", "uiautomator", "dump", "/dev/tty").decode(errors="replace"); r = []
@@ -53,16 +58,18 @@ for p, x in names.items():
     if (x[4] == "yes") != (p in want) and x[6] != "arm": tap(x[2], True)
 while not find("Install what I ticked"): swipe()
 shot("ticked"); tap("Install what I ticked")
+if find("You are not on Wi-Fi"): shot("costs"); tap("Download now", True); ok("asks before it uses mobile data")
 wait("Websites as apps"); for_sites = ["Gmail", "YouTube"]
 for s in for_sites: tap(s, True)
 shot("sites"); tap("Next", True)
 wait("Keep others out"); shot("safe"); tap("Next", True)
 wait("Finishing touches"); shot("finish"); tap("Next", True)
 wait("You're set"); shot("end"); tap("Go to my home screen"); time.sleep(4); shot("home-screen"); need(find("Gmail") and find("YouTube"), "websites sit on the home screen")
-end = time.time() + 60 + 60 * len(want); left = set(WANT)
-while left and time.time() < end:
-    left = {p for p in WANT if not sh(f"pm path {p}")}; time.sleep(3)
+last = time.time(); left = set(WANT)
+while left and time.time() < last + 240:  # Stops when nothing new came for four minutes.
+    now = {p for p in WANT if not sh(f"pm path {p}")}; last = time.time() if now != left else last; left = now; time.sleep(3)
 sh(f"am start -n {REEF}/.Starter"); time.sleep(4); shot("arrived")
+if left: print("The list says:", [x[0] for x in screen()], "\nNetwork:", sh("dumpsys connectivity | grep -m2 'NetworkAgentInfo{'")[:900])
 need(not left, "all wanted apps arrived: " + ", ".join(names[p][2] for p in WANT) + (f". Missing: {left}" if left else ""))
 for p in WANT: need(f"installerPackageName={REEF}" in sh(f"dumpsys package {p}"), f"{names[p][2]} came through Antivirus")
 if SPOILED:
