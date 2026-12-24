@@ -16,6 +16,7 @@
 - On PCs, Android no longer restarts when an app is closed. This was a fault between Google's emulator and its graphics driver
 - A new phone greets you instead of showing a lock screen
 - Links open in Aluminium, or in the browser you choose instead
+- Maker and PyCmd can be uninstalled. Hold the icon to remove one, and bring it back in Control
 - The app checklist asks before it uses mobile data
 - The side panel no longer opens locked apps without the PIN
 

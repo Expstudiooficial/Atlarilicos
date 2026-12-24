@@ -241,7 +241,7 @@ object Act2 {
     fun app(h: Home, a: App, i: Item?) = h.sheet(a.name) { d ->
         if (!a.loose) runCatching { val la = h.getSystemService(android.content.pm.LauncherApps::class.java); if (la.hasShortcutHostPermission()) la.getShortcuts(android.content.pm.LauncherApps.ShortcutQuery().setPackage(a.pkg).setQueryFlags(9), android.os.Process.myUserHandle())?.take(4)?.forEach { s -> row((s.longLabel ?: s.shortLabel ?: "").toString(), icon = R.drawable.ic_play) { d.dismiss(); la.startShortcut(s, null, null) } } }
         for (f in P.all.filter { it.app == P.app && it.group == "App menu" }) {
-            if (i == null && f.key in listOf("x_remove", "x_folder") || i != null && f.key == "x_add" || f.key == "x_uninstall" && a.system && !a.pkg.startsWith(PYCMD) || f.key == "x_back" && Apps.byPkg(MACROS) == null || a.loose && f.key in listOf("x_back", "x_info")) continue
+            if (i == null && f.key in listOf("x_remove", "x_folder") || i != null && f.key == "x_add" || f.key == "x_uninstall" && a.system && !mayGo(a.pkg) || f.key == "x_back" && Apps.byPkg(MACROS) == null || a.loose && f.key in listOf("x_back", "x_info")) continue
             val on = when (f.key) { "x_lock" -> a.locked; "x_hide" -> a.hidden; else -> false }
             row(if (on) f.options else f.title, when (f.key) { "x_limit" -> Apps.over(a.id, "limit")?.let { "$it times a day" } ?: ""; "x_note" -> Apps.over(a.id, "note") ?: ""; else -> "" }) { d.dismiss(); menu(h, a, i, f.key) }
         }

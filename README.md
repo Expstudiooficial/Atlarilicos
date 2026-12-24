@@ -16,8 +16,8 @@ A phone system built on Android 17, by Exp_Studio. White, calm, and changeable d
 | **Cleaner** | Frees storage. Everything it cleans can be undone |
 | **AI Chat** | AI on the phone, no internet needed. Models bigger than memory stream from storage |
 | **Server** | Turns the phone into a server: websites, file sharing, proxy, ad-blocking DNS, database, webhooks |
-| **Maker** | Design things in 3D and print them on a Bambu Lab printer. Also [for Windows](https://github.com/Expstudiooficial/Atlarilicos/tree/maker) |
-| **PyCmd** | A console with Python. The one system app you can remove |
+| **Maker** | Design things in 3D and print them on a Bambu Lab printer. Also [for Windows](https://github.com/Expstudiooficial/Atlarilicos/tree/maker). You can remove it |
+| **PyCmd** | A console with Python. You can remove it |
 
 ### New in 1.3
 

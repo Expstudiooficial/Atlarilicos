@@ -27,7 +27,7 @@ distribute needs a certification agreement between Exp_Studio and Google.
 | **Server** | Beacon | 24/7 web, files, proxy, port forwarding, DNS ad-block, database, dashboard |
 | **Macros** | Macros, Crew | Records taps and plays them back, also on a hidden screen |
 | **Code** | Forge | Builds and runs programs in a sandbox, for the user and for other apps |
-| **PyCmd** | | Preinstalled, newest version from its release feed, checksum verified. The only one that can be removed |
+| **PyCmd** | | Preinstalled, newest version from its release feed, checksum verified. Like Maker, it can be removed and brought back |
 | (no screen) | Keel | Real-time protection below the apps |
 
 Engines are Rust. Screens are a thin Kotlin layer, because Android only lets apps draw through it.

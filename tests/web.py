@@ -65,6 +65,12 @@ def piece():
 step("a piece of a website on the home screen", piece)
 def app(): go("https://en.m.wikipedia.org/wiki/Rust"); time.sleep(5); tap("Menu", scroll=False); tap("Turn it into an app"); time.sleep(2); tap("Put it on the home screen", scroll=False); wait("Add it", 12); shot("app-question"); tap("Add it", scroll=False); time.sleep(1); sh("input keyevent HOME"); time.sleep(2); wait("Rust", 8)
 step("a website as an app", app)
+HOME = "com.expstudio.atlarilic.shore"
+def maker(): return "com.expstudio.maker" in sh("pm list packages --user 0 com.expstudio.maker")
+def remove(): check(maker(), "Maker was not there"); tap("Maker", hold=True, scroll=False); tap("Uninstall"); tap("Remove", scroll=False); time.sleep(4); check(not maker(), "Maker is still there"); check(not find("Maker"), "its icon is still there")
+step("Maker can be removed", remove)
+def again(): sh(f"am start -n {HOME}/.Helm"); time.sleep(3); tap("Bring Maker back", 14); time.sleep(4); check(maker(), "Maker did not come back")
+step("and brought back", again); sh("input keyevent HOME"); time.sleep(1)
 def private(): sh(f"am start -n {WEB}/.Main"); time.sleep(2); tap("Menu", scroll=False); tap("New private tab"); time.sleep(4); check("Private" in top(), top())
 step("private tabs", private); sh("input keyevent HOME"); time.sleep(1)
 def options(): sh(f"am start -n {WEB}/.Main"); time.sleep(2); tap("Menu", scroll=False); tap("Options"); time.sleep(2); check("Shelves" in top(), top())
