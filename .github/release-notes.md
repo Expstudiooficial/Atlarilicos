@@ -13,6 +13,8 @@
 - **Maker**, a 3D design and printing app for Bambu Lab printers. [For Windows too](https://github.com/Expstudiooficial/Atlarilicos/releases/tag/maker-v0.1.1)
 
 ### Better
+- When an app saves or opens a file, our own Files window opens instead of Android's old one
+- Computer mode always lies the right way around and fills the whole monitor
 - On PCs, Android no longer restarts when an app is closed. This was a fault between Google's emulator and its graphics driver
 - A new phone greets you instead of showing a lock screen
 - Links open in Aluminium, or in the browser you choose instead

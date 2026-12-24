@@ -127,7 +127,9 @@ object Crew {
         "night" -> { run("cmd", "uimode", "night", if (q.getBoolean("on")) "yes" else "no"); null }
         "look" -> { val k = q.getString("what"); run(*(LOOK[k] ?: error("No such report")).toTypedArray(), limit = q.optInt("limit", 400_000)) }
         // PyCmd and Maker are the only apps of the system that may go. The others would leave holes.
-        "app.remove", "app.back" -> { val p = word(q, "app"); require(p.startsWith("com.expstudio.pycmd") || p == "com.expstudio.maker") { "This app is part of the system and stays" }; if (m == "app.remove") run("cmd", "package", "uninstall", "--user", "0", p) else run("cmd", "package", "install-existing", "--user", "0", p) }
+        "app.remove", "app.back" -> { val p = word(q, "app"); require(p.startsWith("com.expstudio.pycmd") || p == "com.expstudio.maker") { "This app is part of the system and stays" }; 
+            // Android 17 lets only root uninstall an app that came with the system. Emptied and switched off it is just as gone: no icon, no data, never runs.
+            if (m == "app.remove") { run("cmd", "package", "clear", "--user", "0", p); run("cmd", "package", "disable-user", "--user", "0", p) } else run("cmd", "package", "enable", "--user", "0", p) }
         "power.off" -> { run("svc", "power", "shutdown"); null }
         "power.restart" -> { run("svc", "power", "reboot"); null }
         else -> error("Crew does not know $m")

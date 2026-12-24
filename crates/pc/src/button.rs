@@ -32,7 +32,9 @@ unsafe fn screen(h: HWND) -> RECT { unsafe { let mut m: MONITORINFO = std::mem::
 pub fn shape(port: u16) -> f32 { let Some(h) = phone(port) else { return 0.0 }; // SAFETY: only asks about a window that was just found.
     let m = unsafe { screen(h) }; (m.right - m.left) as f32 / (m.bottom - m.top).max(1) as f32 }
 /// Where the phone's picture has to lie so that the part with this shape in its middle covers the monitor: place and size.
-fn spread(m: [i32; 4], picture: f32, shape: f32) -> [i32; 4] { let (mw, mh) = (m[2] - m[0], m[3] - m[1]); let (w, h) = if shape < picture { ((mh as f32 * picture).round() as i32, mh) } else { (mw, (mw as f32 / picture).round() as i32) }; [m[0] + (mw - w) / 2, m[1] + (mh - h) / 2, w, h] }
+fn spread(m: [i32; 4], picture: f32, shape: f32) -> [i32; 4] { let (mw, mh) = (m[2] - m[0], m[3] - m[1]); 
+    // The emulator rounds its size down, which would leave a thin line. Two more points on every side cover it.
+    let (w, h) = if shape < picture { (((mh + 4) as f32 * picture).round() as i32, mh + 4) } else { (mw + 4, ((mw + 4) as f32 / picture).round() as i32) }; [m[0] + (mw - w) / 2, m[1] + (mh - h) / 2, w, h] }
 /// A monitor is less wide than a phone on its side, which left black bars. Says whether the phone's window went along with it.
 pub fn cover(port: u16, part: f32) -> bool {
     let Some(h) = phone(port) else { return false }; if BEFORE.lock().unwrap().is_none() { return false; }
@@ -116,7 +118,7 @@ pub fn show(host: Arc<Host>) {
 mod tests {
     use super::*;
     #[test] fn covers() {
-        let p = 2340.0 / 1080.0; assert_eq!(spread([0, 0, 1920, 1080], p, 16.0 / 9.0), [-210, 0, 2340, 1080]); assert_eq!(spread([1920, 0, 3840, 1200], p, 1.6), [1920 - 340, 0, 2600, 1200]);
-        let [x, y, w, h] = spread([0, 0, 3440, 1440], p, 3440.0 / 1440.0); assert!(x == 0 && w == 3440 && h > 1440 && y < 0);
+        let p = 2340.0 / 1080.0; assert_eq!(spread([0, 0, 1920, 1080], p, 16.0 / 9.0), [-214, -2, 2349, 1084]); assert_eq!(spread([1920, 0, 3840, 1200], p, 1.6), [1920 - 344, -2, 2609, 1204]);
+        let [x, y, w, h] = spread([0, 0, 3440, 1440], p, 3440.0 / 1440.0); assert!(x == -2 && w == 3444 && h > 1440 && y < 0);
     }
 }

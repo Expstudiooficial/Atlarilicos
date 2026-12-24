@@ -9,15 +9,19 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG"/>
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+    <!-- No window of another app may lie over the question which file or folder an app gets. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>
     <application android:label="Files" android:icon="@mipmap/icon_harbor" android:theme="@style/Screen" android:requestLegacyExternalStorage="true" android:enableOnBackInvokedCallback="true" android:resizeableActivity="true">
         <activity android:name=".Main" android:exported="true" android:launchMode="standard" android:documentLaunchMode="intoExisting" android:windowSoftInputMode="adjustResize" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.APP_FILES"/></intent-filter>
             <intent-filter><action android:name="android.intent.action.SEND"/><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="*/*"/></intent-filter>
         </activity>
-        <!-- When another app asks for a file, this opens instead of Android's old picker. -->
+        <!-- When another app opens or saves a file or asks for a folder, this opens instead of Android's old picker, which has 120 at most. -->
         <activity android:name=".Pick" android:exported="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout">
-            <intent-filter android:priority="101"><action android:name="android.intent.action.GET_CONTENT"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.OPENABLE"/><data android:mimeType="*/*"/></intent-filter>
+            <intent-filter android:priority="900"><action android:name="android.intent.action.GET_CONTENT"/><action android:name="android.intent.action.OPEN_DOCUMENT"/><action android:name="android.intent.action.CREATE_DOCUMENT"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.OPENABLE"/><data android:mimeType="*/*"/></intent-filter>
+            <intent-filter android:priority="900"><action android:name="android.intent.action.OPEN_DOCUMENT_TREE"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
         </activity>
+        <provider android:name=".Docs" android:authorities="com.expstudio.atlarilic.harbor.documents" android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS"><intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER"/></intent-filter></provider>
         <activity android:name=".Compare" android:exported="false" android:label="Compare folders" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"/>
         <provider android:name=".Files" android:authorities="com.expstudio.atlarilic.harbor.files" android:exported="false" android:grantUriPermissions="true"/>
         <activity android:name=".Options" android:exported="false"/>

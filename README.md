@@ -109,7 +109,7 @@ sudo image/build.sh --abi arm64
 - No antivirus catches everything, and the checker in Forge can be fooled too. What protects the phone in the end are the walls between apps and around the sandbox.
 - A harmful file is blocked by giving it a security label that no app may open. The kernel enforces that. A program that is already running is not stopped by it.
 - An update is checked against the fingerprint published on this page, over an encrypted connection to GitHub. There is no second signature yet.
-- When an app asks for a file, Files opens. For a few special requests, such as "give this app a whole folder", Android insists on its own picker, so that one is still inside.
+- When an app opens or saves a file or asks for a folder, Files opens. Android's own picker is still inside for files that other apps keep, such as cloud storage. Like on any Android, no app gets the whole storage or all of Downloads that way.
 - An unlocked phone is easier to attack for somebody who holds it in their hands. That is the price of any system the maker did not install.
 
 - Aluminium uses the engine of Android's own WebView, which is Chromium. Chrome extensions do not run in it (your own scripts do), nothing is synced between devices, and ads that YouTube puts inside its films can get through.

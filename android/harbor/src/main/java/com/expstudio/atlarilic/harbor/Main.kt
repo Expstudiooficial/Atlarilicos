@@ -35,8 +35,6 @@ fun Activity.work(title: String, method: String, vararg a: Pair<String, Any?>, d
     step()
 }
 
-/** Another app asked for a file: the same explorer, but a tap gives the file to that app. */
-class Pick : Main() { override val picking = true }
 open class Main : Activity() {
     open val picking = false; lateinit var shelf: Shelf; val home: String = Environment.getExternalStorageDirectory().path
     private lateinit var base: FrameLayout; private lateinit var root: LinearLayout; private var strip: LinearLayout? = null; private var side: Side? = null; private var preview: Preview? = null; private var drawer: View? = null; private var snack: View? = null
@@ -58,7 +56,7 @@ open class Main : Activity() {
     }
     private fun start(saved: String?, now: Int) {
         runCatching { val a = org.json.JSONArray(saved ?: return@runCatching); for (i in 0 until minOf(a.length(), 20)) tabs += Tab(a.getJSONArray(i).strings().map { d -> if (File(d).isDirectory) d else "" }) }
-        if (tabs.isEmpty()) tabs += Tab(listOf(real(intent.getStringExtra("dir") ?: ""), home)); tab = now.coerceIn(tabs.indices)
+        if (tabs.isEmpty()) tabs += Tab(listOf(first(), home)); tab = now.coerceIn(tabs.indices)
     }
     private fun kept() = org.json.JSONArray(tabs.map { t -> org.json.JSONArray(t.places.map { it.dir }) }).toString()
     override fun onResume() { super.onResume(); shown = true; Tilt.start(this); if (asked != canFiles(this)) { asked = canFiles(this); layout() } else { reload(); if (::shelf.isInitialized) shelf.draw() } }
@@ -74,10 +72,10 @@ open class Main : Activity() {
         shelf = Shelf(this); val line = { View(this).apply { setBackgroundColor(Pearl.look.line) } }; val left = wide && P.b("side_on"); val right = !picking && width >= 1000 && P.b("look_on"); var free = width - (if (left) 236 else 0) - (if (right) 290 else 0)
         val two = !picking && (P.s("panes") == "two" || P.s("panes") == "auto" && width >= 600 && free >= 900); if (two) free /= 2; room = free
         if (wide || tabs.size > 1) { strip = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(2)) }; root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(strip) }, -1, -2) }
-        val row = LinearLayout(this); root.addView(row, LinearLayout.LayoutParams(-1, 0, 1f)); if (!picking) root.addView(shelf, -1, -2); side = if (left) Side(this).also { row.addView(it, dp(232), -1); row.addView(line(), dp(1), -1) } else null
+        val row = LinearLayout(this); root.addView(row, LinearLayout.LayoutParams(-1, 0, 1f)); if (!picking) root.addView(shelf, -1, -2) else under()?.let { root.addView(it, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), dp(4), dp(8), dp(8)) }) }; side = if (left) Side(this).also { row.addView(it, dp(232), -1); row.addView(line(), dp(1), -1) } else null
         for (n in 0..if (two) 1 else 0) { if (n > 0) row.addView(line(), dp(1), -1); val p = Pane(this, tabs[tab].places[n]); panes.add(p); row.addView(p, LinearLayout.LayoutParams(0, -1, 1f)) }
         if (right) preview = Preview(this).also { row.addView(line(), dp(1), -1); row.addView(it, dp(288), -1) }
-        panes.forEach { it.draw(); it.load() }; at = 0; bar(); side?.draw(); base.requestApplyInsets()
+        panes.forEach { it.draw(); it.load() }; at = 0; bar(); side?.draw(); said(); base.requestApplyInsets()
     }
     // --- tabs ---
     private fun title(d: String) = when (d) { "" -> "Start"; home -> "Phone storage"; else -> File(d).name.ifEmpty { "/" } }
@@ -94,7 +92,7 @@ open class Main : Activity() {
     fun open(d: String) { if (tabs.size >= 20) return note("That is a lot of tabs. Close some first."); tabs.add(tab + 1, Tab(listOf(d, home))); tab++; layout(); keep() }
     fun shut(n: Int = tab) { if (tabs.size == 1) return finish(); tabs.removeAt(n); if (n < tab || tab >= tabs.size) tab--; layout(); keep() }
     /** A pane went somewhere else. */
-    fun moved() { bar(); side?.draw(); keep() }
+    fun moved() { bar(); side?.draw(); keep(); said() }
     fun chosen(ps: List<String>, dir: String) { preview?.show(ps, dir) }
     fun touch(p: Pane) { val n = panes.indexOf(p).coerceAtLeast(0); if (n != at) { at = n; side?.draw() } }
     fun reload() { side?.fresh(); panes.forEach { it.load() } }
@@ -106,17 +104,10 @@ open class Main : Activity() {
     /** Says what was done, with a way back for a few seconds. */
     fun did(t: String) { snack?.let(base::removeView); val l = Pearl.look; val v = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = pearl(l.ink, 18, false); setPadding(dp(18), dp(4), dp(8), dp(4)); minimumHeight = dp(48); addView(label(t, 14.5f, l.ground).apply { maxLines = 2; maxWidth = base.width - dp(150) }); if (Undo.last != null) addView(label("Undo", 15f, l.ground, true).apply { setPadding(dp(16), dp(12), dp(12), dp(12)); setOnClickListener { snack?.let(base::removeView); snack = null; Undo.back(this@Main) } }) }
         snack = v; base.addView(v, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(112) }); v.postDelayed({ if (snack === v) { base.removeView(v); snack = null } }, 6000) }
-    /** Gives the chosen files to the app that asked. */
-    fun hand(ps: List<String>) {
-        val u = ps.filter { File(it).isFile }.map { Files.uri(it) }; if (u.isEmpty()) return note("Choose a file, not a folder")
-        setResult(RESULT_OK, Intent().apply { if (u.size == 1) setDataAndType(u[0], Files.mime(ps[0])); clipData = ClipData("Files", arrayOf("*/*"), ClipData.Item(u[0])).apply { u.drop(1).forEach { addItem(ClipData.Item(it)) } }; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }); finish()
-    }
-    /** What the asking app can open. Folders always show. */
-    fun fits(name: String): Boolean {
-        if (!picking) return true; val want = intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList() ?: listOf(intent.type ?: "*/*"); val m = Files.mime(name)
-        return want.any { it == "*/*" || it == m || it.endsWith("/*") && m.startsWith(it.dropLast(1)) }
-    }
-    val many get() = !picking || intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+    // --- only when another app asked, see Pick ---
+    /** Nothing is given away here, only a place is chosen. */
+    open val plain = false; open val many = true; open val hint = ""
+    open fun first() = real(intent.getStringExtra("dir") ?: ""); open fun hand(ps: List<String>) {}; open fun fits(name: String) = true; open fun under(): View? = null; open fun said() {}; open fun others(c: Col) {}
     @Deprecated("Deprecated in Java") override fun onBackPressed() = back()
     private fun back() { if (close()) return; val p = pane() ?: return finish(); if (!p.back()) finish() }
     fun note(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
