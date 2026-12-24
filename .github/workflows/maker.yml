@@ -43,7 +43,7 @@ jobs:
       - name: Signing key
         env: { KEY: "${{ secrets.MAKER_KEYSTORE_BASE64 }}", PASS: "${{ secrets.MAKER_KEYSTORE_PASSWORD }}" }
         run: |
-          if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > "$RUNNER_TEMP/key.jks"; { echo "MAKER_KEY_ALIAS=maker"; echo "MAKER_KEYSTORE=$RUNNER_TEMP/key.jks"; echo "MAKER_KEYSTORE_PASSWORD=$PASS"; } >> "$GITHUB_ENV"
+          if [ -n "$KEY" ]; then mkdir -p dist; touch dist/signed; echo "$KEY" | base64 -d > "$RUNNER_TEMP/key.jks"; { echo "MAKER_KEY_ALIAS=maker"; echo "MAKER_KEYSTORE=$RUNNER_TEMP/key.jks"; echo "MAKER_KEYSTORE_PASSWORD=$PASS"; } >> "$GITHUB_ENV"
           else echo "::warning::No signing key is saved in this repository's secrets. This APK gets a key of its own, so it cannot update an older one."; fi
       - name: Build
         run: MAKER_TEST=1 ./build-android.sh
@@ -65,19 +65,31 @@ jobs:
         if: always()
         with: { name: maker-android, path: dist, if-no-files-found: ignore }
   release:
-    needs: windows
+    needs: [windows, android]
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: { contents: write }
-    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", ANDROID: "${{ needs.android.result }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: maker-windows, path: got }
-      - name: Release it, if this version is new
+        with: { name: maker-windows, path: windows-files }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: maker-android, path: android-files }
+      - name: Release it, if there is something new
         run: |
-          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); tag=maker-v$v
-          if gh release view "$tag" > /dev/null 2>&1; then echo "$tag is already out"; exit 0; fi
-          mkdir out; cp got/Maker.exe Maker-guide.pdf out/; cd out; zip -9 Maker-Windows.zip Maker.exe Maker-guide.pdf; sha256sum Maker* > SHA256SUMS
-          # Never the latest release: phones and PCs with Atlarilic OS look for system updates there.
-          gh release create "$tag" ./* --target "$GITHUB_SHA" --title "Maker $v" --notes-file ../.github/release-notes.md --prerelease --latest=false
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); tag=maker-v$v; mkdir out
+          cp windows-files/Maker.exe Maker-guide.pdf out/; (cd out; zip -q -9 Maker-Windows.zip Maker.exe Maker-guide.pdf)
+          # The Android app only goes out tested and with Maker's own key. With any other key phones could not update it later.
+          if [ "$ANDROID" = success ] && [ -f android-files/signed ]; then cp android-files/Maker.apk out/; fi
+          [ -f out/Maker.apk ] || sed -i 's/^- \*\*Android.*/- **Android 9 or newer:** follows soon./' .github/release-notes.md
+          # Phones and PCs with Atlarilic OS look for system updates in the latest release. Maker may only stand there
+          # while 1.2 is the newest system, because then nobody misses an update.
+          os=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.draft or .prerelease | not) | .tag_name | select(test("^v[0-9]"))][0]'); latest=false; [ "$os" != v1.2 ] || latest=true
+          echo "Newest system: $os. Maker is marked as latest: $latest"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            if [ -f out/Maker.apk ] && ! gh release view "$tag" --json assets --jq '.assets[].name' | grep -qx Maker.apk; then gh release upload "$tag" out/Maker.apk; fi
+          else (cd out; sha256sum Maker* > SHA256SUMS); gh release create "$tag" out/* --target "$GITHUB_SHA" --title "Maker $v" --notes-file .github/release-notes.md --latest=false; fi
+          gh release edit "$tag" --prerelease=false --latest=$latest --notes-file .github/release-notes.md

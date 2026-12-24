@@ -13,7 +13,7 @@ Design something and print it on a Bambu Lab printer, even if you never did that
 | For | Take |
 |---|---|
 | Windows 10 and 11 | `Maker-Windows.zip` from the [Maker release](https://github.com/Expstudiooficial/Atlarilicos/releases/tag/maker-v0.1.0). Unpack it and open `Maker.exe` |
-| Android 9 or newer | Built, but not released before it is tested |
+| Android 9 or newer | `Maker.apk` from the same release, as soon as it is listed there |
 | Atlarilic OS | It is coming with version 1.3 |
 
 New to 3D printing? The [guide](GUIDE.md) gets you to your first print in about ten minutes.
@@ -26,7 +26,7 @@ Straight printing works for the A1 mini, A1, P1P, P1S and X1 Carbon with a 0.4 m
 
 ## Where it lives
 
-Maker has the branch `maker` of the Atlarilic OS repository for itself. Its releases must never be marked as the latest one: phones and PCs with Atlarilic OS look for system updates there.
+Maker has the branch `maker` of the Atlarilic OS repository for itself. Its workflow releases every new version. Maker may be marked as the latest release only until Atlarilic OS 1.3 is out: phones and PCs look for system updates there, so from then on the newest system has to stand there.
 
 ## Build it
 
