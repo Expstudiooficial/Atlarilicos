@@ -24,7 +24,8 @@ class Home : Activity() {
     private var ink = Color.WHITE; private var stamp = ""
     private val changed = object : android.content.pm.LauncherApps.Callback() {
         override fun onPackageRemoved(p: String, u: android.os.UserHandle) = reload()
-        override fun onPackageAdded(p: String, u: android.os.UserHandle) { Apps.load(this@Home); if (P.b("auto_add")) Apps.byPkg(p)?.let { a -> if (Board.pages.flatten().none { a.id in it.ids }) Board.add(Item.app(a.id)) }; reload() }
+        override fun onPackageAdded(p: String, u: android.os.UserHandle) { Apps.load(this@Home); if (p == Apps.better(this@Home)) Apps.byPkg(p)?.let { a -> val n = Board.dock.indexOfFirst { it.ids.singleOrNull()?.startsWith(Apps.PLAIN) == true }; if (n >= 0 && Board.dock.none { a.id in it.ids }) { Board.dock[n] = Item.app(a.id); Board.save() } }
+            if (P.b("auto_add")) Apps.byPkg(p)?.let { a -> if (Board.pages.flatten().none { a.id in it.ids }) Board.add(Item.app(a.id)) }; reload() }
         override fun onPackageChanged(p: String, u: android.os.UserHandle) { Apps.forgetIcons(); reload() }
         override fun onPackagesAvailable(p: Array<String>, u: android.os.UserHandle, r: Boolean) = reload()
         override fun onPackagesUnavailable(p: Array<String>, u: android.os.UserHandle, r: Boolean) {}

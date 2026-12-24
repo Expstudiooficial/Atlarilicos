@@ -2,7 +2,7 @@
 """Uses Atlarilic OS like a person on a phone that adb can reach. Usage: tests/os.py PICTURES [package ...]
 Goes through first start, installs apps from the checklist for real, and looks whether they arrived."""
 import html, os, re, subprocess, sys, tempfile, time
-OUT, WANT = sys.argv[1], sys.argv[2:] or ["org.fossify.notes", "net.thunderbird.android", "org.videolan.vlc"]
+OUT, WANT = sys.argv[1], sys.argv[2:] or ["org.fossify.notes", "net.thunderbird.android", "org.mozilla.fennec_fdroid"]
 SPOILED = os.environ.get("SPOILED")  # An app whose key in the list was made wrong on purpose. It must not get in.
 os.makedirs(OUT, exist_ok=True); shots = 0; REEF = "com.expstudio.atlarilic.reef"
 
@@ -78,6 +78,7 @@ if SPOILED:
         swipe()
     shot("refused"); need(not sh(f"pm path {SPOILED}") and "signature does not match" in str(screen()), "an app with a wrong signature is refused")
 need(not sh("run-as nobody true 2>/dev/null; ls /data/data/%s/cache/shop 2>/dev/null" % REEF), "nothing is left over")
-sh("input keyevent HOME"); time.sleep(2); tap("YouTube", True); time.sleep(6); shot("website"); need("atlarilic.shore" not in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "a website opens in the browser")
+sh("input keyevent HOME"); time.sleep(2); tap("YouTube", True); time.sleep(9); shot("website"); need("atlarilic.shore" not in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "a website opens in the browser")
+if "org.mozilla.fennec_fdroid" in WANT: need("fennec" in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "it opens in the browser that was installed, not in the bare one")
 crash = adb("logcat", "-d", "-b", "crash").decode(errors="replace"); need("com.expstudio" not in crash, "no crash of our apps" + ("" if "com.expstudio" not in crash else ":\n" + crash[-3000:]))
 print("All good.")

@@ -58,7 +58,14 @@ object Apps {
     }
     fun forgetIcons() = icons.evictAll()
     fun icon(c: Context, a: App, px: Int): Bitmap = icons.get("${a.id}@$px") ?: Forge.make(c, a, px).also { icons.put("${a.id}@$px", it) }
-    fun startIntent(a: App) = if (a.web != null) Intent(Intent.ACTION_VIEW, android.net.Uri.parse(a.web.url)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName.unflattenFromString(a.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+    const val PLAIN = "org.chromium.webview_shell"
+    /** A page on the web. The browser that comes with Android is a bare one, so as soon as there is another, that one opens it. A browser the user chose always wins. */
+    fun page(c: Context, u: String): Intent { val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); better(c)?.let { i.setPackage(it) }; return i }
+    fun better(c: Context): String? { val pm = c.packageManager; val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
+        val now = pm.resolveActivity(i, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName; if (now != PLAIN && now != "android") return null
+        val real = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER), 0).map { it.activityInfo.packageName }
+        return pm.queryIntentActivities(i, android.content.pm.PackageManager.MATCH_ALL).map { it.activityInfo.packageName }.firstOrNull { it != PLAIN && it in real } }
+    fun startIntent(c: Context, a: App) = if (a.web != null) page(c, a.web.url) else Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName.unflattenFromString(a.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
 }
 
 /** A website that sits between the apps. It opens in the browser. */
