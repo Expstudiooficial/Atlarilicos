@@ -9,7 +9,7 @@ if [ -z "${ATLARILIC_KEYSTORE:-}" ]; then
   mkdir -p out/key; export ATLARILIC_KEYSTORE=$PWD/out/key/key.jks ATLARILIC_KEYSTORE_PASSWORD; ATLARILIC_KEYSTORE_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -d '/+=')
   rm -f "$ATLARILIC_KEYSTORE"; keytool -genkeypair -keystore "$ATLARILIC_KEYSTORE" -alias atlarilic -keyalg RSA -keysize 4096 -validity 12000 -dname "CN=Atlarilic OS, O=Exp_Studio" -storepass:env ATLARILIC_KEYSTORE_PASSWORD
 fi
-[ -n "${SKIP_APPS:-}" ] || tools/apps.sh x86_64 arm64-v8a
+[ -n "${SKIP_APPS:-}" ] || { tools/apps.sh x86_64 arm64-v8a; tools/maker.sh; }
 # Our own virus scanner must not mind our own apps.
 cargo run -q --release -p reef --example scan -- out/apks/*.apk
 SUDO=""; [ "$(id -u)" = 0 ] || SUDO="sudo -E env PATH=$PATH"

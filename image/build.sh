@@ -2,7 +2,7 @@
 # Builds the Atlarilic OS system image from Google's open-source Android 17 image.
 #   sudo image/build.sh --abi x86_64|arm64 [--fs erofs|ext4] [--gapps apps.zip] [--out DIR] [--cache DIR] [--open-adb]
 # Needs: rsync, attr, secilc, erofs-utils, e2fsprogs, unzip, python3 with fonttools and pillow, and the APKs and Keel already
-# built (tools/apps.sh). --gapps adds Google Play from a package you supply; this project may not ship Google's apps.
+# built (tools/apps.sh, tools/maker.sh). --gapps adds Google Play from a package you supply; this project may not ship Google's apps.
 # --open-adb skips the "allow debugging" question. For testing only.
 set -euo pipefail
 cd "$(dirname "$0")/.."; ROOT=$PWD
@@ -60,6 +60,8 @@ for a in shore reef tide harbor beacon fathom macros forge; do
   apk=out/apks/$a-$lib.apk; [ -f "$apk" ] || { echo "Missing $apk: run tools/apps.sh first"; exit 1; }
   d=$S/priv-app/Atlarilic${a^}; put 644 system_file "$apk" "$d/Atlarilic${a^}.apk"; dirs "$d"
 done
+[ -f out/apks/maker.apk ] || { echo "Missing Maker: run tools/maker.sh first"; exit 1; }
+d=$S/product/app/Maker; put 644 system_file out/apks/maker.apk "$d/Maker.apk"; dirs "$d"
 d=$S/product/app/PyCmd; put 644 system_file "$work/pycmd/PyCmd.apk" "$d/PyCmd.apk"
 case $lib in arm64-v8a) short=arm64;; *) short=$lib;; esac
 for f in "$work/pycmd/lib/$lib"/*; do put 755 system_file "$f" "$d/lib/$short/$(basename "$f")"; done; dirs "$d"

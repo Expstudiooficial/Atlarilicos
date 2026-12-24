@@ -167,6 +167,9 @@ impl Home {
     }
     pub fn start(&self, fast: bool, host: (u16, &str), more: &[String]) -> io::Result<Child> {
         let log = File::create(self.0.join("phone.log"))?; let mut c = self.command(self.emulator()); c.args(["-avd", "Atlarilic", "-netdelay", "none", "-netspeed", "full"]);
+        // Android saves a picture of every app that is closed. Without these two, Google's graphics driver for the emulator
+        // gives up on that and takes all of Android down with it.
+        c.args(["-feature", "GLDirectMem,HasSharedSlotsHostMemoryAllocator"]);
         let (port, token) = host; c.args(["-append-userspace-opt", &format!("androidboot.atlarilic={port}.{token}")]);
         if !fast { c.args(["-accel", "off"]).env("ANDROID_I_WANT_MY_TCG", "yes"); }
         c.args(more).stdout(log.try_clone()?).stderr(log).spawn().map_err(|e| fail(format!("The emulator did not start: {e}")))

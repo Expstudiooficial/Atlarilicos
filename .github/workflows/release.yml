@@ -3,7 +3,7 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
-      tag: { description: "Version to publish", default: "v1.2", required: true }
+      tag: { description: "Version to publish", default: "v1.3", required: true }
 permissions:
   contents: write
 jobs:
@@ -22,7 +22,7 @@ jobs:
           sudo pip3 install --break-system-packages -q fonttools==4.69.1 pillow < /dev/null
       - name: Rust
         timeout-minutes: 5
-        run: rustup target add aarch64-linux-android x86_64-linux-android aarch64-unknown-linux-musl x86_64-unknown-linux-musl x86_64-pc-windows-gnu
+        run: rustup target add aarch64-linux-android x86_64-linux-android aarch64-unknown-linux-musl x86_64-unknown-linux-musl x86_64-pc-windows-gnu wasm32-unknown-unknown
       - name: Gradle
         timeout-minutes: 5
         run: |
@@ -36,7 +36,7 @@ jobs:
           df -h /
       - name: The tag fits the version
         run: |
-          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); case "$v" in "${TAG#v}"|"${TAG#v}.0") ;; *) echo "The tag $TAG does not fit version $v"; exit 1;; esac
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); case "$v" in "${TAG#v}"|"${TAG#v}.0") ;; *.9?) [[ "$TAG" == *-beta* ]] || { echo "Version $v is for a beta only"; exit 1; };; *) echo "The tag $TAG does not fit version $v"; exit 1;; esac
       - name: Test
         timeout-minutes: 20
         run: cargo test --release -q
@@ -51,4 +51,7 @@ jobs:
         timeout-minutes: 75
         run: tools/release.sh "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"
       - name: Publish
-        run: gh release create "$TAG" out/release/* --target "$GITHUB_SHA" --title "Atlarilic OS ${TAG#v}" --latest --notes-file .github/release-notes.md
+        run: |
+          # A beta is for people who look for it. Everybody else is offered the finished version only.
+          case "$TAG" in *-beta*) how="--prerelease --latest=false"; notes=.github/beta-notes.md;; *) how=--latest; notes=.github/release-notes.md;; esac
+          gh release create "$TAG" out/release/* --target "$GITHUB_SHA" --title "Atlarilic OS ${TAG#v}" $how --notes-file $notes
