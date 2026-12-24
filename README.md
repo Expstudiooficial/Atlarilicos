@@ -12,7 +12,7 @@ Design something and print it on a Bambu Lab printer, even if you never did that
 
 | For | Take |
 |---|---|
-| Windows 10 and 11 | `Maker-Windows.zip` or `Maker.exe` from the [Maker release](https://github.com/Expstudiooficial/Atlarilicos/releases/tag/maker-v0.1.0). No installation, just open it |
+| Windows 10 and 11 | `Maker-Windows.zip` from the [Maker release](https://github.com/Expstudiooficial/Atlarilicos/releases/tag/maker-v0.1.0). Unpack it and open `Maker.exe` |
 | Android 9 or newer | Built, but not released before it is tested |
 | Atlarilic OS | It is coming with version 1.3 |
 
