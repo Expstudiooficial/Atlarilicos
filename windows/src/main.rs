@@ -66,7 +66,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let win = WindowBuilder::new().with_title("Maker").with_inner_size(LogicalSize::new(1240.0, 820.0)).with_min_inner_size(LogicalSize::new(420.0, 520.0)).with_window_icon(icon).build(&ev)?;
     let mut ctx = WebContext::new(Some(folder().join("Projects")));
     let (h, p, f, f2) = (hub.clone(), post.clone(), first.clone(), first.clone());
-    let view = WebViewBuilder::new_with_web_context(&mut ctx)
+    let mut view = WebViewBuilder::new_with_web_context(&mut ctx);
+    // For tests/windows.js: a number here lets a test program press the buttons.
+    if let Some(n) = std::env::var("MAKER_TEST_PORT").ok().and_then(|v| v.parse::<u16>().ok()) { view = view.with_additional_browser_args(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-unsafe-swiftshader --remote-debugging-port={n}")); }
+    let view = view
         .with_https_scheme(true)
         .with_custom_protocol("maker".into(), move |_, r| serve(r.uri().path(), &f))
         .with_navigation_handler(|u| u.starts_with(HOME) || u == "about:blank")
