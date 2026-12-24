@@ -48,7 +48,7 @@ export function mark() { S.undo.push(snap()); if (S.undo.length > 120) S.undo.sh
 function go(from, to) { if (!from.length) return; to.push(snap()); const o = JSON.parse(from.pop()); Object.assign(S.p, o); const ids = new Set(parts().map(p => p.id)); for (const i of [...S.sel]) if (!ids.has(i)) S.sel.delete(i); bar(); panel(); sync(); }
 const undo = () => go(S.undo, S.redo), redo = () => go(S.redo, S.undo);
 let kt; function keepSoon() { clearTimeout(kt); kt = setTimeout(keepNow, 1200); }
-export async function keepNow() { clearTimeout(kt); if (!S.p?.parts.length || !view) return; const c = view.picture(480, 360, false).toDataURL('image/webp', 0.8); await store.put({ id: S.p.id, name: S.p.name, parts: clone(parts()), idea: S.p.idea, time: Date.now(), picture: c }); }
+export async function keepNow() { clearTimeout(kt); if (!S.p?.parts.length || !view || view.away) return; const c = view.picture(480, 360, false).toDataURL('image/webp', 0.8); await store.put({ id: S.p.id, name: S.p.name, parts: clone(parts()), idea: S.p.idea, time: Date.now(), picture: c }); }
 
 // ---- home
 async function home() {
