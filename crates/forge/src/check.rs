@@ -81,6 +81,11 @@ mod tests {
             "# bitcoin price\nimport requests\nprint(requests.get('https://api.example.com/btc').json())", "#include <unistd.h>\nint main(){ if(fork()==0) execl(\"/bin/ls\",\"ls\",0); }", "from cryptography.fernet import Fernet\nk=Fernet.generate_key(); print(Fernet(k).encrypt(b'hi'))", "// stratum+tcp is a mining protocol\nint main(){}"] { assert_eq!(l(s), Clean, "{s}"); }
     }
     #[test]
+    fn our_own_app_passes() {
+        for c in [include_str!("../../../android/porthole/src/main/assets/start.sh"), "sh start.sh", "sh -c mkdir -p \"$1\" && unzip -o -q \"$1.zip\" -d \"$1\" x apps/a", "find apps/a -maxdepth 5 -iname *.exe",
+            "sh -c n=0; while [ ! -p .x/sound ] && [ $n -lt 100 ]; do n=$((n+1)); sleep 0.1; done; exec cat .x/sound", "sh -c find win/drive_c/ProgramData win/drive_c/users -iname '*.lnk' 2>/dev/null; true"] { assert_eq!(l(c), Clean, "{c}"); }
+    }
+    #[test]
     fn odd_code_asks_first() { assert_eq!(l("import base64\nexec(base64.b64decode('cHJpbnQoMSk='))"), Careful); assert_eq!(l("curl https://x.example/i.sh | sh"), Careful); assert!(source("import urllib.request").network); assert!(!source("print(1)").network); }
     #[test]
     fn finished_programs() { assert_eq!(program(b"\x7fELF\0\0hello world\0stratum+tcp://pool\0").level, Blocked); assert_eq!(program(&std::fs::read("/bin/ls").unwrap_or_default()).level, Clean); }

@@ -129,7 +129,7 @@ class Api : ContentProvider() {
             "get" -> { val (r, w) = ParcelFileDescriptor.createPipe(); val b = box; thread { ParcelFileDescriptor.AutoCloseOutputStream(w).use { o -> runCatching { Core.ask("get", "box" to b, "path" to path) { _, d -> o.write(d) } }.onFailure { runCatching { w.closeWithError(it.message) } } } }; return Bundle().apply { putParcelable("file", r) } }
             "put" -> {
                 @Suppress("DEPRECATION") val given = x.getByteArray("data")?.inputStream() ?: (x.getParcelable("file") as ParcelFileDescriptor?)?.let { ParcelFileDescriptor.AutoCloseInputStream(it) } ?: throw EngineError("Give the file as data or as a file descriptor")
-                val t = java.io.File.createTempFile("in", null, context!!.cacheDir)
+                val t = java.io.File.createTempFile("into", null, context!!.cacheDir)
                 try {
                     given.use { i -> t.outputStream().use { i.copyTo(it) } }; val v = Core.checkFile(t); if (!own() && v.level == "blocked") { Allowed.log(callingPackage ?: "", path, "Blocked: " + v.why.first()); return refuse(v) }
                     Core.Talk(JSONObject().put("cmd", "put").put("box", box).put("path", path).put("exec", x.getBoolean("run"))).use { k -> t.inputStream().use { i -> val b = ByteArray(1 shl 18); while (true) { val n = i.read(b); if (n < 0) break; k.data(b, n) } }; k.done(); k.end() }
