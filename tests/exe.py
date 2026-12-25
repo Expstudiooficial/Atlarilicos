@@ -108,7 +108,8 @@ def main():
                 except Exception as x: print("no picture", x)
             j.close(); time.sleep(1); ask(cmd="kill", box=BOX)
         if bad and os.environ.get("FEX"):
-            put("why.sh", open(os.path.join(HERE, "exe/why.sh"), "rb").read()); j = Job({"cmd": "run", "box": BOX, "chip": True, "secs": 120, "mem": 6 << 30, "argv": ["sh", "why.sh"] + [f"apps/{os.path.basename(e).rsplit('.', 1)[0]}/{os.path.basename(e)}" for e in exes]}); j.wait(130); print((j.out + j.err).decode(errors="replace"), flush=True)
+            if os.path.exists("trap.exe"): put("apps/trap/trap.exe", open("trap.exe", "rb").read(), True)
+            put("why.sh", open(os.path.join(HERE, "exe/why.sh"), "rb").read()); j = Job({"cmd": "run", "box": BOX, "chip": True, "secs": 170, "mem": 6 << 30, "argv": ["sh", "why.sh"] + [f"apps/{os.path.basename(e).rsplit('.', 1)[0]}/{os.path.basename(e)}" for e in exes]}); j.wait(175); print((j.out + j.err).decode(errors="replace"), flush=True)
         ps = subprocess.run(["ps", "-eo", "uid,args"], capture_output=True, text=True).stdout; left = [l for l in ps.splitlines() if l.strip().startswith(str(2_000_100_000 + BOX)) and '<defunct>' not in l]
         if left: bad += 1; print("BAD   programs are still running:", *left, sep="\n")
         if os.listdir(where + "/tmp"): bad += 1; print("BAD   temporary files are left")

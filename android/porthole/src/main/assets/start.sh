@@ -14,18 +14,16 @@ if [ "$SOUND" = 1 ]; then
 fi
 (
   if [ ! -f win/ready ]; then
-    echo "@windows"; wineboot -i
+    echo "@windows"
     if [ -d fex ]; then
-      wine reg add 'HKLM\Software\Microsoft\Wow64\x86' /ve /d libwow64fex.dll /f
-      wine reg add 'HKLM\Software\Microsoft\Wow64\amd64' /ve /d libarm64ecfex.dll /f
+      [ -n "$CHIP" ] || { echo "This phone does not tell what its chip can do, so programs for PC chips cannot run"; pkill -x socat; exit 1; }
+      # On ARM phones Windows has to know its translator from the first moment: half of it is set up by programs for PC chips.
+      mkdir -p win; printf 'WINE REGISTRY Version 2\n;; All keys relative to \\\\Machine\n\n#arch=win64\n\n[Hardware\\\\Description\\\\System\\\\CentralProcessor\\\\0] 1\n%s\n\n[Software\\\\Microsoft\\\\Wow64\\\\amd64] 1\n@="libarm64ecfex.dll"\n\n[Software\\\\Microsoft\\\\Wow64\\\\x86] 1\n@="libwow64fex.dll"\n' "$CHIP" > win/system.reg
     fi
+    wineboot -i
     # The phone's files stay out: only the C: drive and the folder with your programs exist.
     rm -f win/dosdevices/z:; ln -sfn "$HOME/apps" win/dosdevices/d:
     wineserver -w; : > win/ready
-  fi
-  if [ -n "$CHIP" ] && [ -d fex ] && ! grep -q '^"CP 4000"' win/system.reg; then
-    # The translator reads there what the chip can do. Only this file takes it: a running Windows keeps that part to itself.
-    printf '\n[Hardware\\\\Description\\\\System\\\\CentralProcessor\\\\0] 1\n%s\n' "$CHIP" >> win/system.reg
   fi
   if [ -n "$PROGRAM" ]; then
     d=$(dirname "$PROGRAM"); f=$(basename "$PROGRAM"); cd "$d" || { echo "The program is not there any more"; pkill -x socat; exit 1; }; echo "@run"

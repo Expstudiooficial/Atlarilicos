@@ -22,7 +22,7 @@ jobs:
           sudo chroot $R /sbin/apk add -q wine tigervnc socat pulseaudio font-liberation; sudo rm $R/dev/null
           for f in null zero full random urandom tty; do sudo touch $R/dev/$f; done; sudo ln -s pts/ptmx $R/dev/ptmx; sudo chmod 711 $R/home; sudo chmod 755 $R/tmp
           wait $B; wait $A || cat apt.log
-          for a in x86_64 i686; do $a-w64-mingw32-gcc -O2 -mwindows -o hello-$a.exe tests/exe/hello.c -lwinmm; done
+          for a in x86_64 i686; do $a-w64-mingw32-gcc -O2 -mwindows -o hello-$a.exe tests/exe/hello.c -lwinmm; done; x86_64-w64-mingw32-gcc -O1 -o trap.exe tests/exe/trap.c
       - run: |
           mkdir shots; [ "$(uname -m)" = aarch64 ] && export FEX=$PWD/android/porthole/src/main/assets/fex
           sudo -E env SHOTS=$PWD/shots python3 tests/exe.py target/release/forge /srv/forge hello-x86_64.exe hello-i686.exe || { sudo dmesg | tail -20; exit 1; }
