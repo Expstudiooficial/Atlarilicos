@@ -5,6 +5,8 @@ exec 3>&1 1>&2
 export DISPLAY=:1 XDG_RUNTIME_DIR="$HOME/.x" WINEPREFIX="$HOME/win" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree=;mshtml=;winemenubuilder.exe=d"
 export LP_NUM_THREADS=4 PULSE_SERVER="unix:$HOME/.x/pulse" PULSE_RUNTIME_PATH="$HOME/.x" PULSE_STATE_PATH="$HOME/.x"
 [ -d fex ] && export WINEDLLPATH="$HOME/fex"
+# The most exact way to do old x87 maths loses registers in 64-bit programs. The normal way is right for them, and faster.
+export FEX_X87REDUCEDPRECISION=1
 rm -f .x/rfb .x/pulse .x/sound /tmp/.X1-lock
 Xvnc :1 -geometry "${SCREEN:-1280x720}" -depth 24 -rfbunixpath "$HOME/.x/rfb" -rfbport -1 -SecurityTypes None -nolisten tcp -AcceptSetDesktopSize=0 -FrameRate=60 -MaxCutText=65536 &
 n=0; while [ ! -S .x/rfb ]; do n=$((n+1)); [ $n -gt 100 ] && { echo "The screen did not start"; exit 1; }; sleep 0.1; done
