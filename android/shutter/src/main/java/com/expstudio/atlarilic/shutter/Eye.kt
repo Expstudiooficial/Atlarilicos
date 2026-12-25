@@ -36,6 +36,9 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
     @Volatile var fps = 30; private set
     var zoom = 1f; val hand = Hand(); var flash = "off"; private var spot: MeteringRectangle? = null
     val front get() = info?.get(Of.LENS_FACING) == Of.LENS_FACING_FRONT
+    /** Without a chip for it, recording is work for the processor, and then a smaller video is a smoother one. */
+    private fun chip(kind: String) = Build.VERSION.SDK_INT < 29 || MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { it.isEncoder && it.isHardwareAccelerated && it.supportedTypes.any { t -> t.equals(kind, true) } }
+    private val quick by lazy { chip("video/avc") }; private val small by lazy { chip("video/hevc") }; private val lines get() = P.s("quality").toInt().let { if (quick) it else min(it, 720) }
     private val turnsBy get() = info?.get(Of.SENSOR_ORIENTATION) ?: 90
     private val pw get() = (if (turned) size.height else size.width).toDouble(); private val ph get() = (if (turned) size.width else size.height).toDouble()
 
@@ -56,7 +59,7 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
 
     /** The picture stream. A level video needs spare room around it, so it takes the biggest one that is quick enough. */
     private fun stream(i: Of, wide: Boolean): Size {
-        val m = i.get(Of.SCALER_STREAM_CONFIGURATION_MAP)!!; val all = m.getOutputSizes(SurfaceTexture::class.java).toList(); val lines = P.s("quality").toInt(); val shape = if (wide) 16.0 / 9 else 4.0 / 3
+        val m = i.get(Of.SCALER_STREAM_CONFIGURATION_MAP)!!; val all = m.getOutputSizes(SurfaceTexture::class.java).toList(); val shape = if (wide) 16.0 / 9 else 4.0 / 3
         val slow = { s: Size -> m.getOutputMinFrameDuration(SurfaceTexture::class.java, s) > 1_050_000_000L / fps }; val fit = all.filter { abs(it.width.toDouble() / it.height - shape) < 0.02 && !slow(it) }.sortedBy { it.width * it.height }.ifEmpty { all.sortedBy { it.width * it.height } }
         if (!video) return fit.lastOrNull { it.width <= 1920 && it.height <= 1440 } ?: fit.first()
         if (wide) return fit.firstOrNull { it.height >= lines } ?: fit.last()
@@ -119,7 +122,7 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
         // A picture takes a moment to be taken, so its middle is a little later than its start.
         val a = (Native.ask("shutter.tilt", "s" to said, "t" to mono + boot + 10_000_000L) as Number).toDouble(); said.clear(); tilt = a
         q = if (rec != null) recQ else { var n = q; if (abs(wrap(a - n * PI / 2)) > Math.toRadians(55.0)) n = Math.floorMod((a / (PI / 2)).roundToInt(), 4); n }
-        val soft = video && level && !own; val lines = P.s("quality").toDouble(); val long = (lines * 16 / 9).roundToInt().toDouble(); val wide = q % 2 == 1; val ow = if (wide) long else lines; val oh = if (wide) lines else long
+        val soft = video && level && !own; val lines = this.lines.toDouble(); val long = (lines * 16 / 9).roundToInt().toDouble(); val wide = q % 2 == 1; val ow = if (wide) long else lines; val oh = if (wide) lines else long
         val range = if (!soft) 0.0 else when (P.s("range")) { "full" -> PI; "some" -> 0.35; else -> 0.0 }; val key = "$ow $oh $range $pw $ph"
         if (key != kept) { k = (Native.ask("shutter.fit", "w" to ow, "h" to oh, "pw" to if (wide) ph else pw, "ph" to if (wide) pw else ph, "range" to range) as Number).toDouble(); kept = key }
         val angle = -(q * PI / 2 + if (soft) wrap(a - q * PI / 2).coerceIn(-range, range) else 0.0); val me = -screen * PI / 2
@@ -160,10 +163,10 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
 
     /** Starts a recording into [file]. A phone that cannot record in the wanted way gets the next simpler one. */
     fun record(file: java.io.FileDescriptor, sound: Boolean, limit: Long, most: Int, full: () -> Unit, done: (Boolean) -> Unit) = safe {
-        val lines = P.s("quality").toInt(); val long = (lines * 16 / 9.0).roundToInt(); var r: MediaRecorder? = null; var why: Throwable? = null; val way = q
-        for (kind in if (P.b("small")) listOf(MediaRecorder.VideoEncoder.HEVC, MediaRecorder.VideoEncoder.H264) else listOf(MediaRecorder.VideoEncoder.H264)) { val x = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(c) else @Suppress("DEPRECATION") MediaRecorder()
+        val lines = this.lines; val long = (lines * 16 / 9.0).roundToInt(); var r: MediaRecorder? = null; var why: Throwable? = null; val way = q
+        for (kind in if (P.b("small") && small) listOf(MediaRecorder.VideoEncoder.HEVC, MediaRecorder.VideoEncoder.H264) else listOf(MediaRecorder.VideoEncoder.H264)) { val x = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(c) else @Suppress("DEPRECATION") MediaRecorder()
             val ok = runCatching {
-                if (sound) x.setAudioSource(MediaRecorder.AudioSource.CAMCORDER); x.setVideoSource(MediaRecorder.VideoSource.SURFACE); x.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4); x.setVideoSize(long, lines); x.setVideoFrameRate(fps); x.setCaptureRate(fps.toDouble())
+                if (sound) x.setAudioSource(MediaRecorder.AudioSource.CAMCORDER); x.setVideoSource(MediaRecorder.VideoSource.SURFACE); x.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4); x.setVideoSize(long, lines); x.setVideoFrameRate(fps)
                 x.setVideoEncodingBitRate((long.toLong() * lines * fps * (if (kind == MediaRecorder.VideoEncoder.HEVC) 0.17 else 0.27)).toLong().coerceIn(2_000_000, 100_000_000).toInt()); x.setVideoEncoder(kind)
                 if (sound) { x.setAudioEncoder(MediaRecorder.AudioEncoder.AAC); x.setAudioEncodingBitRate(192_000); x.setAudioSamplingRate(48_000); x.setAudioChannels(2) }
                 x.setOrientationHint(if (way % 2 == 1) 0 else 90); if (limit > 0) x.setMaxFileSize(limit); if (most > 0) x.setMaxDuration(most * 1000); x.setOutputFile(file)

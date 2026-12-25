@@ -42,7 +42,7 @@ class Tab(val icon: Int, val name: String, val dot: Boolean = false, val go: () 
 fun Context.tabs(now: Int, items: List<Tab>) = LinearLayout(this).apply {
     setPadding(dp(12), dp(6), dp(12), dp(8)); items.forEachIndexed { i, t -> val on = i == now; val c = if (on) Pearl.look.accent else Pearl.look.muted
         addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; minimumHeight = dp(56); background = if (on) pearl(Pearl.look.surface, 20) else null; contentDescription = t.name + if (t.dot) ", new" else ""; isSelected = on; isFocusable = true
-            addView(iconView(t.icon, if (t.dot) Pearl.look.accent else c), dp(24), dp(24)); addView(label(if (t.dot) "${t.name} •" else t.name, 12f, if (t.dot) Pearl.look.accent else c, on)); setOnClickListener { Pearl.tick(it); if (!on) t.go() } }, LinearLayout.LayoutParams(0, -2, 1f)) }
+            addView(iconView(t.icon, if (t.dot) Pearl.look.accent else c), dp(24), dp(24)); addView(label(if (t.dot) "${t.name} •" else t.name, 12f, if (t.dot) Pearl.look.accent else c, on).apply { gravity = Gravity.CENTER; maxLines = 1 }); setOnClickListener { Pearl.tick(it); if (!on) t.go() } }, LinearLayout.LayoutParams(0, -2, 1f)) }
 }
 /** A search field that answers while you type. */
 fun Context.finder(hint: String, v: String = "", f: (String) -> Unit) = EditText(this).apply {

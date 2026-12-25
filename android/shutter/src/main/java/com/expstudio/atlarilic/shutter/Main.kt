@@ -43,7 +43,7 @@ class Main : Activity() {
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { leave() }
     }
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putBoolean("video", video); b.putBoolean("front", front) }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); intent = i; if (i.action == MediaStore.INTENT_ACTION_VIDEO_CAMERA || i.action == MediaStore.ACTION_VIDEO_CAPTURE) video = true }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); intent = i; if (i.action == MediaStore.INTENT_ACTION_VIDEO_CAMERA || i.action == MediaStore.ACTION_VIDEO_CAPTURE) video = true else if (i.action != Intent.ACTION_MAIN) video = false }
     @Deprecated("Deprecated in Java") override fun onBackPressed() = leave()
     private fun leave() { if (on) record() else finish() }
     override fun onResume() { super.onResume(); start(); newest() }

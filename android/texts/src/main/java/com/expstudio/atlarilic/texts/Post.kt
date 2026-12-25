@@ -22,7 +22,7 @@ object Post {
     fun set(k: String): Set<Long> = P.data(k).orEmpty().split(',').mapNotNull { it.toLongOrNull() }.toSet()
     fun flip(k: String, id: Long): Boolean { val s = set(k); val on = id !in s; P.save(k, (if (on) s + id else s - id).joinToString(",")); return on }
     fun may(c: Context) = c.checkSelfPermission(android.Manifest.permission.READ_SMS) == 0
-    fun default(c: Context) = Telephony.Sms.getDefaultSmsPackage(c) == c.packageName
+    fun default(c: Context) = if (android.os.Build.VERSION.SDK_INT >= 29) c.getSystemService(android.app.role.RoleManager::class.java).isRoleHeld(android.app.role.RoleManager.ROLE_SMS) else Telephony.Sms.getDefaultSmsPackage(c) == c.packageName
 
     fun talks(c: Context): List<Talk> { if (!may(c)) return emptyList(); val r = c.contentResolver
         val who = HashMap<Long, String>(); r.query(Uri.parse("content://mms-sms/canonical-addresses"), null, null, null, null).each { who[it.getLong(it.getColumnIndexOrThrow("_id"))] = it.getString(it.getColumnIndexOrThrow("address")).orEmpty() }
