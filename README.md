@@ -10,6 +10,8 @@ A phone system built on Android 17, by Exp_Studio. White, calm, and changeable d
 | **Control** | Every setting in one place, with search: Android's, ours, and the hidden ones. Debugging, system updates, and moving to another phone |
 | **Aluminium** | Our browser. Blocks ads and trackers, turns any piece of a website into a widget on the home screen, reads pages aloud, and keeps private tabs in a process of their own |
 | **Files** | Works like the explorer on a computer: tabs, two folders side by side, an address bar, columns, a preview, right-click and keyboard shortcuts. Compares and syncs folders, and takes back what you did |
+| **Calls**, **Texts**, **Planner**, **People** | Phone, messages, calendar and contacts, made by us. They read what Android saved before |
+| **Camera** | Photos and videos. Level lock keeps a video level, however you turn the phone |
 | **Macros** | Records your taps and plays them back, at any speed, in a loop, even on a hidden screen while you do something else |
 | **Code** | Write and run Python, C, C++, Rust, Go, Java, Node and 8 more, on the phone's own processor |
 | **Antivirus** | Checks apps before they install and files as they appear, and shows who can use your camera, location and more |
@@ -18,6 +20,11 @@ A phone system built on Android 17, by Exp_Studio. White, calm, and changeable d
 | **Server** | Turns the phone into a server: websites, file sharing, proxy, ad-blocking DNS, database, webhooks |
 | **Maker** | Design things in 3D and print them on a Bambu Lab printer. Also [for Windows](https://github.com/Expstudiooficial/Atlarilicos/tree/maker). You can remove it |
 | **PyCmd** | A console with Python. You can remove it |
+
+### New in 1.3.1
+
+- **Calls, Texts, Planner and People** in place of Android's phone, messages, calendar and contacts apps. Your old data stays.
+- **Camera** with a level lock. The bright frame shows what gets recorded, however you turn the phone.
 
 ### New in 1.3
 
@@ -55,14 +62,14 @@ This **erases the phone** and can go wrong. Only do it on a phone you can afford
 You need an arm64 phone that shipped with Android 10 or newer, whose maker allows unlocking the bootloader.
 
 1. Unlock the bootloader the way the maker describes.
-2. Download and unpack `atlarilic-1.3.0-arm64.img.xz`.
+2. Download and unpack `atlarilic-1.3.1-arm64.img.xz`.
 3. Restart the phone into `fastbootd`:
    ```bash
    adb reboot fastboot
    ```
 4. Install the system:
    ```bash
-   fastboot flash system atlarilic-1.3.0-arm64.img
+   fastboot flash system atlarilic-1.3.1-arm64.img
    ```
 5. Clear the old data and start:
    ```bash

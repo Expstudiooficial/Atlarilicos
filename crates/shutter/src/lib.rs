@@ -1,0 +1,56 @@
+//! Shutter: how far the phone is tilted, and how much of the picture has to go so that a level frame always fits.
+//! Angles are in radians, turning left is positive, 0 is the phone standing upright.
+use std::{collections::VecDeque, f64::consts::{PI, TAU}};
+
+/// From -PI to PI.
+pub fn wrap(a: f64) -> f64 { let x = (a + PI).rem_euclid(TAU) - PI; if x == -PI { PI } else { x } }
+
+/// Joins the two sensors: the turning sensor is quick but drifts, gravity is slow and shaky but knows where down is.
+#[derive(Default)]
+pub struct Tilt { now: Option<f64>, last: Option<i64>, past: VecDeque<(i64, f64)> }
+impl Tilt {
+    /// Turning speed around the axis that comes out of the screen, in radians a second.
+    pub fn turn(&mut self, t: i64, z: f64) {
+        if let (Some(a), Some(l)) = (self.now, self.last) { let dt = (t - l) as f64 / 1e9; if dt > 0.0 && dt < 0.25 && z.is_finite() { self.set(t, a + z * dt); } }
+        if self.last.is_none_or(|l| t > l) { self.last = Some(t); }
+    }
+    /// Gravity with whatever shaking is in it.
+    pub fn pull(&mut self, t: i64, x: f64, y: f64, z: f64) {
+        let flat = x.hypot(y); let all = flat.hypot(z); if !all.is_finite() || all < 1.0 { return; } let want = x.atan2(y);
+        match self.now {
+            None => if flat > 2.0 { self.set(t, want) },
+            // Lying nearly flat says nothing about the horizon, and neither does a hard shake.
+            Some(a) => { let trust = ((flat / all - 0.25) / 0.5).clamp(0.0, 1.0) * (1.0 - (all - 9.81).abs() / 3.0).clamp(0.0, 1.0); self.set(t, a + wrap(want - a) * 0.02 * trust); }
+        }
+    }
+    fn set(&mut self, t: i64, a: f64) { let a = wrap(a); self.now = Some(a); self.past.push_back((t, a)); if self.past.len() > 600 { self.past.pop_front(); } }
+    /// The tilt at the moment a picture was taken, which is a little in the past.
+    pub fn at(&self, t: i64) -> f64 {
+        let i = self.past.iter().rposition(|p| p.0 <= t); let Some(i) = i else { return self.past.front().map_or(0.0, |p| p.1) }; let a = self.past[i];
+        match self.past.get(i + 1) { Some(b) if b.0 > a.0 => wrap(a.1 + wrap(b.1 - a.1) * (t - a.0) as f64 / (b.0 - a.0) as f64), _ => a.1 }
+    }
+}
+/// The biggest factor a `w` x `h` frame can have so that it stays inside `pw` x `ph` while it turns up to `range` either way.
+pub fn fit(w: f64, h: f64, pw: f64, ph: f64, range: f64) -> f64 {
+    let at = |a: f64| { let (s, c) = (a.sin().abs(), a.cos().abs()); (pw / (w * c + h * s)).min(ph / (w * s + h * c)) }; let n = 90;
+    (0..=n).map(|i| at(range.clamp(0.0, PI) * i as f64 / n as f64)).fold(f64::MAX, f64::min)
+}
+/// The nearest quarter turn, but it keeps the old one until the phone is clearly past the middle.
+pub fn quarter(a: f64, old: i32) -> i32 { let was = old as f64 * PI / 2.0; if wrap(a - was).abs() < 55f64.to_radians() { old.rem_euclid(4) } else { ((a / (PI / 2.0)).round() as i32).rem_euclid(4) } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn stays_level_while_turning() {
+        let mut k = Tilt::default(); let real = |t: f64| (t * 1.3).sin() * 2.6; let mut worst: f64 = 0.0;
+        // Ten seconds of hard turning with a drifting sensor and a shaking hand.
+        for i in 0..2000 { let t = i as f64 * 0.005; let ns = (t * 1e9) as i64; let a = real(t); let shake = (t * 90.0).sin() * 1.5; k.pull(ns, 9.81 * a.sin() + shake, 9.81 * a.cos(), 0.5); k.turn(ns, 1.3 * (t * 1.3).cos() * 2.6 + 0.02); if i > 200 { worst = worst.max(wrap(k.at(ns) - a).abs()); } }
+        assert!(worst < 2.5f64.to_radians(), "{}", worst.to_degrees());
+    }
+    #[test] fn flat_on_the_table_keeps_the_last_level() { let mut k = Tilt::default(); k.pull(0, 0.0, 9.81, 0.0); for i in 1..500 { k.pull(i * 5_000_000, 0.3, -0.2, 9.8); } assert!(k.at(i64::MAX).abs() < 0.001); }
+    #[test] fn the_frame_never_leaves_the_picture() {
+        let f = fit(1920.0, 1080.0, 1920.0, 2560.0, PI); assert!((f - 1920.0 / 1920f64.hypot(1080.0)).abs() < 0.001); assert!((fit(1080.0, 1920.0, 1080.0, 1920.0, 0.0) - 1.0).abs() < 1e-9); assert!(fit(1080.0, 1920.0, 1080.0, 1920.0, 0.3) > fit(1080.0, 1920.0, 1080.0, 1920.0, PI));
+    }
+    #[test] fn quarters() { assert_eq!(quarter(1.5, 0), 1); assert_eq!(quarter(0.8, 0), 0); assert_eq!(quarter(-1.6, 0), 3); assert_eq!(quarter(3.1, 1), 2); }
+    #[test] fn between_two_readings() { let mut k = Tilt::default(); k.pull(0, 0.0, 9.81, 0.0); k.turn(0, 1.0); k.turn(100_000_000, 1.0); assert!((k.at(50_000_000) - 0.05).abs() < 1e-6); }
+}

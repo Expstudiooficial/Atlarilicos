@@ -184,7 +184,7 @@ class Home : Activity() {
     }
     /** First arrangement: the dock and first page get the apps people reach for. */
     private fun fill() {
-        val want = listOf("atlarilic.calls", "atlarilic.texts", "aluminium", "camera", "harbor", "helm", "macros", "pycmd", "expstudio.maker", "fathom", "forge", "reef", "tide", "beacon", "gallery", "music", "atlarilic.planner", "clock", "atlarilic.people")
+        val want = listOf("atlarilic.calls", "atlarilic.texts", "aluminium", "atlarilic.shutter", "harbor", "helm", "macros", "pycmd", "expstudio.maker", "fathom", "forge", "reef", "tide", "beacon", "gallery", "music", "atlarilic.planner", "clock", "atlarilic.people")
         val pick = want.mapNotNull { w -> Apps.visible().firstOrNull { w in it.id.lowercase() } }.distinct()
         pick.take(P.i("dock_slots").coerceAtMost(4)).forEach { Board.dock.add(Item.app(it.id)) }
         val page = Board.pages[start()]; pick.drop(4).take(P.i("cols") * 2).forEachIndexed { n, a -> val i = Item.app(a.id); i.x = n % P.i("cols"); i.y = P.i("rows") - 2 + n / P.i("cols"); if (Board.free(page, i.x, i.y, 1, 1)) page.add(i) }

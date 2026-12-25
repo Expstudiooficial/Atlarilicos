@@ -25,6 +25,8 @@ distribute needs a certification agreement between Exp_Studio and Google.
 | **Cleaner** | Tide | Junk, duplicates, leftovers, storage map, undo |
 | **AI Chat** | Fathom | Streaming mode for models bigger than RAM, fast mode for phones with RAM |
 | **Server** | Beacon | 24/7 web, files, proxy, port forwarding, DNS ad-block, database, dashboard |
+| **Calls**, **Texts**, **Planner**, **People** | the same, engine Strand | Phone, messages, calendar and contacts on Android's own data. Android's phone app stays inside, unseen, for emergency calls |
+| **Camera** | Shutter | Photos and videos. Finds the horizon from the sensors and turns every picture level on the graphics chip |
 | **Macros** | Macros, Crew | Records taps and plays them back, also on a hidden screen |
 | **Code** | Forge | Builds and runs programs in a sandbox, for the user and for other apps |
 | **PyCmd** | | Preinstalled, newest version from its release feed, checksum verified. Like Maker, it can be removed and brought back |
@@ -55,6 +57,7 @@ Android's own app runtime stays, because Play Store and every APK need it.
 3. Image builder, and a Windows program that runs the system on a PC
 4. 1.2: updates by themselves, macros, a sandbox for code, one settings app, new names
 5. 1.3: a longer first start with an app checklist, Maker for 3D printing (branch [`maker`](https://github.com/Expstudiooficial/Atlarilicos/tree/maker), releases of its own), the phone as a computer, our own browser, a Files app that works like a computer's, and a test on GitHub that uses the whole system like a person (`tests/os.py`)
+6. 1.3.1: phone, messages, calendar, contacts and camera apps of our own
 
 ## Next
 

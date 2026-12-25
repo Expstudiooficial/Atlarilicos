@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""A short look at Calls, Texts, Planner, People and Camera. Usage: tests/daily.py PICTURES
+Somebody calls and writes, a date and a person are saved, and a video is recorded with the phone held crooked."""
+import pathlib
+exec(pathlib.Path(__file__).with_name("web.py").read_text().split("alive = ")[0])  # The same helpers.
+A = "com.expstudio.atlarilic."; alive = sh("pidof system_server")
+if "Welcome" in " ".join(x[0] for x in screen()) or find("Get started"):
+  for t in ("Get started", "Next", "Next", "Next", "Next", "Go on without", "Next", "Next", "Next", "Go to my home"): tap(t, 14)
+sh("input keyevent HOME"); time.sleep(3)
+def has(uri, cols, word, where=""): r = sh(f"content query --uri {uri} --projection {cols} {where}"); check(word in r, f"{uri} says {r[:300]}"); return r
+def start(a, x=""): sh(f"am start -n {A}{a}/.Main {x}"); time.sleep(3); check(A + a in top(), top())
+def jobs():
+    for r, a in (("DIALER", "calls"), ("SMS", "texts")): x = sh(f"cmd role get-role-holders --user 0 android.app.role.{r}") or sh(f"cmd role get-role-holders android.app.role.{r}"); check(A + a in x, f"{r} belongs to {x}")
+    p = sh("pm list packages"); old = [x for x in ("com.android.messaging", "com.android.contacts", "com.android.calendar", "com.android.camera2") if f"package:{x}\n" in p + "\n"]; check(not old, f"still there: {old}")
+step("the new apps have the jobs", jobs)
+def person(): start("people"); tap("New person", scroll=False); tap("First name"); sh("input text Ada"); tap("Last name"); sh("input text Lovelace"); shot("person"); tap("Phone"); sh("input text 5551234"); tap("Save"); time.sleep(2); has("content://com.android.contacts/contacts", "display_name", "Ada Lovelace")
+step("a person is saved", person); sh("input keyevent HOME")
+def ring(): adb("emu", "gsm", "call", "5551234"); time.sleep(4); shot("ringing"); (find("Answer") or sh("cmd statusbar expand-notifications")); time.sleep(1); tap("Answer", scroll=False); sh("cmd statusbar collapse"); time.sleep(3); wait("Hang up", 10)
+step("somebody calls", ring)
+def end(): tap("Hang up", scroll=False); time.sleep(2); has("content://call_log/calls", "number:type:duration", "5551234")
+step("hanging up", end); adb("emu", "gsm", "cancel", "5551234"); sh("input keyevent HOME")
+def dial(): sh("am start -a android.intent.action.DIAL -d tel:5550000"); time.sleep(3); check("calls" in top(), top()); shot("keypad"); sh(f"am start -a android.intent.action.CALL -d tel:5550000"); time.sleep(4); wait("Hang up", 10)
+step("calling somebody", dial); tap("Hang up", 3, scroll=False) if find("Hang up") else None; adb("emu", "gsm", "cancel", "5550000"); time.sleep(1); sh("input keyevent HOME")
+def text(): adb("emu", "sms", "send", "5551234", "Your code is 482913"); time.sleep(4); has("content://sms", "address:body:read", "482913"); start("texts"); wait("Ada Lovelace", 8)
+step("a message arrives", text)
+def answer(): tap("Ada Lovelace", scroll=False); time.sleep(2); sh(f"am start -a android.intent.action.SENDTO -d sms:5551234 --es sms_body Hello"); time.sleep(3); check("texts" in top(), top()); tap("Send", scroll=False); time.sleep(3); has("content://sms", "address:body:type", "Hello")
+step("answering it", answer)
+def date(): start("planner"); shot("month"); sh("am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/event --es title Dentist"); time.sleep(3); check("planner" in top(), top()); tap("Save"); time.sleep(2); has("content://com.android.calendar/events", "title", "Dentist")
+step("a date is saved", date)
+for t in ("Week", "List", "To do"): step(f"planner {t}", lambda: (start("planner"), tap(t, scroll=False)))
+adb("emu", "sensor", "set", "acceleration", "0:9.81:0")
+def camera(): sh(f"pm grant {A}shutter android.permission.CAMERA; pm grant {A}shutter android.permission.RECORD_AUDIO"); start("shutter"); wait("Take photo", 15); time.sleep(4)
+step("the camera opens", camera)
+def files(k): return sh(f"content query --uri content://media/external/{k}/media --projection _display_name:width:height:_size" + (":duration:orientation" if k == "video" else ""))
+def photo(): tap("Take photo", scroll=False); time.sleep(5); r = files("images"); check("IMG_" in r, r); print("    ", r.splitlines()[0])
+step("a photo", photo)
+def video(): tap("Video", scroll=False); time.sleep(4); shot("before"); tap("Record", scroll=False); time.sleep(3); adb("emu", "sensor", "set", "acceleration", "5.6:8.0:0"); time.sleep(3); shot("held crooked"); tap("Stop", scroll=False); time.sleep(4); r = files("video"); check("VID_" in r, r); print("    ", r)
+step("a video that stays level", video); adb("emu", "sensor", "set", "acceleration", "0:9.81:0")
+for f in sh("ls /sdcard/DCIM/Camera").split(): adb("pull", f"/sdcard/DCIM/Camera/{f}", OUT)
+def ask(): sh("am start -a android.media.action.IMAGE_CAPTURE"); time.sleep(5); check("shutter" in top(), top()); tap("Take photo", scroll=False); time.sleep(4); tap("Use it", scroll=False); time.sleep(1); check("shutter" not in top(), top())
+step("another app asks for a photo", ask)
+def front(): start("shutter"); tap("Turn the camera around", scroll=False); time.sleep(4); wait("Take photo", 5)
+step("the front camera", front); sh("input keyevent HOME"); time.sleep(2)
+step("the home screen", lambda: wait("Camera", 6))
+step("Android kept running", lambda: check(sh("pidof system_server") == alive, "it restarted"))
+crash = adb("logcat", "-d", "-b", "crash"); print(crash[-7000:] if "com.expstudio" in crash else "no crash of our apps"); print("\n".join(x[:240] for x in adb("logcat", "-d").splitlines() if "avc: " in x and "expstudio" in x or " W Camera " in x or "E MediaRecorder" in x)[-2500:])
+if "com.expstudio" in crash: bad.append("a crash")
+raise SystemExit(f"{len(bad)} things are wrong: {', '.join(bad)}" if bad else 0)

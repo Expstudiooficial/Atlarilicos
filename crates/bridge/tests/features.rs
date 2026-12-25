@@ -7,7 +7,7 @@ fn sources(dir: &Path, out: &mut String) { for e in fs::read_dir(dir).into_iter(
 fn every_listed_feature_has_code() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."); let list = fs::read_to_string(root.join("features/features.tsv")).unwrap();
     let mut code = BTreeMap::new();
-    for a in ["kit", "shore", "harbor", "reef", "tide", "fathom", "beacon", "macros", "forge", "aluminium", "calls", "texts", "planner", "people"] { let mut s = String::new(); sources(&root.join("android").join(a).join("src/main/java"), &mut s); assert!(!s.is_empty(), "{a}"); code.insert(a, s); }
+    for a in ["kit", "shore", "harbor", "reef", "tide", "fathom", "beacon", "macros", "forge", "aluminium", "calls", "texts", "planner", "people", "shutter"] { let mut s = String::new(); sources(&root.join("android").join(a).join("src/main/java"), &mut s); assert!(!s.is_empty(), "{a}"); code.insert(a, s); }
     let (mut keys, mut missing, mut titles) = (BTreeSet::new(), vec![], BTreeSet::new());
     for l in list.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
         let c: Vec<_> = l.split('\t').collect(); if c[0] == "app" { continue; } assert!(c.len() >= 7, "{l}"); let (app, key, title) = (c[0], c[2], c[6]);

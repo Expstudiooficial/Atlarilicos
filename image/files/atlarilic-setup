@@ -7,7 +7,7 @@ log() { echo "$*" >> /data/keel/setup.log; }
 try() { answer=$("$@" 2>&1 < /dev/null) || log "failed: $*"; [ -z "$answer" ] || log "$answer"; }
 # The apps of the system stay. One that was switched off, by a mistake or by something harmful, is back after a restart.
 off=$(cmd package list packages -d 2>/dev/null < /dev/null)
-for a in shore harbor reef tide fathom beacon macros forge calls texts planner people; do case "$off" in *"$P.$a"*) try cmd package enable $P.$a;; esac; done
+for a in shore harbor reef tide fathom beacon macros forge calls texts planner people shutter; do case "$off" in *"$P.$a"*) try cmd package enable $P.$a;; esac; done
 [ -e "$done" ] && exit 0
 first=1; for f in /data/keel/setup-*; do [ -e "$f" ] && first=0; done
 log "setting up $v, first=$first"
@@ -51,5 +51,5 @@ for a in beacon macros; do try cmd deviceidle whitelist +$P.$a; done
 : > "$done"
 # Our apps are turned into machine code once, so they open faster from now on. Not in the first busy minutes.
 sleep 120
-for a in shore harbor macros forge reef tide fathom beacon calls texts planner people; do try cmd package compile -m speed -f $P.$a; done
+for a in shore harbor macros forge reef tide fathom beacon calls texts planner people shutter; do try cmd package compile -m speed -f $P.$a; done
 log "done"

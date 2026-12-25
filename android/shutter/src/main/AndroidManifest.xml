@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
+    <queries>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:mimeType="image/*"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:mimeType="video/*"/></intent>
+        <provider android:authorities="com.expstudio.atlarilic.shore.theme"/>
+    </queries>
+    <application android:label="Camera" android:icon="@mipmap/icon_shutter" android:theme="@style/Screen" android:enableOnBackInvokedCallback="true" android:allowBackup="false" android:resizeableActivity="true" android:largeHeap="true">
+        <activity android:name=".Main" android:exported="true" android:launchMode="singleTop" android:theme="@style/Dark" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|uiMode">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <intent-filter><action android:name="android.media.action.IMAGE_CAPTURE"/><action android:name="android.media.action.VIDEO_CAPTURE"/><action android:name="android.media.action.STILL_IMAGE_CAMERA"/><action android:name="android.media.action.VIDEO_CAMERA"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+        </activity>
+        <!-- The same camera over the lock screen, which never shows older pictures. -->
+        <activity-alias android:name=".Locked" android:targetActivity=".Main" android:exported="true"><intent-filter><action android:name="android.media.action.IMAGE_CAPTURE_SECURE"/><action android:name="android.media.action.STILL_IMAGE_CAMERA_SECURE"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></activity-alias>
+        <activity android:name=".More" android:exported="false"/>
+    </application>
+</manifest>

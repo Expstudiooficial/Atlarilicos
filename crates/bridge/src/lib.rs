@@ -24,6 +24,7 @@ pub fn call(q: &[u8]) -> Vec<u8> {
             #[cfg(feature = "forge")] ("forge", f) => forge_(f, &a),
             #[cfg(feature = "aluminium")] ("aluminium", f) => aluminium_(f, &a),
             #[cfg(any(feature = "calls", feature = "texts", feature = "planner", feature = "people"))] ("strand", f) => strand_(f, &a),
+            #[cfg(feature = "shutter")] ("shutter", f) => shutter_(f, &a),
             #[cfg(feature = "people")] ("people", "qr") => Ok(json!(aluminium::qr::make(a["text"].as_str().unwrap_or("")).ok_or("This is too long for a QR code")?)),
             _ => Err(format!("unknown method {m}")),
         }
@@ -38,6 +39,18 @@ fn shore_(f: &str, a: &Value) -> R {
         "palette" => json!(color::palette(color::Rgb::parse(a["accent"].as_str().unwrap_or("")).ok_or("bad colour")?, or(a, "dark", false), or(a, "tint", 0.0), or(a, "boost", 0.0))),
         "shape" => json!(shape::outline(a["name"].as_str().unwrap_or(""), or(a, "corner", 0.4)).into_iter().flat_map(|p| [p.0, p.1]).collect::<Vec<_>>()),
         "search" => { let q: String = arg(a, "q")?; json!({ "apps": find::rank(&q, &arg::<Vec<find::App>>(a, "apps")?, or(a, "limit", 24)), "answer": calc::answer(&q) }) }
+        _ => return Err("unknown".into()),
+    })
+}
+
+#[cfg(feature = "shutter")]
+fn shutter_(f: &str, a: &Value) -> R {
+    use shutter::*; static TILT: Mutex<Option<Tilt>> = Mutex::new(None); let mut g = TILT.lock().unwrap_or_else(|x| x.into_inner()); let n = |k: &str| a[k].as_f64().unwrap_or(0.0);
+    Ok(match f {
+        // Everything the sensors said since the last picture, and the tilt at the time of this one. Kind 1 is turning, 0 is gravity.
+        "tilt" => { let k = g.get_or_insert_default(); for s in or::<Vec<(i64, i64, f64, f64, f64)>>(a, "s", vec![]) { if s.1 == 1 { k.turn(s.0, s.4) } else { k.pull(s.0, s.2, s.3, s.4) } } json!(k.at(or(a, "t", i64::MAX))) }
+        "forget" => { *g = None; json!(true) }
+        "fit" => json!(fit(n("w"), n("h"), n("pw"), n("ph"), n("range"))),
         _ => return Err("unknown".into()),
     })
 }

@@ -527,3 +527,18 @@ planner	Reminders	snooze	int	10	1..60	Minutes until a reminder comes again
 planner	More	x_new	act			New calendar
 planner	More	x_in	act			Bring in a calendar file
 planner	More	x_out	act			Save all dates to a file
+shutter	Level	level	bool	true		Keep videos level when the phone turns
+shutter	Level	range	pick	full	full|some	How far the phone may turn
+shutter	Level	full	word			All the way round, with a closer picture
+shutter	Level	some	word			A little, with more in the picture
+shutter	Level	straight	bool	true		Straighten photos that are a little crooked
+shutter	Level	line	bool	true		Show a line for the horizon
+shutter	Level	own_lock	bool	false		Try the horizon lock of the phone itself, where it has one
+shutter	Video	quality	pick	1080	720|1080|2160	Height of the video in lines
+shutter	Video	fps	pick	30	24|30|60	Pictures in a second
+shutter	Video	sound	bool	true		Record sound
+shutter	Video	small	bool	true		Smaller files with the newer format
+shutter	Photo	grid	bool	false		Show a grid
+shutter	Photo	timer	pick	0	0|3|10	Seconds to wait before a photo
+shutter	Photo	mirror	bool	false		Save selfies like in a mirror
+shutter	Photo	click	bool	true		Make a sound when a photo is taken
