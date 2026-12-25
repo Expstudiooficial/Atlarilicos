@@ -26,8 +26,8 @@ def setup():
 step("Wine is installed through Code", setup)
 def run():
     sh("content call --uri content://media --method scan_volume --arg external_primary"); i = re.search(r"_id=(\d+)", sh("content query --uri content://media/external/file --projection _id --where \"_display_name='hello.exe'\""))
-    check(i, "the file is not in the media list"); sh(f"am start -a android.intent.action.VIEW -t application/vnd.microsoft.portable-executable -d content://media/external/file/{i[1]} --grant-read-uri-permission -n {APP}/.Main"); time.sleep(4); shot("asked"); allow()
-    for k in range(40):
+    check(i, "the file is not in the media list"); sh(f"am start -a android.intent.action.VIEW -t application/vnd.microsoft.portable-executable -d content://media/external/file/{i[1]} --grant-read-uri-permission -n {APP}/.Main"); time.sleep(4); shot("asked"); allow(); shot("allowed")
+    for k in range(24):
         time.sleep(3)
         if k % 5 == 4: shot(f"start {k}")
         if find("Let PC Apps"): allow()
@@ -39,5 +39,5 @@ step("the buttons move", move)
 def close(): tap("Menu", scroll=False); time.sleep(1); tap("Close the program"); time.sleep(3); check(".Play" not in top(), top()); shot("list")
 step("closing it", close)
 step("Android kept running", lambda: check(sh("pidof system_server") == alive, "it restarted"))
-crash = adb("logcat", "-d", "-b", "crash"); print(crash[-5000:] if "com.expstudio" in crash else "no crash of our apps"); print("\n".join(sorted({re.sub(r"^.*?avc: |pid=\d+ |ino=\d+ |comm=\S+ ", "", x)[:260] for x in adb("logcat", "-d").splitlines() + sh("dmesg").splitlines() if "avc: " in x and ("forge" in x or "porthole" in x)})[:40]))
+print("\n".join(x[:400] for x in adb("logcat", "-d").splitlines() if "PCApps" in x or "SecurityException" in x or " E AndroidRuntime" in x)[-6000:]); crash = adb("logcat", "-d", "-b", "crash"); print(crash[-5000:] if "com.expstudio" in crash else "no crash of our apps"); print("\n".join(sorted({re.sub(r"^.*?avc: |pid=\d+ |ino=\d+ |comm=\S+ ", "", x)[:260] for x in adb("logcat", "-d").splitlines() + sh("dmesg").splitlines() if "avc: " in x and ("forge" in x or "porthole" in x)})[:40]))
 raise SystemExit(f"{len(bad)} things are wrong: {', '.join(bad)}" if bad else 0)

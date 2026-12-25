@@ -44,7 +44,7 @@ class Play : Activity(), SurfaceHolder.Callback {
     private fun begin(a: App) {
         val (w, h) = P.s("screen").let { v -> if (v == "fit") { val m = resources.displayMetrics; val long = maxOf(m.widthPixels, m.heightPixels).toFloat() / minOf(m.widthPixels, m.heightPixels).coerceAtLeast(1); val wide = P.s("turn") == "landscape" || m.widthPixels > m.heightPixels; val far = (720 * long.coerceAtMost(2.4f)).toInt() / 8 * 8; if (wide) far to 720 else 720 to far } else v.split('x').let { it[0].toInt() to it[1].toInt() } }
         val s = Session(applicationContext, a, w, h); now = s; shown = 0; over = false; from = System.currentTimeMillis(); say.visibility = View.VISIBLE
-        Native.run({ runCatching { s.start() } }) { r -> r.onFailure { e -> if (now !== s) return@onFailure; s.close(); now = null; if (e is Forge.Needs) { say.text = e.message; runCatching { e.show(this) }.onFailure { say.text = "Open PC Apps again to go on" } } else ended(e.message ?: "It did not start") } }
+        Native.run({ runCatching { s.start() } }) { r -> r.onFailure { e -> if (now !== s) return@onFailure; s.close(); now = null; if (e is Forge.Needs) { say.text = e.message; runCatching { e.show(this) }.onFailure { say.text = "Open PC Apps again to go on" } } else { android.util.Log.w("PCApps", e); ended(e.message ?: "It did not start") } } }
     }
     override fun onResume() { super.onResume(); full() }
     @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: android.content.Intent?) { @Suppress("DEPRECATION") super.onActivityResult(q, r, d); if (q == Forge.ASKED) { if (r != RESULT_OK) finish() else if (now == null) app?.let { begin(it); root.post(watch) } } }
@@ -59,7 +59,7 @@ class Play : Activity(), SurfaceHolder.Callback {
         s.end?.let { ended(it); return }; root.postDelayed(this, 500)
     } }
     private var since = 0L
-    private fun ended(why: String) { if (over) return; over = true; now?.close(); now = null; if (why.isEmpty()) { note("${app?.name} ended"); finish(); return }; say.visibility = View.GONE; sheet("${app?.name ?: "The program"} ended") { d -> text(why); button("Close") { d.dismiss() } }.setOnDismissListener { finish() } }
+    private fun ended(why: String) { if (over) return; android.util.Log.i("PCApps", "ended: $why"); over = true; now?.close(); now = null; if (why.isEmpty()) { note("${app?.name} ended"); finish(); return }; say.visibility = View.GONE; sheet("${app?.name ?: "The program"} ended") { d -> text(why); button("Close") { d.dismiss() } }.setOnDismissListener { finish() } }
     private fun note(t: String) = android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_LONG).show()
 
     private fun fit(w: Int, h: Int) {
