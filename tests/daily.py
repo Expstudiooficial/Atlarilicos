@@ -7,7 +7,7 @@ A = "com.expstudio.atlarilic."; alive = sh("pidof system_server")
 if not alive or not screen(): raise SystemExit("Android does not run: " + "\n".join(x[:900] for x in adb("logcat", "-d", "-b", "crash").splitlines() if "Exception" in x)[-3000:])
 if "Welcome" in " ".join(x[0] for x in screen()) or find("Get started"):
   for t in ("Get started", "Next", "Next", "Next", "Next", "Go on without", "Next", "Next", "Next", "Go to my home"): tap(t, 14)
-sh("input keyevent HOME"); time.sleep(3)
+sh("settings delete global overlay_display_devices; input keyevent HOME"); time.sleep(3)
 def has(uri, cols, word, where=""): r = sh(f"content query --uri {uri} --projection {cols} {where}"); check(word in r, f"{uri} says {r[:300]}"); return r
 def start(a, x=""): sh(f"am start -n {A}{a}/.Main {x}"); time.sleep(3); check(A + a in top(), top())
 def jobs():
