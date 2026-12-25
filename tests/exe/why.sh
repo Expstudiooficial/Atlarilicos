@@ -1,4 +1,4 @@
 # For tests/exe.py on ARM: says in many words why a program does not start.
 cd "$HOME"; export XDG_RUNTIME_DIR="$HOME/.x" WINEPREFIX="$HOME/win" WINEDLLOVERRIDES="mscoree=;mshtml=" WINEDLLPATH="$HOME/fex" FEX_SILENTLOG=0 FEX_OUTPUTLOG=stderr
-echo "== chip"; printf 'Windows Registry Editor Version 5.00\n\n[HKEY_LOCAL_MACHINE\\Hardware\\Description\\System\\CentralProcessor\\0]\n%s\n' "$CHIP" > win/drive_c/chip.reg; WINEDEBUG=-all wine regedit /S 'C:\chip.reg'; WINEDEBUG=-all wine reg query 'HKLM\\Hardware\\Description\\System\\CentralProcessor' /s | head -60
+echo "== chip"; WINEDEBUG=-all wine reg query 'HKLM\Hardware\Description\System\CentralProcessor' /s | head -60
 for p in "$@"; do echo "== $p"; WINEDEBUG=err+all,+loaddll timeout 8 wine "$p" > .x/why 2>&1; echo "ended $?"; grep -v "winediag\|MESA\|:ole:" .x/why | grep "^$(grep -m1 hello .x/why | cut -c1-5)\|^[^0-9]" | tail -25 | cut -c1-240; done

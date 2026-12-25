@@ -1,8 +1,18 @@
 **On a Windows PC:** download `AtlarilicOS.exe` and open it. It gets the rest by itself. If you have an older version, it offers the update by itself; or close the phone and open the new program. Your apps and files stay.
 
-**On a phone:** `atlarilic-1.3.1-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
+**On a phone:** `atlarilic-1.4.0-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
 
 **Only the apps:** the `.apk` files install on any Android 8 or newer phone. If one does not go over the older version, remove that first.
+
+### New in 1.4
+**PC Apps: Windows programs on your phone. Experimental, and off until you switch it on** in Control under *Windows programs*.
+- Opens `.exe` files, installers, and ZIPs with a program in them. Everything runs in a sandbox and sees none of your files
+- **Touch buttons** for the mouse, WASD, arrows, keys and more. Move them, make them bigger or smaller, add and remove them. Every program remembers its own
+- A finger works as the mouse: tap to click, drag, hold for a right click, two fingers to scroll. Or use the screen like a touchpad. A real mouse and keyboard work too
+- With sound, and with copying text between the phone and the program
+- The first time it downloads Wine, and asks you before it does
+
+Small and older programs work best. Big new games mostly do not, programs that need .NET often do not start, and everything is slower than on a PC.
 
 ### New in 1.3.1
 Five everyday apps of our own. They take the place of Android's phone, messages, calendar, contacts and camera apps. What you saved in the old ones stays, because the new ones read the same data.

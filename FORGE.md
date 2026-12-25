@@ -68,6 +68,8 @@ val q = forge.exec("./main", "--fast", cwd = "", env = mapOf("MODE" to "test"))
 - `put`, `get`, `list` and `remove` move files in and out. Use the version of `put` that takes an open file for anything over 500 KB.
 - `state().folder` is the full path, such as `/home/b2000110123`.
 - Finished programs must fit the system inside the sandbox: Alpine Linux 3.25, for the phone's processor, linked against musl or statically. A program built for Android or for glibc will not start. Building it with Forge always fits.
+- `/tmp` belongs to your app alone. It is emptied when your last program ends.
+- `exec(…, stream = true)` is for programs that send pictures or sound without end: there is no limit on how much they print. PC Apps shows Windows programs this way.
 
 ## 5. A real terminal
 
@@ -92,7 +94,7 @@ s.detailsJson   // names, download sizes, and the exact build and run commands
 try { forge.install("rust", "clang", "make") } catch (e: Forge.Needs) { e.show(activity) }
 ```
 
-`install` takes the language names above, the tools `clang` `make` `cmake` `git` `gdb` `curl` `ssh` `vim` `nano` `tmux`, and the name of any other [Alpine package](https://pkgs.alpinelinux.org/packages?branch=v3.25), such as `ffmpeg` or `sqlite`. The user sees what is asked for and how big it is, and decides. Everything is signed by Alpine and checked before it is installed.
+`install` takes the language names above, the tools `wine` `clang` `make` `cmake` `git` `gdb` `curl` `ssh` `vim` `nano` `tmux`, and the name of any other [Alpine package](https://pkgs.alpinelinux.org/packages?branch=v3.25), such as `ffmpeg` or `sqlite`. The user sees what is asked for and how big it is, and decides. Everything is signed by Alpine and checked before it is installed.
 
 `python -m venv`, `cargo add` and `npm install` work inside your folder if your program may go online.
 
@@ -151,7 +153,7 @@ If your app is closed, its programs end. For something that should go on, hold a
 | `remove` | path | | |
 | `wipe` | | | |
 
-Limits: `network` `seconds` `memory` `terminal` `columns` `rows`.
+Limits: `network` `seconds` `memory` `terminal` `columns` `rows`, and for `exec` also `stream`.
 `ask` is a `PendingIntent`. An app that targets Android 15 or newer has to send it with `ActivityOptions.setPendingIntentBackgroundActivityStartMode(MODE_BACKGROUND_ACTIVITY_START_ALLOWED)`, or Android silently opens nothing.
 
 Any answer can instead hold `need` + `message` + `ask`, or `blocked` + `error` + `reasons[]`, or just `error`.

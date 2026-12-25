@@ -27,7 +27,7 @@ Things that lose users' trust and that Antivirus or the sandbox will stop: readi
 | `image/` | Turns Google's Android image into Atlarilic OS. `image/files/*.cil` are the security rules |
 | `examples/` | Small apps that show how to use the system |
 
-Internal names are older than the names people see: `shore` is Home and Control, `harbor` Files, `reef` Antivirus, `tide` Cleaner, `fathom` AI Chat, `beacon` Server, `forge` Code. `aluminium` is the browser, `shutter` the camera, and `strand` the engine that `calls`, `texts`, `planner` and `people` share.
+Internal names are older than the names people see: `shore` is Home and Control, `harbor` Files, `reef` Antivirus, `tide` Cleaner, `fathom` AI Chat, `beacon` Server, `forge` Code. `aluminium` is the browser, `shutter` the camera, `porthole` is PC Apps (Windows programs), and `strand` the engine that `calls`, `texts`, `planner` and `people` share.
 
 ```bash
 cargo test

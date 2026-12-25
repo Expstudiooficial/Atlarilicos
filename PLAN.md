@@ -58,10 +58,11 @@ Android's own app runtime stays, because Play Store and every APK need it.
 4. 1.2: updates by themselves, macros, a sandbox for code, one settings app, new names
 5. 1.3: a longer first start with an app checklist, Maker for 3D printing (branch [`maker`](https://github.com/Expstudiooficial/Atlarilicos/tree/maker), releases of its own), the phone as a computer, our own browser, a Files app that works like a computer's, and a test on GitHub that uses the whole system like a person (`tests/os.py`)
 6. 1.3.1: phone, messages, calendar, contacts and camera apps of our own
+7. 1.4: Windows programs on the phone (experimental), with touch buttons you can move and resize
 
 ## Next
 
-**Windows programs (experimental, off until switched on).** Opens `.exe` files in the sandbox, with touch buttons you can move and resize.
+**Windows programs, the rest.** 3D graphics, programs that need .NET, and tries on real phones.
 
 **Phone as a computer, the rest.** Shortcuts of our own, several desktops, and tries with real monitors and TVs.
 
