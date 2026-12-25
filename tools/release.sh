@@ -20,7 +20,7 @@ xz -T0 -3 -c "out/atlarilic-$VERSION-arm64.img" > "$R/atlarilic-$VERSION-arm64.i
 img=$R/atlarilic-$VERSION-x86_64.img; from=${1:-https://github.com/Expstudiooficial/Atlarilicos/releases/latest/download/}
 ATLARILIC_IMAGE_SHA256=$(sha256sum "$img" | cut -d' ' -f1) ATLARILIC_IMAGE_SIZE=$(stat -c %s "$img") ATLARILIC_RELEASE_URL="$from" cargo build -q --release -p pc --target x86_64-pc-windows-gnu
 cp target/x86_64-pc-windows-gnu/release/AtlarilicOS.exe "$R/"
-# Macros and Code need parts of the system, so they are not offered alone.
+# Macros, Code and PC Apps need parts of the system, so they are not offered alone.
 declare -A name=([shore]=Home-and-Control [harbor]=Files [reef]=Antivirus [tide]=Cleaner [fathom]=AI-Chat [beacon]=Server [aluminium]=Aluminium)
 for a in "${!name[@]}"; do cp "out/apks/$a-arm64-v8a.apk" "$R/${name[$a]}-$VERSION.apk"; done
 # Running systems read this to find out about the new version. The program in it brings the right system along.
