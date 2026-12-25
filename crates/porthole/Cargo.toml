@@ -1,0 +1,10 @@
+[package]
+name = "porthole"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+libc.workspace = true

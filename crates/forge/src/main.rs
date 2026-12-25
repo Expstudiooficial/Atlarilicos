@@ -156,7 +156,7 @@ fn serve(f: &Forge, mut s: UnixStream) -> io::Result<Value> {
             let v = lang::BASE.url.split('/').find(|p| p.starts_with("v3")).unwrap_or("edge"); fs::write(f.root().join("etc/apk/repositories"), format!("{from}/{v}/main\n{from}/{v}/community\n"))?;
             // Names only: no options, addresses or files. Alpine signs what it hands out, and the installer checks that.
             let more = list("packages"); if more.len() > 50 || more.iter().any(|p| p.len() > 80 || !p.bytes().next().is_some_and(|b| b.is_ascii_alphanumeric()) || !p.bytes().all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b))) { return Err(fail("That is not a package name")); }
-            let mut p: Vec<&str> = vec![]; for id in list("what") { if let Some(l) = lang::find(&id) { p.extend(l.packages) } else if let Some(e) = lang::EXTRA.iter().find(|e| e.id == id) { p.push(e.package) } else { return Err(fail(format!("Forge does not know {id}"))); } }
+            let mut p: Vec<&str> = vec![]; for id in list("what") { if let Some(l) = lang::find(&id) { p.extend(l.packages) } else if let Some(e) = lang::EXTRA.iter().find(|e| e.id == id) { p.extend(e.package.split(' ')) } else { return Err(fail(format!("Forge does not know {id}"))); } }
             p.extend(more.iter().map(String::as_str)); if p.is_empty() { return Err(fail("Nothing to do")); } p.sort(); p.dedup();
             if cmd == "drop" { let keep: Vec<&str> = lang::LANGS.iter().filter(|l| f.root().join(l.probe).exists() && !list("what").iter().any(|w| w == l.id)).flat_map(|l| l.packages.iter().copied()).collect(); p.retain(|x| !keep.contains(x)); if p.is_empty() { return Err(fail("Another language still needs these files")); } }
             let argv: Vec<String> = ["/sbin/apk", if cmd == "add" { "add" } else { "del" }, "--no-interactive", "--update-cache", "--no-cache"].iter().filter(|a| cmd == "add" || !a.contains("cache")).map(|a| a.to_string()).chain(p.iter().map(|x| x.to_string())).collect();
@@ -177,6 +177,7 @@ fn serve(f: &Forge, mut s: UnixStream) -> io::Result<Value> {
             let (uid, h) = f.open_box(n)?; let argv = list("argv"); if argv.is_empty() || argv.len() > 500 || argv.iter().any(|a| a.len() > 100_000) { return Err(fail("Nothing to run")); } if q["net"] == true { f.dns(&q["dns"])?; }
             let at = format!("/home/b{uid}"); let tmp = h.join(".tmp"); as_user(uid, || { if !tmp.exists() { fs::create_dir(&tmp)?; } Ok(()) })?;
             let mut env: Vec<(String, String)> = [("PATH", PATH.to_string()), ("HOME", at.clone()), ("TMPDIR", format!("{at}/.tmp")), ("LANG", "C.UTF-8".into()), ("TERM", if q["tty"].is_array() { "xterm-256color" } else { "dumb" }.into()), ("SHELL", "/bin/sh".into()), ("PYTHONUNBUFFERED", "1".into()), ("GOCACHE", format!("{at}/.go")), ("GOFLAGS", "-buildvcs=false".into()), ("ZIG_GLOBAL_CACHE_DIR", format!("{at}/.zig")), ("CARGO_HOME", format!("{at}/.cargo")), ("ATLARILIC", "1".into())].map(|(k, v)| (k.to_string(), v)).to_vec();
+            if q["chip"] == true { if let Some(c) = chip() { env.push(("CHIP".into(), c)); } }
             for (k, v) in q["env"].as_object().into_iter().flatten().take(100) { if k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') && !k.starts_with("LD_") && k != "PATH" && k != "HOME" { env.push((k.clone(), v.as_str().unwrap_or("").into())); } }
             s.set_read_timeout(Some(Duration::from_secs(10)))?;
             let size = q["tty"].as_array().map(|z| [0, 1].map(|i| z.get(i).and_then(Value::as_u64).unwrap_or(80).min(1000) as u16)); let cwd = match q["cwd"].as_str().unwrap_or("") { "" => at, p => { f.inside(&h, p)?; format!("{at}/{p}") } };
@@ -193,6 +194,17 @@ fn as_user<T>(uid: u32, f: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
     unsafe { os(libc::syscall(libc::SYS_setfsgid, uid) as i32).ok(); libc::syscall(libc::SYS_setfsuid, uid); if libc::syscall(libc::SYS_setfsuid, -1i32) as u32 != uid { libc::syscall(libc::SYS_setfsuid, 0); return Err(fail("Could not change user")); } }
     let r = f(); unsafe { libc::syscall(libc::SYS_setfsuid, 0); libc::syscall(libc::SYS_setfsgid, 0); } r
 }
+/// What the chip can do, written as lines for the registry of Windows: the translator for ARM phones looks for them there. The kernel answers these questions for every program, with one answer that fits all cores.
+#[cfg(target_arch = "aarch64")]
+fn chip() -> Option<String> {
+    // Without this sign the kernel does not answer, and asking would end the service.
+    if unsafe { libc::getauxval(libc::AT_HWCAP) } & (1 << 11) == 0 { return None; }
+    macro_rules! r { ($n:literal, $r:literal) => {{ let v: u64; unsafe { std::arch::asm!(concat!("mrs {}, ", $r), out(reg) v, options(nomem, nostack)); } format!("\"CP {}\"=hex(b):{}\n", $n, v.to_le_bytes().map(|b| format!("{b:02x}")).join(",")) }}; }
+    Some([r!("4000", "S3_0_C0_C0_0"), r!("4020", "S3_0_C0_C4_0"), r!("4021", "S3_0_C0_C4_1"), r!("4022", "S3_0_C0_C4_2"), r!("4024", "S3_0_C0_C4_4"), r!("4025", "S3_0_C0_C4_5"), r!("4030", "S3_0_C0_C6_0"), r!("4031", "S3_0_C0_C6_1"), r!("4032", "S3_0_C0_C6_2"), r!("4033", "S3_0_C0_C6_3"), r!("4038", "S3_0_C0_C7_0"), r!("4039", "S3_0_C0_C7_1"), r!("403A", "S3_0_C0_C7_2"), r!("403B", "S3_0_C0_C7_3"), r!("5801", "S3_3_C0_C0_1"),].concat())
+}
+#[cfg(not(target_arch = "aarch64"))]
+fn chip() -> Option<String> { None }
+
 fn main() -> io::Result<()> {
     // Android starts services so that nobody else may read what they make. Here the programs in the sandbox have to.
     unsafe { libc::umask(0o022); }

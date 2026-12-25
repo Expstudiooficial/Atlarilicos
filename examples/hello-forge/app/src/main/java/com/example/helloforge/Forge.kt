@@ -48,9 +48,9 @@ class Forge(private val c: Context) {
     /** Source code in, running program out. */
     fun run(lang: String, code: String, args: List<String> = emptyList(), files: Map<String, ByteArray> = emptyMap(), network: Boolean = false, seconds: Int = 60, memoryMb: Int = 512, terminal: Boolean = false, columns: Int = 80, rows: Int = 24) = Program(ask("run", null, Bundle().apply {
         putString("lang", lang); putString("code", code); putStringArray("args", args.toTypedArray()); putBundle("files", Bundle().apply { files.forEach { (n, b) -> putByteArray(n, b) } }); limits(network, seconds, memoryMb, terminal, columns, rows) }))
-    /** A program from your own folder, or an installed tool such as gcc or git. */
-    fun exec(vararg argv: String, cwd: String = "", env: Map<String, String> = emptyMap(), network: Boolean = false, seconds: Int = 3600, memoryMb: Int = 1024, terminal: Boolean = false, columns: Int = 80, rows: Int = 24) = Program(ask("exec", null, Bundle().apply {
-        putStringArray("argv", arrayOf(*argv)); putString("cwd", cwd); putBundle("env", Bundle().apply { env.forEach { (k, v) -> putString(k, v) } }); limits(network, seconds, memoryMb, terminal, columns, rows) }))
+    /** A program from your own folder, or an installed tool such as gcc or git. With [stream] it may print without end, for programs that send sound or pictures. */
+    fun exec(vararg argv: String, cwd: String = "", env: Map<String, String> = emptyMap(), network: Boolean = false, seconds: Int = 3600, memoryMb: Int = 1024, terminal: Boolean = false, columns: Int = 80, rows: Int = 24, stream: Boolean = false) = Program(ask("exec", null, Bundle().apply {
+        putStringArray("argv", arrayOf(*argv)); putBoolean("stream", stream); putString("cwd", cwd); putBundle("env", Bundle().apply { env.forEach { (k, v) -> putString(k, v) } }); limits(network, seconds, memoryMb, terminal, columns, rows) }))
     private fun Bundle.limits(net: Boolean, s: Int, m: Int, t: Boolean, c: Int, r: Int) { putBoolean("network", net); putInt("seconds", s); putInt("memory", m); putBoolean("terminal", t); putInt("columns", c); putInt("rows", r) }
 
     /** Asks the user to install languages, tools, or any package of Alpine Linux. Always throws [Needs], since the user decides. */

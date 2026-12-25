@@ -24,7 +24,6 @@ jobs:
           wait $B; wait $A || cat apt.log
           for a in x86_64 i686; do $a-w64-mingw32-gcc -O2 -mwindows -o hello-$a.exe tests/exe/hello.c -lwinmm; done
       - run: |
-          [ "$(uname -m)" = aarch64 ] && sudo timeout 240 bash tests/exe/try.sh || true
           mkdir shots; [ "$(uname -m)" = aarch64 ] && export FEX=$PWD/android/porthole/src/main/assets/fex
           sudo -E env SHOTS=$PWD/shots python3 tests/exe.py target/release/forge /srv/forge hello-x86_64.exe hello-i686.exe || { sudo dmesg | tail -20; exit 1; }
       - if: always()

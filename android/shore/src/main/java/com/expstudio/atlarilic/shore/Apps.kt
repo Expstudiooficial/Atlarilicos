@@ -55,7 +55,7 @@ object Apps {
     fun lastUse(id: String) = last.optLong(id)
     fun recent(n: Int) = visible().filter { lastUse(it.id) > 0 }.sortedByDescending { lastUse(it.id) }.take(n)
     fun often(n: Int) = visible().filter { it.uses > 0 }.sortedByDescending { it.uses }.take(n)
-    fun visible() = list.filter { !it.hidden && (!P.b("kids") || it.id in kids()) }
+    fun visible() = list.filter { !it.hidden && (it.pkg != EXE || P.b("exe")) && (!P.b("kids") || it.id in kids()) }
     fun kids(): Set<String> = (P.data("kids")?.split('\n') ?: emptyList()).toSet()
     fun search(q: String): Pair<List<App>, String?> {
         val r = Native.obj("shore.search", "q" to q, "limit" to 24, "apps" to visible().map { mapOf("id" to it.id, "name" to it.name, "uses" to it.uses, "also" to listOfNotNull(over(it.id, "note"), SystemApps.also[it.pkg.substringAfterLast('.')]).joinToString(" ")) })
@@ -97,6 +97,8 @@ object Sites {
 
 /** Android's own apps, made to fit in: clear names, and logos from the same family as ours. */
 const val PYCMD = "com.expstudio.pycmd"; const val MAKER = "com.expstudio.maker"
+/** Opens Windows programs. Stays out of sight until its switch in Control is on. */
+const val EXE = "com.expstudio.atlarilic.porthole"
 /** Apps that came with the system and that people may remove and bring back. Crew keeps the same list. */
 fun mayGo(pkg: String) = pkg.startsWith(PYCMD) || pkg == MAKER
 object SystemApps {
@@ -105,7 +107,7 @@ object SystemApps {
     val names = mapOf("com.android.gallery3d" to "Photos", "com.android.deskclock" to "Clock", "com.expstudio.pycmd.debug" to "PyCmd")
     val now = mapOf("org.chromium.webview_shell" to "aluminium", "com.android.dialer" to "calls", "com.android.messaging" to "texts", "com.android.calendar" to "planner", "com.android.contacts" to "people", "com.android.camera2" to "shutter")
     /** Words that also find an app, old names among them. */
-    val also = mapOf("shore" to "settings options preferences helm setup", "harbor" to "harbor explorer folders storage documents downloads", "reef" to "reef security virus shield scan", "tide" to "tide clean storage space junk", "fathom" to "fathom chatbot assistant local ai model", "calls" to "phone dialer telephone call", "texts" to "messages messaging sms chat", "planner" to "calendar dates events reminder", "people" to "contacts address book", "shutter" to "camera photo video selfie", "beacon" to "beacon web server host", "macros" to "roblox auto clicker jump record", "forge" to "forge compiler python rust c program", "aluminium" to "browser internet web chrome aluminum surf")
+    val also = mapOf("shore" to "settings options preferences helm setup", "harbor" to "harbor explorer folders storage documents downloads", "reef" to "reef security virus shield scan", "tide" to "tide clean storage space junk", "fathom" to "fathom chatbot assistant local ai model", "calls" to "phone dialer telephone call", "texts" to "messages messaging sms chat", "planner" to "calendar dates events reminder", "people" to "contacts address book", "shutter" to "camera photo video selfie", "beacon" to "beacon web server host", "macros" to "roblox auto clicker jump record", "forge" to "forge compiler python rust c program", "porthole" to "windows exe pc wine program game", "aluminium" to "browser internet web chrome aluminum surf")
     val icons = mapOf("com.android.calendar" to R.mipmap.icon_sys_calendar, "com.android.camera2" to R.mipmap.icon_sys_camera, "com.android.contacts" to R.mipmap.icon_sys_contacts, "com.android.deskclock" to R.mipmap.icon_sys_clock, "com.android.dialer" to R.mipmap.icon_sys_phone, "com.android.gallery3d" to R.mipmap.icon_sys_photos, "com.android.messaging" to R.mipmap.icon_sys_messages, "com.android.music" to R.mipmap.icon_sys_music, "com.android.virtualization.terminal" to R.mipmap.icon_sys_terminal)
 }
 

@@ -49,6 +49,7 @@ A = {
  "aluminium": ("#DCE4EB", "#5B7083", [("M31 72L45.500 36h3L63 72M36.500 59.500h21M72.500 34.500V72", "s6.4"), (spark(76, 76, 0.1), "f")]),
  "forge": ("#4C6FFF", "#1A1F6B", [("M43.500 40L30.500 54l13 14M64.500 40l13 14-13 14", "s6.2"), ("M58.500 36.500L49.500 71.500", "s6.2")]),
  "calls": ("#4BE08A", "#0A8F55", None), "texts": ("#35D0C0", "#0B7F9A", None), "planner": ("#FF8A5B", "#D8342F", None), "people": ("#5AB8FF", "#1763D6", None), "shutter": ("#56657A", "#141C28", None),
+ "porthole": ("#5CC8FF", "#2447C9", [(box(30, 34, 48, 33, 6), "f"), (box(35, 39, 38, 23, 2.5), "x"), ("M46 75h16", "s5.6"), (box(40, 44, 12.5, 9, 1.5), "f"), (box(55.5, 44, 12.5, 13, 1.5), "f.7")]),
 }
 # Android's own apps get logos from the same family, drawn by the home screen.
 S = {

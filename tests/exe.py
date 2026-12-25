@@ -75,7 +75,7 @@ class Glass:
 
 def ask(**q): return Job(q).wait()
 def put(name, b, run=False): r = Job({"cmd": "put", "box": BOX, "path": name, "exec": run}, b).wait(); assert "ok" in r, r
-def start(**env): return Job({"cmd": "run", "box": BOX, "argv": ["sh", "start.sh"], "env": env, "secs": 3600, "mem": 6 << 30, "files": 4 << 30, "max": 1 << 50})
+def start(**env): return Job({"cmd": "run", "box": BOX, "argv": ["sh", "start.sh"], "env": env, "secs": 3600, "mem": 6 << 30, "files": 4 << 30, "max": 1 << 50, "chip": True})
 
 def main():
     forge, where, *exes = sys.argv[1:]; bad = 0; service = subprocess.Popen([forge, "--dir", where, "--socket", SOCK]); shots = os.environ.get("SHOTS")

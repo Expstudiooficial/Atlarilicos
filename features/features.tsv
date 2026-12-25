@@ -542,3 +542,17 @@ shutter	Photo	grid	bool	false		Show a grid
 shutter	Photo	timer	pick	0	0|3|10	Seconds to wait before a photo
 shutter	Photo	mirror	bool	false		Save selfies like in a mirror
 shutter	Photo	click	bool	true		Make a sound when a photo is taken
+porthole	Touch	touch	pick	direct	direct|touchpad	What a finger does
+porthole	Touch	pad	pick	mouse	mouse|game|arrows|none	Buttons for new programs
+porthole	Touch	see	int	55	15..100	How solid the buttons look
+porthole	Touch	buzz	bool	true		Buttons can be felt
+porthole	Touch	speed	int	130	40..400	Touchpad speed
+porthole	Touch	wheel	int	24	8..60	Finger travel for one turn of the wheel
+porthole	Screen	screen	pick	fit	fit|800x600|1024x768|1280x720|1600x900|1920x1080	Size of the Windows screen
+porthole	Screen	fill	bool	false		Stretch the picture to every edge
+porthole	Screen	turn	pick	landscape	landscape|free	How to hold the phone
+porthole	Screen	awake	bool	true		Keep the display on
+porthole	Programs	sound	bool	true		Sound
+porthole	Programs	net	bool	false		Programs may use the internet
+porthole	Programs	names	bool	true		Show who made a program
+shore	Windows programs	exe	bool	false		Open Windows programs (experimental)

@@ -88,7 +88,7 @@ object Core {
     fun hash(b: String) = MessageDigest.getInstance("SHA-256").digest(b.toByteArray()).joinToString("") { "%02x".format(it) }
 
     /** Builds and runs. `ended` says how it went; the output arrives while it runs. */
-    class Work(val lang: Lang?, val files: Map<String, ByteArray>, val args: List<String>, val box: Int, val net: List<String>?, val secs: Int, val mem: Int, val cwd: String = "", val env: Map<String, String> = emptyMap(), private var tty: Pair<Int, Int>? = null) {
+    class Work(val lang: Lang?, val files: Map<String, ByteArray>, val args: List<String>, val box: Int, val net: List<String>?, val secs: Int, val mem: Int, val cwd: String = "", val env: Map<String, String> = emptyMap(), private var tty: Pair<Int, Int>? = null, val flow: Boolean = false) {
         @Volatile private var talk: Talk? = null; @Volatile var stopped = false; private set
         private val early = java.io.ByteArrayOutputStream(); private var shut = false
         fun stop() { stopped = true; talk?.close() }
@@ -99,6 +99,7 @@ object Core {
         private fun step(argv: List<String>, last: Boolean, out: (Boolean, ByteArray) -> Unit): JSONObject {
             val q = JSONObject().put("cmd", "run").put("box", box).put("argv", JSONArray(argv)).put("secs", if (last) secs else 600).put("mem", (if (last) mem else maxOf(mem, 3000)).toLong() shl 20)
             if (cwd.isNotEmpty()) q.put("cwd", cwd); if (env.isNotEmpty()) q.put("env", JSONObject(env)); tty?.let { if (last) q.put("tty", JSONArray(listOf(it.first, it.second))).put("max", Long.MAX_VALUE) }
+            if (flow && last) q.put("max", Long.MAX_VALUE).put("files", 4L shl 30).put("chip", true)
             if (net != null) q.put("net", true).put("dns", JSONArray(net)); if (stopped) throw EngineError("Stopped")
             val t = Talk(q); talk = t; if (stopped) t.close()
             synchronized(early) { if (last) { running = true; if (early.size() > 0) t.data(early.toByteArray()); if (shut) t.done() } else t.done() }

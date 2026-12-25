@@ -96,7 +96,7 @@ class Api : ContentProvider() {
         val argv = x.getStringArray("argv")?.toList()?.ifEmpty { null } ?: throw EngineError("Say what to start"); val net = x.getBoolean("network"); check(x, argv[0].substringAfterLast('/'), argv.joinToString(" "), net)?.let { return it }
         if (!Core.state().getBoolean("base")) return install(arrayOf("bash"), "language")
         val env = x.getBundle("env")?.let { b -> b.keySet().associateWith { b.getString(it) ?: "" } }.orEmpty()
-        return start(x, argv[0].substringAfterLast('/'), Core.Work(null, emptyMap(), argv, box, if (net) Core.dns(context!!) else null, secs(x), mem(x), x.getString("cwd") ?: "", env, tty(x)))
+        return start(x, argv[0].substringAfterLast('/'), Core.Work(null, emptyMap(), argv, box, if (net) Core.dns(context!!) else null, secs(x), mem(x), x.getString("cwd") ?: "", env, tty(x), x.getBoolean("stream")))
     }
     private fun secs(x: Bundle) = x.getInt("seconds", P.i("secs")).coerceIn(1, 90 * 86_400)
     private fun mem(x: Bundle) = x.getInt("memory", P.i("mem")).coerceIn(16, P.i("mem"))

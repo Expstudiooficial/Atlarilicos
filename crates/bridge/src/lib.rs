@@ -25,6 +25,7 @@ pub fn call(q: &[u8]) -> Vec<u8> {
             #[cfg(feature = "aluminium")] ("aluminium", f) => aluminium_(f, &a),
             #[cfg(any(feature = "calls", feature = "texts", feature = "planner", feature = "people"))] ("strand", f) => strand_(f, &a),
             #[cfg(feature = "shutter")] ("shutter", f) => shutter_(f, &a),
+            #[cfg(feature = "porthole")] ("porthole", f) => porthole_(f, &a),
             #[cfg(feature = "people")] ("people", "qr") => Ok(json!(aluminium::qr::make(a["text"].as_str().unwrap_or("")).ok_or("This is too long for a QR code")?)),
             _ => Err(format!("unknown method {m}")),
         }
@@ -256,6 +257,47 @@ fn beacon_(f: &str, a: &Value) -> R {
         "pardon" => { b.pardon(host()?.parse().map_err(e)?); Value::Null }
         _ => return Err("unknown".into()),
     })
+}
+
+/// The one screen that is open, and the number it goes by.
+#[cfg(feature = "porthole")]
+static GLASS: Mutex<Option<(u64, porthole::glass::Glass)>> = Mutex::new(None);
+#[cfg(feature = "porthole")]
+fn glass(id: u64) -> Result<porthole::glass::Glass, String> { GLASS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().filter(|g| g.0 == id).map(|g| g.1.clone()).ok_or("That program is closed".into()) }
+#[cfg(feature = "porthole")]
+fn porthole_(f: &str, a: &Value) -> R {
+    use porthole::{exe, glass::Glass, pad}; use std::os::fd::{FromRawFd, OwnedFd};
+    let g = || glass(arg(a, "id")?);
+    Ok(match f {
+        "look" => { let i = exe::look(&std::fs::File::open(arg::<String>(a, "path")?).map_err(e)?).map_err(e)?; let to: String = or(a, "icon", String::new()); if !to.is_empty() && !i.icon.is_empty() { std::fs::write(to, &i.icon).map_err(e)?; } json!(i) }
+        "open" => {
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1); let (r, w): (i32, i32) = (arg(a, "read")?, arg(a, "write")?); if r < 3 || w < 3 { return Err("No line to the program".into()); }
+            // SAFETY: Kotlin detached both numbers, so nobody else closes them.
+            let (r, w) = unsafe { (OwnedFd::from_raw_fd(r), OwnedFd::from_raw_fd(w)) }; let id = NEXT.fetch_add(1, Relaxed); *GLASS.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, Glass::open(r.into(), w.into()))); json!(id)
+        }
+        "close" => { let id: u64 = arg(a, "id")?; let mut g = GLASS.lock().unwrap_or_else(|e| e.into_inner()); if g.as_ref().is_some_and(|g| g.0 == id) { g.take().unwrap().1.pane(None); } Value::Null }
+        "state" => { let g = g()?; let (w, h, n, over) = g.state(); json!({ "w": w, "h": h, "frames": n, "over": over.is_some(), "why": over.unwrap_or_default(), "clip": g.clip() }) }
+        "point" => { g()?.point(or(a, "x", 0), or(a, "y", 0), or(a, "b", 0)); Value::Null }
+        // One key by name, by its sign, or by Android's number.
+        "key" => { let s = match a["key"].as_str() { Some(k) => pad::sym(k), None => char::from_u32(or(a, "sign", 0)).filter(|c| *c >= ' ').map(pad::of).or_else(|| pad::android(or(a, "code", 0))) }; if let Some(s) = s { g()?.key(s, or(a, "down", false)); } json!(s.is_some()) }
+        "text" => { g()?.text(&arg::<String>(a, "text")?); Value::Null }
+        "give" => { g()?.give(&arg::<String>(a, "text")?); Value::Null }
+        "preset" => json!(pad::preset(&arg::<String>(a, "kind")?)), "tidy" => json!(pad::tidy(arg(a, "pad")?)),
+        "stick" => json!(pad::stick(&arg::<String>(a, "kind")?, or(a, "x", 0.), or(a, "y", 0.))),
+        "names" => json!(arg::<Vec<String>>(a, "keys")?.iter().map(|k| pad::name(k)).collect::<Vec<_>>()),
+        "keys" => json!(pad::MORE.iter().map(|x| [x.0.to_string(), x.1.to_string()]).chain(pad::KEYS.iter().map(|x| [x.0.to_string(), x.1.to_string()])).chain(('a'..='z').chain('0'..='9').map(|c| [c.to_string(), c.to_uppercase().to_string()])).collect::<Vec<_>>()),
+        _ => return Err("unknown".into()),
+    })
+}
+/// Kotlin: `external fun pane(id: Long, s: Surface?)` in com.expstudio.atlarilic.porthole.Glass. Without a surface, nothing is drawn.
+///
+/// # Safety
+/// Called by the Java runtime with a valid environment and a Surface or null.
+#[cfg(all(feature = "porthole", target_os = "android"))]
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_expstudio_atlarilic_porthole_Glass_pane(env: *mut jni_sys::JNIEnv, _: jni_sys::jclass, id: i64, s: jni_sys::jobject) {
+    let w = if s.is_null() { None } else { porthole::glass::window::Window::of(env as _, s as _) };
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| if let Ok(g) = glass(id as u64) { g.pane(w.map(|w| Box::new(w) as Box<dyn porthole::glass::Pane>)); }));
 }
 
 /// Kotlin: `external fun call(q: ByteArray): ByteArray` in com.expstudio.atlarilic.kit.Native

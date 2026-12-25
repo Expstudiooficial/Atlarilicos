@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for programs that the user lets go online. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="com.expstudio.atlarilic.permission.RUN_CODE"/>
+    <queries><provider android:authorities="com.expstudio.atlarilic.shore.theme"/><provider android:authorities="com.expstudio.atlarilic.forge"/><package android:name="com.expstudio.atlarilic.shore"/></queries>
+    <application android:label="PC Apps" android:icon="@mipmap/icon_porthole" android:theme="@style/Screen" android:enableOnBackInvokedCallback="true" android:allowBackup="false" android:resizeableActivity="true">
+        <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter android:label="Open with PC Apps"><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="content"/><data android:mimeType="application/x-msdos-program"/><data android:mimeType="application/x-msdownload"/><data android:mimeType="application/x-ms-dos-executable"/><data android:mimeType="application/vnd.microsoft.portable-executable"/><data android:mimeType="application/x-exe"/><data android:mimeType="application/x-msi"/></intent-filter>
+        </activity>
+        <activity android:name=".Play" android:exported="false" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode" android:windowSoftInputMode="adjustNothing"/>
+    </application>
+</manifest>

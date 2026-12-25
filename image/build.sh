@@ -59,7 +59,7 @@ emoji=$cache/emoji-$(sha256sum "$ROOT/image/emoji.py" | cut -c1-8)-${sum:0:8}.tt
 put 644 system_file "$emoji" "$S/fonts/NotoColorEmoji.ttf"
 
 say "Adding Atlarilic"
-for a in shore reef tide harbor beacon fathom macros forge aluminium calls texts planner people shutter; do
+for a in shore reef tide harbor beacon fathom macros forge aluminium calls texts planner people shutter porthole; do
   apk=out/apks/$a-$lib.apk; [ -f "$apk" ] || { echo "Missing $apk: run tools/apps.sh first"; exit 1; }
   d=$S/priv-app/Atlarilic${a^}; put 644 system_file "$apk" "$d/Atlarilic${a^}.apk"; dirs "$d"
 done
