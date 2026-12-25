@@ -48,12 +48,14 @@ impl Forge {
         if n >= BOXES { return Err(fail("That box number is too high")); } let uid = FIRST + n; let h = self.home(uid);
         if !h.exists() { fs::DirBuilder::new().mode(0o700).create(&h)?; chown(&h, Some(uid), Some(uid))?; } Ok((uid, h))
     }
+    /// A box's own /tmp. It lies where no box can reach the way to it, so nobody can bend that way with a link.
+    fn tmp(&self, uid: u32) -> io::Result<PathBuf> { let d = self.dir.join("tmp"); if !d.exists() { fs::DirBuilder::new().mode(0o700).create(&d)?; } let p = d.join(format!("b{uid}")); if !p.exists() { fs::DirBuilder::new().mode(0o700).create(&p)?; chown(&p, Some(uid), Some(uid))?; } Ok(p) }
     fn inside(&self, home: &Path, rel: &str) -> io::Result<PathBuf> { let p = Path::new(rel); if rel.is_empty() || rel.len() > 500 || p.components().any(|x| !matches!(x, Component::Normal(_))) { return Err(fail("File names may not leave their folder")); } Ok(home.join(p)) }
     fn dns(&self, servers: &Value) -> io::Result<()> { let s: String = servers.as_array().into_iter().flatten().filter_map(|x| x.as_str()?.parse::<std::net::IpAddr>().ok()).map(|a| format!("nameserver {a}\n")).collect(); let p = self.root().join("etc/resolv.conf"); fs::write(&p, if s.is_empty() { "nameserver 1.1.1.1\nnameserver 9.9.9.9\n".into() } else { s })?; fs::set_permissions(p, fs::Permissions::from_mode(0o644)) }
 }
 
 /// How a job runs.
-struct Job { size: Option<[u16; 2]>, uid: u32, cwd: String, argv: Vec<String>, env: Vec<(String, String)>, label: &'static str, secs: u64, mem: u64, files: u64 }
+struct Job { size: Option<[u16; 2]>, uid: u32, tmp: Option<PathBuf>, cwd: String, argv: Vec<String>, env: Vec<(String, String)>, label: &'static str, secs: u64, mem: u64, files: u64 }
 const PATH: &str = "/usr/local/bin:/usr/bin:/bin:/usr/lib/jvm/java-21-openjdk/bin:/usr/sbin:/sbin";
 
 /// What no program in a box needs, and what holes in the kernel have been reached through before.
@@ -62,7 +64,9 @@ const NEVER: &[libc::c_long] = &[libc::SYS_bpf, libc::SYS_perf_event_open, libc:
 fn filter() -> Vec<libc::sock_filter> {
     const ARCH: u32 = if cfg!(target_arch = "aarch64") { 0xC000_00B7 } else { 0xC000_003E }; const NO: u32 = 0x0005_0000;
     let op = |code: u32, jt: u8, jf: u8, k: u32| libc::sock_filter { code: code as u16, jt, jf, k }; let (load, eq, ge, bit, ret) = (0x20, 0x15, 0x35, 0x45, 0x06);
-    let mut f = vec![op(load, 0, 0, 4), op(eq, 1, 0, ARCH), op(ret, 0, 0, 0x8000_0000), op(load, 0, 0, 0), op(ge, 0, 1, 0x4000_0000), op(ret, 0, 0, NO | libc::EPERM as u32)];
+    // On PC chips, 32-bit Windows programs need one 32-bit call: number 243 sets the thread's own pointer to its data. Every other one ends the program.
+    let mut f = if cfg!(target_arch = "aarch64") { vec![op(load, 0, 0, 4), op(eq, 1, 0, ARCH), op(ret, 0, 0, 0x8000_0000)] } else { vec![op(load, 0, 0, 4), op(eq, 5, 0, ARCH), op(eq, 0, 2, 0x4000_0003), op(load, 0, 0, 0), op(eq, 1, 0, 243), op(ret, 0, 0, 0x8000_0000), op(ret, 0, 0, 0x7fff_0000)] };
+    f.extend([op(load, 0, 0, 0), op(ge, 0, 1, 0x4000_0000), op(ret, 0, 0, NO | libc::EPERM as u32)]);
     for n in NEVER { f.extend([op(eq, 0, 1, *n as u32), op(ret, 0, 0, NO | libc::EPERM as u32)]); }
     // Programs fall back to the older call, whose flags can be read here: no new user namespaces.
     f.extend([op(eq, 0, 1, libc::SYS_clone3 as u32), op(ret, 0, 0, NO | libc::ENOSYS as u32), op(eq, 0, 3, libc::SYS_clone as u32), op(load, 0, 0, 16), op(bit, 0, 1, 0x1000_0000), op(ret, 0, 0, NO | libc::EPERM as u32), op(ret, 0, 0, 0x7fff_0000)]); f
@@ -74,7 +78,7 @@ fn spawn(root: &Path, j: &Job) -> io::Result<(i32, [OwnedFd; 3])> {
     let tty = match j.size { None => None, Some(z) => { let m = os(unsafe { libc::open(c(&root.join("dev/pts/ptmx").to_string_lossy()).as_ptr(), libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC) })?; let m = unsafe { OwnedFd::from_raw_fd(m) }; let (mut n, zero) = (0i32, 0i32); os(unsafe { libc::ioctl(m.as_raw_fd(), libc::TIOCSPTLCK as _, &zero) })?; os(unsafe { libc::ioctl(m.as_raw_fd(), libc::TIOCGPTN as _, &mut n) })?; resize(&m, z); chown(root.join(format!("dev/pts/{n}")), Some(j.uid), Some(j.uid))?; Some((m, c(&format!("/dev/pts/{n}")))) } };
     let pipe = || -> io::Result<(OwnedFd, OwnedFd)> { let mut p = [0; 2]; os(unsafe { libc::pipe2(p.as_mut_ptr(), libc::O_CLOEXEC) })?; Ok(unsafe { (OwnedFd::from_raw_fd(p[0]), OwnedFd::from_raw_fd(p[1])) }) };
     let ((ir, iw), (or, ow), (er, ew)) = (pipe()?, pipe()?, pipe()?);
-    let (root, cwd, label) = (c(&root.to_string_lossy()), c(&j.cwd), c(j.label)); let argv: Vec<_> = j.argv.iter().map(|a| c(a)).collect(); let env: Vec<_> = j.env.iter().map(|(k, v)| c(&format!("{k}={v}"))).collect();
+    let tmp = j.tmp.as_ref().map(|t| (c(&t.to_string_lossy()), c(&root.join("tmp").to_string_lossy()))); let (root, cwd, label) = (c(&root.to_string_lossy()), c(&j.cwd), c(j.label)); let argv: Vec<_> = j.argv.iter().map(|a| c(a)).collect(); let env: Vec<_> = j.env.iter().map(|(k, v)| c(&format!("{k}={v}"))).collect();
     // The program's full path is found here, since the child may not allocate.
     let prog: Vec<_> = if j.argv[0].contains('/') { vec![c(&j.argv[0])] } else { PATH.split(':').map(|d| c(&format!("{d}/{}", j.argv[0]))).collect() };
     let (mut av, mut ev): (Vec<_>, Vec<_>) = (argv.iter().map(|a| a.as_ptr()).collect(), env.iter().map(|a| a.as_ptr()).collect()); av.push(std::ptr::null()); ev.push(std::ptr::null());
@@ -88,6 +92,8 @@ fn spawn(root: &Path, j: &Job) -> io::Result<(i32, [OwnedFd; 3])> {
         for fd in 3..1024 { libc::close(fd); }
         let mut set: libc::sigset_t = std::mem::zeroed(); libc::sigemptyset(&mut set); libc::sigprocmask(libc::SIG_SETMASK, &set, std::ptr::null_mut()); for n in 1..32 { libc::signal(n, libc::SIG_DFL); }
         let at = if selinux { libc::open(attr.as_ptr(), libc::O_WRONLY) } else { -1 }; if selinux && at < 0 { die(b"The sandbox could not be labelled\n") }
+        // Every box sees a /tmp of its own. The change holds for this program and its children only.
+        if let Some((a, b)) = &tmp { if libc::unshare(libc::CLONE_NEWNS) < 0 || libc::mount(a.as_ptr(), b.as_ptr(), std::ptr::null(), libc::MS_BIND, std::ptr::null()) < 0 { die(b"The sandbox got no folder for temporary files\n") } }
         if libc::chroot(root.as_ptr()) < 0 || libc::chdir(cwd.as_ptr()) < 0 { die(b"The sandbox could not be entered\n") }
         if !caps { for (r, v) in lims { let l = libc::rlimit { rlim_cur: v as _, rlim_max: v as _ }; libc::setrlimit(r as _, &l); } libc::nice(5); }
         if let Some((_, name)) = &tty { let t = libc::open(name.as_ptr(), libc::O_RDWR); if t < 0 || libc::ioctl(t, libc::TIOCSCTTY as _, 0) < 0 { die(b"The terminal could not be opened\n") } for i in 0..3 { libc::dup2(t, i); } if t > 2 { libc::close(t); } }
@@ -154,7 +160,7 @@ fn serve(f: &Forge, mut s: UnixStream) -> io::Result<Value> {
             p.extend(more.iter().map(String::as_str)); if p.is_empty() { return Err(fail("Nothing to do")); } p.sort(); p.dedup();
             if cmd == "drop" { let keep: Vec<&str> = lang::LANGS.iter().filter(|l| f.root().join(l.probe).exists() && !list("what").iter().any(|w| w == l.id)).flat_map(|l| l.packages.iter().copied()).collect(); p.retain(|x| !keep.contains(x)); if p.is_empty() { return Err(fail("Another language still needs these files")); } }
             let argv: Vec<String> = ["/sbin/apk", if cmd == "add" { "add" } else { "del" }, "--no-interactive", "--update-cache", "--no-cache"].iter().filter(|a| cmd == "add" || !a.contains("cache")).map(|a| a.to_string()).chain(p.iter().map(|x| x.to_string())).collect();
-            let r = drive(f, &s, &Job { size: None, uid: 0, cwd: "/".into(), argv, env: vec![("PATH".into(), PATH.into()), ("HOME".into(), "/root".into())], label: "u:r:forge_install:s0", secs: 3600, mem: u64::MAX, files: u64::MAX }, 8 << 20)?;
+            let r = drive(f, &s, &Job { size: None, uid: 0, tmp: None, cwd: "/".into(), argv, env: vec![("PATH".into(), PATH.into()), ("HOME".into(), "/root".into())], label: "u:r:forge_install:s0", secs: 3600, mem: u64::MAX, files: u64::MAX }, 8 << 20)?;
             if r["code"] != 0 { return Err(fail(if r["why"] == "" { "The installer could not finish. Check the internet connection".into() } else { r["why"].as_str().unwrap_or("").to_string() })); } Ok(f.state())
         }
         "put" => {
@@ -166,7 +172,7 @@ fn serve(f: &Forge, mut s: UnixStream) -> io::Result<Value> {
         "get" => { let (uid, h) = f.open_box(n)?; let p = f.inside(&h, q["path"].as_str().unwrap_or(""))?; let mut i = as_user(uid, || { if !fs::metadata(&p)?.is_file() { return Err(fail("That is not a file")); } fs::File::open(&p) })?; let (mut b, mut n) = (vec![0; 256 << 10], 0u64); loop { let x = i.read(&mut b)?; if x == 0 { return Ok(json!(n)); } n += x as u64; send(&mut s, OUT, &b[..x])?; } }
         "remove" => { let (uid, h) = f.open_box(n)?; let p = f.inside(&h, q["path"].as_str().unwrap_or(""))?; as_user(uid, || if p.symlink_metadata()?.is_dir() { fs::remove_dir_all(&p) } else { fs::remove_file(&p) })?; Ok(Value::Null) }
         "list" => { let (uid, h) = f.open_box(n)?; let h = match q["path"].as_str().unwrap_or("") { "" => h, p => f.inside(&h, p)? }; Ok(as_user(uid, || Ok(json!(fs::read_dir(&h)?.flatten().map(|e| json!({ "name": e.file_name().to_string_lossy(), "size": e.metadata().map_or(0, |m| m.len()), "dir": e.path().is_dir() })).collect::<Vec<_>>())))?) }
-        "wipe" => { let (uid, h) = f.open_box(n)?; sweep(uid); fs::remove_dir_all(&h)?; Ok(Value::Null) }
+        "wipe" => { let (uid, h) = f.open_box(n)?; sweep(uid); let _ = fs::remove_dir_all(f.dir.join("tmp").join(format!("b{uid}"))); fs::remove_dir_all(&h)?; Ok(Value::Null) }
         "run" => {
             let (uid, h) = f.open_box(n)?; let argv = list("argv"); if argv.is_empty() || argv.len() > 500 || argv.iter().any(|a| a.len() > 100_000) { return Err(fail("Nothing to run")); } if q["net"] == true { f.dns(&q["dns"])?; }
             let at = format!("/home/b{uid}"); let tmp = h.join(".tmp"); as_user(uid, || { if !tmp.exists() { fs::create_dir(&tmp)?; } Ok(()) })?;
@@ -174,8 +180,8 @@ fn serve(f: &Forge, mut s: UnixStream) -> io::Result<Value> {
             for (k, v) in q["env"].as_object().into_iter().flatten().take(100) { if k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') && !k.starts_with("LD_") && k != "PATH" && k != "HOME" { env.push((k.clone(), v.as_str().unwrap_or("").into())); } }
             s.set_read_timeout(Some(Duration::from_secs(10)))?;
             let size = q["tty"].as_array().map(|z| [0, 1].map(|i| z.get(i).and_then(Value::as_u64).unwrap_or(80).min(1000) as u16)); let cwd = match q["cwd"].as_str().unwrap_or("") { "" => at, p => { f.inside(&h, p)?; format!("{at}/{p}") } };
-            { *f.live.lock().unwrap().entry(uid).or_insert(0) += 1; } struct Out<'a>(&'a Forge, u32); impl Drop for Out<'_> { fn drop(&mut self) { let mut l = self.0.live.lock().unwrap(); if let Some(n) = l.get_mut(&self.1) { *n -= 1; if *n == 0 { l.remove(&self.1); sweep(self.1); } } } } let _out = Out(f, uid);
-            drive(f, &s, &Job { size, uid, cwd, argv, env, label: if q["net"] == true { "u:r:forge_box_net:s0" } else { "u:r:forge_box:s0" }, secs: num("secs", 60, 90 * 86_400), mem: num("mem", 1 << 30, 16 << 30), files: num("files", 512 << 20, 8 << 30) }, num("max", 16 << 20, u64::MAX))
+            let own = { let mut l = f.live.lock().unwrap(); let own = f.tmp(uid)?; *l.entry(uid).or_insert(0) += 1; own }; struct Out<'a>(&'a Forge, u32); impl Drop for Out<'_> { fn drop(&mut self) { let mut l = self.0.live.lock().unwrap(); if let Some(n) = l.get_mut(&self.1) { *n -= 1; if *n == 0 { l.remove(&self.1); sweep(self.1); let _ = fs::remove_dir_all(self.0.dir.join("tmp").join(format!("b{}", self.1))); } } } } let _out = Out(f, uid);
+            drive(f, &s, &Job { size, uid, tmp: Some(own), cwd, argv, env, label: if q["net"] == true { "u:r:forge_box_net:s0" } else { "u:r:forge_box:s0" }, secs: num("secs", 60, 90 * 86_400), mem: num("mem", 1 << 30, 16 << 30), files: num("files", 512 << 20, 8 << 30) }, num("max", 16 << 20, u64::MAX))
         }
         "kill" => { let (uid, _) = f.open_box(n)?; sweep(uid); Ok(Value::Null) }
         _ => Err(fail("Forge does not know that")),

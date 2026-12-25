@@ -1,0 +1,31 @@
+name: Windows programs
+# Opens real .exe programs through the real sandbox, on a real ARM machine and on a PC. Runs when the commit message has [exe].
+on:
+  push: { branches: [v1.3] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  exe:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[exe]')
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-24.04-arm, ubuntu-24.04] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          (sudo apt-get update -q; sudo apt-get install -y -q gcc-mingw-w64-x86-64-win32 gcc-mingw-w64-i686-win32) > apt.log 2>&1 & A=$!
+          cargo build -q --release -p forge & B=$!
+          U=$(grep -o 'https://[^"]*minirootfs[^"]*'"$(uname -m)"'[^"]*' crates/forge/src/lang.rs | head -1); H=$(grep "$(uname -m)" crates/forge/src/lang.rs | grep -o 'sha256: "[0-9a-f]*' | cut -c10- | head -1)
+          curl -fsSLo base.tgz "$U"; echo "$H  base.tgz" | sha256sum -c
+          R=/srv/forge/root; sudo mkdir -p $R; sudo tar xzpf base.tgz -C $R; sudo rm -rf $R/dev; sudo mkdir -p $R/dev/pts
+          V=https://dl-cdn.alpinelinux.org/alpine/v3.25; printf '%s\n' $V/main $V/community | sudo tee $R/etc/apk/repositories > /dev/null; sudo cp /etc/resolv.conf $R/etc/; sudo mknod -m 666 $R/dev/null c 1 3
+          sudo chroot $R /sbin/apk add -q wine tigervnc socat pulseaudio font-liberation; sudo rm $R/dev/null
+          for f in null zero full random urandom tty; do sudo touch $R/dev/$f; done; sudo ln -s pts/ptmx $R/dev/ptmx; sudo chmod 711 $R/home; sudo chmod 755 $R/tmp
+          wait $B; wait $A || cat apt.log
+          for a in x86_64 i686; do $a-w64-mingw32-gcc -O2 -mwindows -o hello-$a.exe tests/exe/hello.c -lwinmm; done
+      - run: |
+          mkdir shots; [ "$(uname -m)" = aarch64 ] && export FEX=$PWD/android/porthole/src/main/assets/fex
+          sudo -E env SHOTS=$PWD/shots python3 tests/exe.py target/release/forge /srv/forge hello-x86_64.exe hello-i686.exe || { sudo dmesg | tail -20; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "exe-${{ matrix.on }}", path: shots }
