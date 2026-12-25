@@ -124,6 +124,7 @@ sudo image/build.sh --abi arm64
 - When an app opens or saves a file or asks for a folder, Files opens. Android's own picker is still inside for files that other apps keep, such as cloud storage. Like on any Android, no app gets the whole storage or all of Downloads that way.
 - An unlocked phone is easier to attack for somebody who holds it in their hands. That is the price of any system the maker did not install.
 
+- PC Apps is an experiment. Small and older Windows programs work best, big new games mostly do not. It was not tried on a real ARM phone yet.
 - Aluminium uses the engine of Android's own WebView, which is Chromium. Chrome extensions do not run in it (your own scripts do), nothing is synced between devices, and ads that YouTube puts inside its films can get through.
 
 ## Licence

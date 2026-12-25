@@ -14,6 +14,8 @@
 
 Small and older programs work best. Big new games mostly do not, programs that need .NET often do not start, and everything is slower than on a PC.
 
+This was tried on the test phone and on an ARM computer, not on a real ARM phone yet. Tell us which programs work for you.
+
 ### New in 1.3.1
 Five everyday apps of our own. They take the place of Android's phone, messages, calendar, contacts and camera apps. What you saved in the old ones stays, because the new ones read the same data.
 - **Calls**: see who called and how often, search while you type, notes and reminders for calls, decline with a message, block numbers
