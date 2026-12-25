@@ -4,6 +4,7 @@ Somebody calls and writes, a date and a person are saved, and a video is recorde
 import pathlib
 exec(pathlib.Path(__file__).with_name("web.py").read_text().split("alive = ")[0])  # The same helpers.
 A = "com.expstudio.atlarilic."; alive = sh("pidof system_server")
+if not alive or not screen(): raise SystemExit("Android does not run: " + "\n".join(x[:900] for x in adb("logcat", "-d", "-b", "crash").splitlines() if "Exception" in x)[-3000:])
 if "Welcome" in " ".join(x[0] for x in screen()) or find("Get started"):
   for t in ("Get started", "Next", "Next", "Next", "Next", "Go on without", "Next", "Next", "Next", "Go to my home"): tap(t, 14)
 sh("input keyevent HOME"); time.sleep(3)

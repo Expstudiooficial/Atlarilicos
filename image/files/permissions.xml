@@ -24,5 +24,9 @@
     <!-- For *#06#, which has to show the number of the phone itself. -->
     <privapp-permissions package="com.expstudio.atlarilic.calls">
         <permission name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
+        <permission name="android.permission.SCHEDULE_EXACT_ALARM"/>
     </privapp-permissions>
+    <!-- Reminders and messages for later, on the minute. -->
+    <privapp-permissions package="com.expstudio.atlarilic.texts"><permission name="android.permission.SCHEDULE_EXACT_ALARM"/></privapp-permissions>
+    <privapp-permissions package="com.expstudio.atlarilic.planner"><permission name="android.permission.SCHEDULE_EXACT_ALARM"/></privapp-permissions>
 </permissions>
