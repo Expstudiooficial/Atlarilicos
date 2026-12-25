@@ -33,8 +33,10 @@ def run():
         if find("Let PC Apps"): allow()
         if ".Play" in top() and not find("Setting up") and not find("Opening") and not find("Starting"): break
     check(".Play" in top(), top()); time.sleep(3); shot("running")
+    if find("Got it"): tap("Got it", scroll=False)
+    sh("input tap 300 361"); time.sleep(3); shot("pressed")
 step("a program opens", run)
-def move(): tap("Menu", scroll=False); time.sleep(1); shot("menu"); tap("Arrange the buttons"); time.sleep(1); sh("input swipe 100 1200 400 900 600"); shot("arrange"); tap("Done", scroll=False); check(".Play" in top(), top())
+def move(): tap("Menu", scroll=False); time.sleep(1); shot("menu"); tap("Arrange the buttons"); time.sleep(1); sh("input swipe 2200 890 1500 500 700"); shot("arrange"); tap("Done", scroll=False); check(".Play" in top(), top())
 step("the buttons move", move)
 def close(): tap("Menu", scroll=False); time.sleep(1); tap("Close the program"); time.sleep(3); check(".Play" not in top(), top()); shot("list")
 step("closing it", close)

@@ -86,6 +86,8 @@
 (dontaudit forge_inside kernel (dir (search getattr)))
 (dontaudit forge_inside kernel (file (read open getattr)))
 (allow forge_inside self (process (execmem execstack signal sigkill sigstop signull setpgid getsession setrlimit setsched)))
+; How much memory the phone has, as every app may see. Windows programs ask for it before they start.
+(allow forge_inside proc_meminfo (file (read open getattr)))
 (allow forge_inside self (unix_stream_socket (connectto)))
 (allow forge_inside forge_inside (unix_stream_socket (connectto)))
 (allow forge_inside devpts (dir (search getattr read open)))
