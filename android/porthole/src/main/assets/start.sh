@@ -25,7 +25,7 @@ fi
   fi
   if [ -n "$CHIP" ] && [ -d fex ]; then
     # The translator reads there what the chip can do. Windows forgets it at every start.
-    printf 'Windows Registry Editor Version 5.00\n\n[HKEY_LOCAL_MACHINE\\Hardware\\Description\\System\\CentralProcessor\\0]\n%s\n' "$CHIP" > .x/chip.reg; wine regedit /S .x/chip.reg
+    printf 'Windows Registry Editor Version 5.00\n\n[HKEY_LOCAL_MACHINE\\Hardware\\Description\\System\\CentralProcessor\\0]\n%s\n' "$CHIP" > win/drive_c/chip.reg; wine regedit /S 'C:\chip.reg'; rm win/drive_c/chip.reg
   fi
   if [ -n "$PROGRAM" ]; then
     d=$(dirname "$PROGRAM"); f=$(basename "$PROGRAM"); cd "$d" || { echo "The program is not there any more"; pkill -x socat; exit 1; }; echo "@run"
