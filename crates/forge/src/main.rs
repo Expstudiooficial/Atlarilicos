@@ -49,6 +49,8 @@ impl Forge {
         if !h.exists() { fs::DirBuilder::new().mode(0o700).create(&h)?; chown(&h, Some(uid), Some(uid))?; } Ok((uid, h))
     }
     /// A box's own /tmp. It lies where no box can reach the way to it, so nobody can bend that way with a link.
+    /// Removes the box's /tmp. A program that was just told to end can still write for a moment, so this tries again.
+    fn empty(&self, uid: u32) { let p = self.dir.join("tmp").join(format!("b{uid}")); for _ in 0..20 { if fs::remove_dir_all(&p).is_ok() || !p.exists() { return; } std::thread::sleep(std::time::Duration::from_millis(50)); } }
     fn tmp(&self, uid: u32) -> io::Result<PathBuf> { let d = self.dir.join("tmp"); if !d.exists() { fs::DirBuilder::new().mode(0o700).create(&d)?; } let p = d.join(format!("b{uid}")); if !p.exists() { fs::DirBuilder::new().mode(0o700).create(&p)?; chown(&p, Some(uid), Some(uid))?; } Ok(p) }
     fn inside(&self, home: &Path, rel: &str) -> io::Result<PathBuf> { let p = Path::new(rel); if rel.is_empty() || rel.len() > 500 || p.components().any(|x| !matches!(x, Component::Normal(_))) { return Err(fail("File names may not leave their folder")); } Ok(home.join(p)) }
     fn dns(&self, servers: &Value) -> io::Result<()> { let s: String = servers.as_array().into_iter().flatten().filter_map(|x| x.as_str()?.parse::<std::net::IpAddr>().ok()).map(|a| format!("nameserver {a}\n")).collect(); let p = self.root().join("etc/resolv.conf"); fs::write(&p, if s.is_empty() { "nameserver 1.1.1.1\nnameserver 9.9.9.9\n".into() } else { s })?; fs::set_permissions(p, fs::Permissions::from_mode(0o644)) }
@@ -172,7 +174,7 @@ fn serve(f: &Forge, mut s: UnixStream) -> io::Result<Value> {
         "get" => { let (uid, h) = f.open_box(n)?; let p = f.inside(&h, q["path"].as_str().unwrap_or(""))?; let mut i = as_user(uid, || { if !fs::metadata(&p)?.is_file() { return Err(fail("That is not a file")); } fs::File::open(&p) })?; let (mut b, mut n) = (vec![0; 256 << 10], 0u64); loop { let x = i.read(&mut b)?; if x == 0 { return Ok(json!(n)); } n += x as u64; send(&mut s, OUT, &b[..x])?; } }
         "remove" => { let (uid, h) = f.open_box(n)?; let p = f.inside(&h, q["path"].as_str().unwrap_or(""))?; as_user(uid, || if p.symlink_metadata()?.is_dir() { fs::remove_dir_all(&p) } else { fs::remove_file(&p) })?; Ok(Value::Null) }
         "list" => { let (uid, h) = f.open_box(n)?; let h = match q["path"].as_str().unwrap_or("") { "" => h, p => f.inside(&h, p)? }; Ok(as_user(uid, || Ok(json!(fs::read_dir(&h)?.flatten().map(|e| json!({ "name": e.file_name().to_string_lossy(), "size": e.metadata().map_or(0, |m| m.len()), "dir": e.path().is_dir() })).collect::<Vec<_>>())))?) }
-        "wipe" => { let (uid, h) = f.open_box(n)?; sweep(uid); let _ = fs::remove_dir_all(f.dir.join("tmp").join(format!("b{uid}"))); fs::remove_dir_all(&h)?; Ok(Value::Null) }
+        "wipe" => { let (uid, h) = f.open_box(n)?; sweep(uid); f.empty(uid); fs::remove_dir_all(&h)?; Ok(Value::Null) }
         "run" => {
             let (uid, h) = f.open_box(n)?; let argv = list("argv"); if argv.is_empty() || argv.len() > 500 || argv.iter().any(|a| a.len() > 100_000) { return Err(fail("Nothing to run")); } if q["net"] == true { f.dns(&q["dns"])?; }
             let at = format!("/home/b{uid}"); let tmp = h.join(".tmp"); as_user(uid, || { if !tmp.exists() { fs::create_dir(&tmp)?; } Ok(()) })?;
@@ -181,7 +183,7 @@ fn serve(f: &Forge, mut s: UnixStream) -> io::Result<Value> {
             for (k, v) in q["env"].as_object().into_iter().flatten().take(100) { if k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') && !k.starts_with("LD_") && k != "PATH" && k != "HOME" { env.push((k.clone(), v.as_str().unwrap_or("").into())); } }
             s.set_read_timeout(Some(Duration::from_secs(10)))?;
             let size = q["tty"].as_array().map(|z| [0, 1].map(|i| z.get(i).and_then(Value::as_u64).unwrap_or(80).min(1000) as u16)); let cwd = match q["cwd"].as_str().unwrap_or("") { "" => at, p => { f.inside(&h, p)?; format!("{at}/{p}") } };
-            let own = { let mut l = f.live.lock().unwrap(); let own = f.tmp(uid)?; *l.entry(uid).or_insert(0) += 1; own }; struct Out<'a>(&'a Forge, u32); impl Drop for Out<'_> { fn drop(&mut self) { let mut l = self.0.live.lock().unwrap(); if let Some(n) = l.get_mut(&self.1) { *n -= 1; if *n == 0 { l.remove(&self.1); sweep(self.1); let _ = fs::remove_dir_all(self.0.dir.join("tmp").join(format!("b{}", self.1))); } } } } let _out = Out(f, uid);
+            let own = { let mut l = f.live.lock().unwrap(); let own = f.tmp(uid)?; *l.entry(uid).or_insert(0) += 1; own }; struct Out<'a>(&'a Forge, u32); impl Drop for Out<'_> { fn drop(&mut self) { let mut l = self.0.live.lock().unwrap(); if let Some(n) = l.get_mut(&self.1) { *n -= 1; if *n == 0 { l.remove(&self.1); sweep(self.1); self.0.empty(self.1); } } } } let _out = Out(f, uid);
             drive(f, &s, &Job { size, uid, tmp: Some(own), cwd, argv, env, label: if q["net"] == true { "u:r:forge_box_net:s0" } else { "u:r:forge_box:s0" }, secs: num("secs", 60, 90 * 86_400), mem: num("mem", 1 << 30, 16 << 30), files: num("files", 512 << 20, 8 << 30) }, num("max", 16 << 20, u64::MAX))
         }
         "kill" => { let (uid, _) = f.open_box(n)?; sweep(uid); Ok(Value::Null) }
