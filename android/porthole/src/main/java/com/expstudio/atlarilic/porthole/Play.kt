@@ -20,7 +20,7 @@ import com.expstudio.atlarilic.kit.*
 /** One Windows program, full screen. */
 class Play : Activity(), SurfaceHolder.Callback {
     private lateinit var root: FrameLayout; private lateinit var glass: SurfaceView; private lateinit var pad: Pad; private lateinit var say: TextView; private lateinit var typist: Typist; private lateinit var bar: LinearLayout; private lateinit var knob: View
-    private var app: App? = null; private var surface: Surface? = null; private var shown = 0L; private var asked = false; private var over = false; private var from = 0L
+    private var app: App? = null; private var surface: Surface? = null; private var shown = 0L; private var over = false; private var from = 0L
     companion object { /** Keeps running while the screen turns or another app is in front. */ var now: Session? = null }
 
     override fun onCreate(b: Bundle?) {
@@ -44,9 +44,10 @@ class Play : Activity(), SurfaceHolder.Callback {
     private fun begin(a: App) {
         val (w, h) = P.s("screen").let { v -> if (v == "fit") { val m = resources.displayMetrics; val long = maxOf(m.widthPixels, m.heightPixels).toFloat() / minOf(m.widthPixels, m.heightPixels).coerceAtLeast(1); val wide = P.s("turn") == "landscape" || m.widthPixels > m.heightPixels; val far = (720 * long.coerceAtMost(2.4f)).toInt() / 8 * 8; if (wide) far to 720 else 720 to far } else v.split('x').let { it[0].toInt() to it[1].toInt() } }
         val s = Session(applicationContext, a, w, h); now = s; shown = 0; over = false; from = System.currentTimeMillis(); say.visibility = View.VISIBLE
-        Native.run({ runCatching { s.start() } }) { r -> r.onFailure { e -> if (now !== s) return@onFailure; s.close(); now = null; if (e is Forge.Needs) { asked = true; say.text = e.message; runCatching { e.show(this) }.onFailure { say.text = "Open PC Apps again to go on" } } else ended(e.message ?: "It did not start") } }
+        Native.run({ runCatching { s.start() } }) { r -> r.onFailure { e -> if (now !== s) return@onFailure; s.close(); now = null; if (e is Forge.Needs) { say.text = e.message; runCatching { e.show(this) }.onFailure { say.text = "Open PC Apps again to go on" } } else ended(e.message ?: "It did not start") } }
     }
-    override fun onResume() { super.onResume(); full(); if (asked) { asked = false; if (now == null) app?.let { begin(it); root.post(watch) } } }
+    override fun onResume() { super.onResume(); full() }
+    @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: android.content.Intent?) { @Suppress("DEPRECATION") super.onActivityResult(q, r, d); if (q == Forge.ASKED) { if (r != RESULT_OK) finish() else if (now == null) app?.let { begin(it); root.post(watch) } } }
     override fun onPause() { super.onPause(); pad.release() }
     override fun onDestroy() { super.onDestroy(); root.removeCallbacks(watch); if (isFinishing) { now?.close(); now = null } }
     private fun full() { if (android.os.Build.VERSION.SDK_INT >= 30) { window.setDecorFitsSystemWindows(false); window.insetsController?.let { it.hide(WindowInsets.Type.systemBars()); it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE } } else @Suppress("DEPRECATION") { window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE } }

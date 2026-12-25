@@ -12,7 +12,7 @@ import com.expstudio.atlarilic.kit.*
 class Main : Screen() {
     private val forge by lazy { Forge(this) }
     /** null while looking, otherwise whether the parts for Windows programs are there. */
-    private var ready: Boolean? = null; private var problem = ""; private var wait: Uri? = null; private var busy = ""
+    private var ready: Boolean? = null; private var problem = ""; private var wait: Uri? = null; /** Goes on once the user has said yes. */ private var later: Uri? = null; private var busy = ""
     override fun onCreate(b: Bundle?) { super.onCreate(b); if (b == null) take(intent) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); take(i) }
     override fun onResume() { super.onResume(); look() }
@@ -61,12 +61,12 @@ class Main : Screen() {
     }
 
     @Suppress("DEPRECATION") private fun pick() = startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1)
-    @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: Intent?) { super.onActivityResult(q, r, d); if (r == Activity.RESULT_OK && q == 1) d?.data?.let { wait = it; next() } }
-    private fun bring(u: Uri) = work("Taking the program in", { Box.prepare(this, forge); Box.take(this, forge, u) }, { wait = u }) { l -> if (l.size == 1) add(l[0]) else choose("Which one starts the program?", l.map { it.path.removePrefix(it.dir + "/") }) { i -> work("Reading the program", { runCatching { Box.learn(this, forge, l[i]) }; l[i] }) { add(it) } } }
+    @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: Intent?) { super.onActivityResult(q, r, d); if (q == Forge.ASKED) { val u = later; later = null; if (r == Activity.RESULT_OK) { if (u != null) { wait = u; next() } } else if (u != null) note("Not added: it needs your permission in Code"); return }; if (r == Activity.RESULT_OK && q == 1) d?.data?.let { wait = it; next() } }
+    private fun bring(u: Uri) = work("Taking the program in", { Box.prepare(this, forge); Box.take(this, forge, u) }, { later = u }) { l -> if (l.size == 1) add(l[0]) else choose("Which one starts the program?", l.map { it.path.removePrefix(it.dir + "/") }) { i -> work("Reading the program", { runCatching { Box.learn(this, forge, l[i]) }; l[i] }) { add(it) } } }
     private fun add(a: App) { Shelf.get(a.id)?.o?.optJSONArray("pad")?.let { a.o.put("pad", it) }; Shelf.save(a); refresh(); play(a) }
 
     /** Work with a line on the screen that says what goes on. */
     private fun <T> work(say: String, f: () -> T, again: () -> Unit = {}, done: (T) -> Unit) { busy = say; refresh(); ask(f, { again(); busy = ""; refresh() }) { r -> busy = ""; refresh(); done(r) } }
     /** Forge may want the user to decide something first. Then its own screen opens. */
-    private fun <T> ask(f: () -> T, fail: () -> Unit = {}, done: (T) -> Unit) = Native.run({ runCatching(f) }) { r -> r.onSuccess(done).onFailure { e -> fail(); when (e) { is Forge.Needs -> runCatching { e.show(this) }.onFailure { note(e.message ?: "") }; is Forge.Blocked -> sheet("This file was stopped") { d -> text(e.reasons.joinToString("\n").ifEmpty { e.message.orEmpty() }); button("Close") { d.dismiss() } }; else -> note(e.message ?: "Something went wrong") } } }
+    private fun <T> ask(f: () -> T, fail: () -> Unit = {}, done: (T) -> Unit) = Native.run({ runCatching(f) }) { r -> r.onSuccess(done).onFailure { e -> fail(); if (e !is Forge.Needs) later = null; when (e) { is Forge.Needs -> runCatching { e.show(this) }.onFailure { note(e.message ?: "") }; is Forge.Blocked -> sheet("This file was stopped") { d -> text(e.reasons.joinToString("\n").ifEmpty { e.message.orEmpty() }); button("Close") { d.dismiss() } }; else -> note(e.message ?: "Something went wrong") } } }
 }

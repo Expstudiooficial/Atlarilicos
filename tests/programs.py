@@ -21,7 +21,7 @@ def setup():
     tap("Set it up", 14); time.sleep(3); shot("code asks"); allow(); tap("Install", scroll=False)
     for i in range(80):
         time.sleep(4); s = " ".join(x[0] for x in screen())
-        if "Installed" in s or (i > 4 and "wine" in sh("ls /data/forge/root/usr/bin/wine")): break
+        if "Installed" in s or "language ready" in s or "languages ready" in s: print("     installed after", 4 * i, "s or a bit more"); break
     shot("installed"); sh(f"am start -n {APP}/.Main"); time.sleep(3); wait("No programs yet", 15)
 step("Wine is installed through Code", setup)
 def run():
@@ -30,6 +30,7 @@ def run():
     for k in range(40):
         time.sleep(3)
         if k % 5 == 4: shot(f"start {k}")
+        if find("Let PC Apps"): allow()
         if ".Play" in top() and not find("Setting up") and not find("Opening") and not find("Starting"): break
     check(".Play" in top(), top()); time.sleep(3); shot("running")
 step("a program opens", run)
