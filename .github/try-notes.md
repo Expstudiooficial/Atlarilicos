@@ -15,6 +15,6 @@ Tap *Brightness, gestures and more* in Try Atlarilic, or *Make everything work h
 - What Android keeps to itself opens Android's own page, so nothing is a dead end
 
 ### New: everything is water
-Buttons are round drops, switches stretch and let go, sliders are little rivers. Touch something and rings run out from your finger, lean the phone and the water leans too. Open the **water panel** with two fingers down on the home screen. There is a water wallpaper, a timer that runs dry, a spirit level, sticky notes, a sleep timer and more than 30 new things in all. Prefer the old look? Control, *Looks and home screen*, *Ready-made looks*, *Pearl*.
+Buttons are round drops, switches stretch and let go, sliders are little rivers. Touch something and rings run out from your finger, lean the phone and the water leans too. Open the **water panel** with two fingers down on the home screen. There is a water wallpaper, a timer that runs dry, a spirit level, sticky notes, a sleep timer and more than 30 new things in all. And if you are bored, shake your phone. Really shake it. Prefer the old look? Control, *Looks and home screen*, *Ready-made looks*, *Pearl*.
 
 This is the look and the apps of 1.5, before the whole system comes out. Code, PC Apps, Macros, the desktop for a monitor, and switching Wi-Fi, mobile data and airplane mode without Android's own page need the real Atlarilic OS. Found something odd? Tell us in [Issues](https://github.com/Expstudiooficial/Atlarilicos/issues).

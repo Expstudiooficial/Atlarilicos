@@ -7,7 +7,7 @@
 **Only the apps:** the `.apk` files install on any Android 8 or newer phone. If one does not go over the older version, remove that first.
 
 ### New in 1.5: everything is water
-Every button is a round drop. Switches are drops that stretch and let go, sliders are little rivers, progress is a bowl that fills. Touch something and rings run out from your finger; lean the phone and the water leans too. The motion is real water maths, drawn on the graphics chip, and it stops when nothing moves, so it is easy on the battery. Prefer the old look? Control, *Looks and home screen*, *Ready-made looks*, *Pearl*.
+Every button is a round drop. Switches are drops that stretch and let go, sliders are little rivers, progress is a bowl that fills. Touch something and rings run out from your finger; lean the phone and the water leans too. The motion is real water maths, drawn on the graphics chip, and it stops when nothing moves, so it is easy on the battery. Bored? Shake the phone. Really shake it. Prefer the old look? Control, *Looks and home screen*, *Ready-made looks*, *Pearl*.
 
 The start-up picture, the window on a Windows PC and Maker, the 3D printing app, are made of water now too.
 
