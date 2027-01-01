@@ -104,7 +104,7 @@ class Taskbar(private val host: Context, private val id: Int) {
     private fun hide(yes: Boolean) { if (hidden == yes) return; hidden = yes; bar.alpha = if (yes) .02f else 1f; for (i in 0 until bar.childCount) bar.getChildAt(i).visibility = if (yes) View.INVISIBLE else View.VISIBLE; runCatching { wm.updateViewLayout(bar, lp(-1, if (yes) c.dp(5) else high, Gravity.BOTTOM, 0, false)) } }
 
     private fun look() {
-        val m = c.getSystemService(BatteryManager::class.java); power.text = m.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 1..100 }?.let { "$it%" } ?: ""
+        val m = c.getSystemService(BatteryManager::class.java); power.text = Quick.power(c).takeIf { it in 1..100 }?.let { "$it%" } ?: ""
         Native.run({ (Grip.ask("tasks") as JSONArray).objects().map(::Win).filter { it.display == id && !it.app.startsWith("${c.packageName}/.Desk") && !it.app.contains(".Home") && !it.pkg.startsWith("com.android.launcher") } }) { w ->
             val change = w.map { it.task } != wins.map { it.task } || w.map { it.seen } != wins.map { it.seen }; wins = w; if (change) fill()
             val tall = c.resources.displayMetrics.heightPixels; val top = w.firstOrNull { it.seen }; 

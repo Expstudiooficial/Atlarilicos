@@ -85,7 +85,7 @@ class Hands : AccessibilityService() {
     /** The charger went in: a bowl fills up to where the battery is. Touches go through it. */
     private fun fill() {
         if (getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(0)?.state != Display.STATE_ON) return
-        val n = getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY); val r = Ring(this, "$n%", "charging", 0f, Pearl.look.good)
+        val n = Quick.power(this); val r = Ring(this, "$n%", "charging", 0f, Pearl.look.good)
         if (runCatching { wm.addView(r, lp(dp(230), dp(230), Gravity.CENTER, 0, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) }.isFailure) return
         r.alpha = 0f; r.animate().alpha(1f).setDuration(200).start(); r.postDelayed({ r.set("$n%", "charging", n / 100f) }, 150); r.postDelayed({ r.animate().alpha(0f).setDuration(300).withEndAction { runCatching { wm.removeView(r) } }.start() }, 2600)
     }

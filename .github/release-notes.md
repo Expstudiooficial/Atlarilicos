@@ -24,7 +24,7 @@ Every button is a round drop. Switches are drops that stretch and let go, slider
 10. It can stand as high as the battery is full
 11. Rain
 
-**Water panel** (swipe down with two fingers on the home screen, or open the side panel in any app and tap the drop)
+**Water panel** (swipe down with two fingers on the home screen, open the side panel in any app and tap the drop, or put the drop between Android's own quick settings)
 12. Brightness, volume and switches as glasses of water, over every app
 13. Real switches for Wi-Fi, mobile data, Bluetooth and airplane mode, without a detour through settings
 14. Music: what plays, and its buttons

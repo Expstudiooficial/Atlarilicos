@@ -43,7 +43,7 @@ class Glance(c: Context, private val ink: Int) : View(c) {
         if (P.b("drink")) v += Glass.line()
         if (P.b("glance_date")) v += now.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEMMMMd")))
         val s = ArrayList<String>()
-        if (P.b("glance_battery")) context.getSystemService(BatteryManager::class.java).run { s += "${getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)}%" + if (isCharging) " charging" else "" }
+        if (P.b("glance_battery")) context.getSystemService(BatteryManager::class.java).run { s += "${Quick.power(context)}%" + if (isCharging) " charging" else "" }
         if (P.b("glance_storage")) runCatching { s += size(StatFs(Environment.getDataDirectory().path).availableBytes) + " free" }
         if (P.b("glance_alarm")) context.getSystemService(AlarmManager::class.java).nextAlarmClock?.let { s += "Alarm " + DateFormat.getTimeFormat(context).format(it.triggerTime) }
         val z = P.s("glance_zone"); if (z.isNotEmpty()) runCatching { s += z.substringAfter('/').replace('_', ' ') + " " + time(LocalTime.now(ZoneId.of(z))) }
@@ -77,7 +77,7 @@ class Glance(c: Context, private val ink: Int) : View(c) {
     /** Digits of glass, as full of water as the battery is of power. */
     private fun water(c: Canvas, t: String, x: Float, y: Float, al: String) {
         val l = Pearl.look; p.textSize = big * 1.06f; val w = p.measureText(t); val left = when (al) { "left" -> x; "right" -> x - w; else -> x - w / 2 }; p.textAlign = Paint.Align.LEFT; val base = y + big * .86f; p.getTextPath(t, 0, t.length, left, base, path); val b = RectF().also { @Suppress("DEPRECATION") path.computeBounds(it, true) }
-        full.level = .12f + .88f * context.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) / 100f; val live = full.step(); val deep = if (Color.luminance(ink) > .5f) Water.mix(l.accent, Color.WHITE, .35f) else Water.mix(l.accent, 0xFF1687D9.toInt(), .4f)
+        full.level = .12f + .88f * Quick.power(context) / 100f; val live = full.step(); val deep = if (Color.luminance(ink) > .5f) Water.mix(l.accent, Color.WHITE, .35f) else Water.mix(l.accent, 0xFF1687D9.toInt(), .4f)
         p.color = Pearl.alpha(ink, .22f); c.drawPath(path, p); fill.rewind(); fill.moveTo(b.left, b.bottom + 9); for (i in 0..11) fill.lineTo(b.left + b.width() * i / 11, b.bottom - full.h[i] * b.height()); fill.lineTo(b.right, b.bottom + 9); fill.close(); fill.op(path, Path.Op.INTERSECT); p.shader = LinearGradient(0f, b.top, 0f, b.bottom, Water.mix(deep, Color.WHITE, .25f), deep, Shader.TileMode.CLAMP); c.drawPath(fill, p); p.shader = null
         p.style = Paint.Style.STROKE; p.strokeWidth = context.dpf(1.1); p.color = Pearl.alpha(Color.WHITE, .85f); c.drawPath(path, p); p.style = Paint.Style.FILL; p.textAlign = when (al) { "left" -> Paint.Align.LEFT; "right" -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }; facts(c, x, y + clockH + context.dpf(20)); if (live) postInvalidateOnAnimation()
     }

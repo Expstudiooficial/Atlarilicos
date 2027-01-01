@@ -25,7 +25,7 @@ class Wall(c: Context) : View(c) {
         val live = drops.step(); val (p1, p2) = if (l.dark) Water.mix(a, 0xFF06182A.toInt(), .88f) to Water.mix(b, 0xFF020C16.toInt(), .86f) else a to b
         fun col(n: String, k: Int) = s.setFloatUniform(n, Color.red(k) / 255f, Color.green(k) / 255f, Color.blue(k) / 255f, 1f)
         s.setFloatUniform("size", w, h); s.setFloatUniform("d", context.dpf(1)); s.setFloatUniform("time", 12f + t % 600f); s.setFloatUniform("lean", if (l.lean) Tilt.lean else 0f, 0f); s.setFloatUniform("shift", if (P.b("wall_move")) shift else 0f); s.setFloatUniform("night", if (l.dark) 1f else 0f)
-        s.setFloatUniform("fullness", if (P.b("wall_level")) (.06f + .94f * context.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) / 100f).coerceAtMost(.985f) else 1f); col("high", p1); col("low", p2); s.setFloatUniform("drop", drops.now)
+        s.setFloatUniform("fullness", if (P.b("wall_level")) (.06f + .94f * Quick.power(context) / 100f).coerceAtMost(.985f) else 1f); col("high", p1); col("low", p2); s.setFloatUniform("drop", drops.now)
         p.shader = s; c.drawRect(0f, 0f, w, h, p); p.shader = null; if (live) postInvalidateOnAnimation(); return true
     }
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }

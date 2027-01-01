@@ -43,6 +43,8 @@
             <intent-filter><action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT"/><action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
         </activity>
         <activity android:name=".Tools" android:exported="false" android:label="Water tools" android:theme="@style/Screen" android:launchMode="singleTask" android:taskAffinity="com.expstudio.atlarilic.tools"/>
+        <activity android:name=".Panel" android:exported="false" android:label="Water panel" android:theme="@style/Clear" android:launchMode="singleTask" android:taskAffinity="com.expstudio.atlarilic.flow" android:excludeFromRecents="true"/>
+        <service android:name=".Tile" android:exported="true" android:label="Water panel" android:icon="@drawable/ic_drop" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <activity android:name=".Setup" android:exported="false" android:label="Welcome" android:theme="@style/Screen"/>
         <activity android:name=".Ready" android:exported="false" android:theme="@style/Clear" android:excludeFromRecents="true" android:taskAffinity="" android:showWhenLocked="false"/>
         <service android:name=".Watch" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>

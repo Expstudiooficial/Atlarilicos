@@ -83,7 +83,7 @@ if SPOILED:
     shot("refused"); need(not sh(f"pm path {SPOILED}") and "signature does not match" in str(screen()), "an app with a wrong signature is refused")
 need(not sh("run-as nobody true 2>/dev/null; ls /data/data/%s/cache/shop 2>/dev/null" % REEF), "nothing is left over")
 # The store itself: search, a page with pictures, and an app from the big list.
-sh("input keyevent HOME"); sh(f"am start -n {REEF}/.Starter"); wait("apps", 20); time.sleep(4); shot("atlarium"); tap("Search "); sh("input text antimine"); wait("Minesweeper", 15); wait("Look in Google Play", 15); ok("the search offers Google Play too"); shot("search"); sh("input keyevent BACK"); tap("Minesweeper"); wait("Install", 15); time.sleep(5); shot("app-page"); tap("Install", True); time.sleep(2)
+sh("input keyevent HOME"); sh(f"am start -n {REEF}/.Starter"); wait("apps", 20); time.sleep(4); shot("atlarium"); tap("Search "); sh("input text antimine"); wait("Minesweeper", 15); wait("Through Aurora Store", 15); ok("the search offers Google Play too"); shot("search"); sh("input keyevent BACK"); tap("Minesweeper"); wait("Install", 15); time.sleep(5); shot("app-page"); tap("Install", True); time.sleep(2)
 if find("You are not on Wi-Fi"): tap("Download now", True)
 for _ in range(40):
     if find("Uninstall", True): break
@@ -105,7 +105,7 @@ sh("input keyevent HOME"); time.sleep(2); tap("YouTube", True); time.sleep(9); s
 need("aluminium" in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "websites from the home screen get a window of their own in Aluminium")
 steady("a website was open")
 # The water look: the panel that opens over everything, its switches, and the small tools.
-def panel(): sh("input keyevent HOME"); time.sleep(2); tap("Open the side panel"); tap("Water panel"); wait("Brightness", 10)
+def panel(): sh("input keyevent HOME"); sh("am start -n com.expstudio.atlarilic.shore/.Helm"); time.sleep(2); tap("Water panel", True); wait("Brightness", 10)
 panel(); shot("water-panel"); tap("Dark", True); time.sleep(2); shot("water-dark"); tap("Dark", True); time.sleep(2); tap("Vibrate", True); time.sleep(3); need("VIBRATE" in sh("dumpsys audio | grep -m1 'mode (internal)'").upper(), "a switch in the water panel works"); tap("Vibrate", True)
 tap("Airplane", True); time.sleep(4); need(sh("settings get global airplane_mode_on") == "1", "airplane mode goes on without Android's settings"); tap("Airplane", True); time.sleep(4); need(sh("settings get global airplane_mode_on") == "0", "and off again")
 sh("input swipe 150 800 150 620 250"); time.sleep(1); shot("water-slider"); tap("Timer", True); wait("Minutes", 10); tap("Start", True); time.sleep(2); shot("water-timer"); tap("Stop", True)

@@ -29,12 +29,12 @@ object Quick {
     private const val WARM = "night_display_activated"; private const val DIM = "reduce_bright_colors_activated"; private const val GREY = "accessibility_display_daltonizer_enabled"
     /** In the order the panel shows them. A tile without a state only does something. */
     val all = listOf(
-        T("a_wifi", R.drawable.ic_wireless) { c -> c.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled },
+        T("a_wifi", R.drawable.ic_wifi) { c -> c.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled },
         T("a_data", R.drawable.ic_network) { glo(it, "mobile_data") == 1 }, T("a_bt", R.drawable.ic_bluetooth) { glo(it, "bluetooth_on") == 1 }, T("a_plane", R.drawable.ic_plane) { glo(it, "airplane_mode_on") == 1 },
         T("a_flash", R.drawable.ic_flash) { torch }, T("a_dnd", R.drawable.ic_block) { glo(it, "zen_mode") != 0 }, T("a_silent", R.drawable.ic_mute) { it.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL }, T("a_turn", R.drawable.ic_repeat) { sys(it, "accelerometer_rotation") == 1 },
-        T("a_dark", R.drawable.ic_moon) { Pearl.look.dark }, T("a_warm", R.drawable.ic_sun) { sec(it, WARM) || Allow.has("warm") }, T("a_dim", R.drawable.ic_level) { sec(it, DIM) || Allow.has("dim") }, T("a_grey", R.drawable.ic_mask) { sec(it, GREY) },
+        T("a_dark", R.drawable.ic_moon) { Pearl.look.dark }, T("a_warm", R.drawable.ic_sun) { sec(it, WARM) || Allow.has("warm") }, T("a_dim", R.drawable.ic_dim) { sec(it, DIM) || Allow.has("dim") }, T("a_grey", R.drawable.ic_mask) { sec(it, GREY) },
         T("a_saver", R.drawable.ic_battery) { it.getSystemService(PowerManager::class.java).isPowerSaveMode }, T("a_keep", R.drawable.ic_eye) { Hands.now?.awake == true }, T("a_sleep", R.drawable.ic_speaker) { Rest.on }, T("a_timer", R.drawable.ic_clock) { Count.on },
-        T("a_level", R.drawable.ic_layout) { null }, T("a_glass", R.drawable.ic_drop) { null }, T("a_screenshot", R.drawable.ic_image) { null }, T("a_lock", R.drawable.ic_lock) { null }, T("a_power", R.drawable.ic_power) { null }, T("a_helm", R.drawable.ic_sliders) { null })
+        T("a_level", R.drawable.ic_level) { null }, T("a_glass", R.drawable.ic_drop) { null }, T("a_screenshot", R.drawable.ic_image) { null }, T("a_lock", R.drawable.ic_lock) { null }, T("a_power", R.drawable.ic_power) { null }, T("a_helm", R.drawable.ic_sliders) { null })
     /** What the user wants to see. */
     fun chosen(): List<T> { val s = P.data("flow_tiles")?.split(',') ?: return all; return all.filter { it.key in s } }
     fun name(k: String) = when (k) { "a_wifi" -> "Wi-Fi"; "a_data" -> "Mobile data"; "a_bt" -> "Bluetooth"; "a_plane" -> "Airplane"; "a_flash" -> "Flashlight"; "a_dnd" -> "Quiet"; "a_silent" -> "Vibrate"; "a_turn" -> "Turning"; "a_dark" -> "Dark"; "a_warm" -> "Warm light"; "a_dim" -> "Extra dim"; "a_grey" -> "Grey"; "a_saver" -> "Save power"; "a_keep" -> "Stay awake"; "a_sleep" -> "Sleep"; "a_timer" -> "Timer"; "a_level" -> "Level"; "a_glass" -> "Drink"; "a_screenshot" -> "Picture"; "a_lock" -> "Lock"; "a_power" -> "Power"; else -> "Control" }
@@ -73,6 +73,8 @@ object Quick {
         }
         return true
     }
+    /** How full the battery is. Some virtual phones do not answer, so there is a second way to ask. */
+    fun power(c: Context): Int = c.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 } ?: runCatching { c.applicationContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))!!.let { it.getIntExtra("level", 100) * 100 / maxOf(1, it.getIntExtra("scale", 100)) } }.getOrDefault(100)
     /** Brightness as the eye sees it: half way is half as bright. */
     fun light(c: Context) = kotlin.math.sqrt(sys(c, Settings.System.SCREEN_BRIGHTNESS, 120) / 255f).coerceIn(0f, 1f)
     fun light(c: Context, v: Float, done: Boolean) { val n = (v * v * 255).toInt().coerceIn(2, 255); if (Settings.System.canWrite(c)) runCatching { if (!Allow.ours(c) && done) Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0); Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS, n) } else if (done) put(c, "system", Settings.System.SCREEN_BRIGHTNESS, n) }
@@ -99,7 +101,7 @@ class Flow(c: Context, private val close: () -> Unit) : FrameLayout(c) {
     init {
         setBackgroundColor(if (l.dark) 0x66000C18 else 0x40104A78); setOnClickListener { leave() }; isFocusable = true; isFocusableInTouchMode = true; contentDescription = "Water panel"
         card.orientation = LinearLayout.VERTICAL; card.isClickable = true; card.background = context.pearl(Pearl.alpha(l.ground, .90f), 38); card.setPadding(dp(18), dp(16), dp(18), dp(20)); Tilt.watch(card)
-        val now = LocalDateTime.now(); val b = context.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val now = LocalDateTime.now(); val b = Quick.power(context)
         card.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), 0, dp(6), dp(10)); addView(c.label(now.format(DateTimeFormatter.ofPattern(if (android.text.format.DateFormat.is24HourFormat(c)) "HH:mm" else "h:mm")), 26f, l.ink, true)); addView(c.label(now.format(DateTimeFormatter.ofPattern("EEE d MMM")), 14.5f, l.muted).apply { setPadding(dp(10), dp(6), 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f)); addView(c.label("$b%", 15f, l.muted, true)) })
         val top = LinearLayout(c); card.addView(top, LinearLayout.LayoutParams(-1, dp(172)))
         fun glass(i: Int, n: String, v: Float, f: (Float, Boolean) -> Unit) = top.addView(Vessel(c, i, n, v, f).also { it.pool.splash(.2f, .8f) }, LinearLayout.LayoutParams(dp(78), -1).apply { marginEnd = dp(8) })
@@ -137,4 +139,16 @@ class Flow(c: Context, private val close: () -> Unit) : FrameLayout(c) {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean { if (e.keyCode == KeyEvent.KEYCODE_BACK) { if (e.action == KeyEvent.ACTION_UP) leave(); return true }; return super.dispatchKeyEvent(e) }
     private var gone = false
     fun leave() { if (gone) return; gone = true; if (l.motion <= 0) return close(); animate().alpha(0f).setDuration(Pearl.ms(160)).withEndAction(close).start(); card.animate().translationY(-dp(50).toFloat()).setDuration(Pearl.ms(160)).start() }
+}
+
+/** The water panel as a window of its own, for Android's quick settings and where gestures are off. */
+class Panel : Activity() {
+    override fun onCreate(b: Bundle?) { super.onCreate(b); P.init(this); Theme.apply(this); Water.look(this); window.decorView; window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0)); @Suppress("DEPRECATION") if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false) else window.decorView.systemUiVisibility = 0x700
+        if (Build.VERSION.SDK_INT >= 31) window.setBackgroundBlurRadius(dp(22)); setContentView(Flow(this) { finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }) }
+    companion object { fun intent(c: Context) = Intent(c, Panel::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+}
+/** A button for the panel between Android's own. */
+class Tile : android.service.quicksettings.TileService() {
+    override fun onStartListening() { qsTile?.run { state = android.service.quicksettings.Tile.STATE_ACTIVE; updateTile() } }
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated") override fun onClick() { if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(android.app.PendingIntent.getActivity(this, 7, Panel.intent(this), android.app.PendingIntent.FLAG_IMMUTABLE)) else @Suppress("DEPRECATION") startActivityAndCollapse(Panel.intent(this)) }
 }

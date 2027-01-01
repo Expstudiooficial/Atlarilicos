@@ -26,7 +26,7 @@ class Helm : Screen() {
             val n = Updates.known(); if (n != null) row("Atlarilic OS ${n.version} is here", "Tap to see what is new", R.drawable.ic_download, tint = Pearl.look.good) { updates() }
             val ours = Allow.ours(this@Helm); if (!ours) row("Make everything work here", Allow.count(this@Helm), R.drawable.ic_drop) { allow() }
             head("This phone"); for (g in Phone.groups.filter { g -> ours || Phone.all.any { it.group == g && it.kind != "part" && (it.kind != "page" || Phone.opens(this@Helm, Phone.page(it.key))) } }) row(g, Phone.all.count { it.group == g }.let { count(it, "setting") }, Phone.icon(g)) { phone.group(g) }
-            head("Home screen"); row("Looks and home screen", count(own.size, "option"), R.drawable.ic_image) { looks() }
+            head("Home screen"); row("Water panel", "Brightness, volume, music and switches", R.drawable.ic_drop) { startActivity(Panel.intent(this@Helm)) }; row("Looks and home screen", count(own.size, "option"), R.drawable.ic_image) { looks() }
             head("System")
             row("Atlarium", "Browser, mail, maps, chats and more", R.drawable.ic_download) { shop() }
             Google.state(this@Helm)?.let { row("Google services", if (it) "On" else "Off", R.drawable.ic_globe) { google() } }
