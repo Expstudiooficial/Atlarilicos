@@ -47,7 +47,7 @@ def water():
 step("the water look", water)
 # What needs our system elsewhere works here too, after one yes each.
 def here():
-    sh("logcat -b crash -c"); sh(f"appops set {A}shore WRITE_SETTINGS allow; settings put system screen_brightness_mode 1; settings put system screen_brightness 200"); sh(f"am start -f 0x14008000 -n {A}shore/.Helm --es page allow"); wait("Brightness and screen", 10); shot("allowed"); panel(); b = find("Brightness"); sh(f"input swipe {b[1]} {b[2]} {b[1]} {b[2] + 170} 400"); time.sleep(1); now = sh("settings get system screen_brightness"); check(now.strip() not in ("200", "null"), "the brightness stayed at " + now); print("     brightness", now, sh("settings get system screen_brightness_mode"))
+    sh("logcat -b crash -c"); sh(f"appops set {A}shore WRITE_SETTINGS allow; settings put system screen_brightness_mode 1; settings put system screen_brightness 200"); sh(f"am start -f 0x14008000 -n {A}shore/.Helm --es page allow"); wait("Quick settings", 10); shot("allowed"); panel(); b = find("Brightness"); sh(f"input swipe {b[1]} {b[2]} {b[1]} {b[2] + 170} 400"); time.sleep(1); now = sh("settings get system screen_brightness"); check(now.strip() not in ("200", "null"), "the brightness stayed at " + now); print("     brightness", now, sh("settings get system screen_brightness_mode"))
     tap("Turning", scroll=False); time.sleep(1); sh("input keyevent BACK")
     sh(f"settings put secure enabled_accessibility_services {A}shore/{A}shore.Hands; settings put secure accessibility_enabled 1"); time.sleep(4); shot("side handle"); check("Atlarilic" in sh("dumpsys accessibility") or "Hands" in sh("dumpsys accessibility"), "gestures did not start")
     check("com.expstudio" not in sh("logcat -d -b crash"), sh("logcat -d -b crash")[:1500])
@@ -57,6 +57,7 @@ def pull():
     sh(f"am start -f 0x14008000 -n {A}shore/.Helm --es page allow"); wait("Quick settings", 10); shot("take over"); tap("Quick settings"); time.sleep(1)
     sh(f"settings put secure enabled_accessibility_services ''; settings put secure enabled_accessibility_services {A}shore/{A}shore.Hands; settings put secure accessibility_enabled 1; cmd notification post -t Grandma one 'Dinner at seven?'; am start -a android.settings.SETTINGS -p com.android.settings"); time.sleep(6)
     w = int(re.search(r"(\d+)x", sh("wm size").split(":")[-1])[1]); sh(f"input swipe {w * 3 // 4} 8 {w * 3 // 4} 700 250"); time.sleep(3); shot("pulled down"); got = sh("dumpsys window windows")
+    i = got.find("Pull for the water panel"); print("    ", re.sub(r"\s+", " ", got[i:i + 900]))
     check("Pull for the water panel" in got, "no strip at the top"); check(re.search(r"Window #\d+ Window\{\S+ \S+ Water panel\}", got), "the panel did not open"); sh("input keyevent BACK"); time.sleep(1); sh(f"input swipe {w // 5} 8 {w // 5} 900 250"); time.sleep(2); shot("Android's own on the left"); sh("input keyevent BACK")
     check("com.expstudio" not in sh("logcat -d -b crash"), sh("logcat -d -b crash")[:1500])
 step("brightness and the rest on any Android", here)

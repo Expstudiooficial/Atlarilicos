@@ -15,7 +15,7 @@ Tap *Replace quick settings and more* in Try Atlarilic, then *Switch on everythi
 - **Browser, phone calls and text messages**: Aluminium, Calls and Texts can be the ones Android uses. Calls and Texts are new in this app
 - **Home screen**, gestures, brightness and quiet, as before
 
-For the panel Android wants an accessibility service. Ours cannot read your screen: that right is left out of the app, and Android shows it on the page where you switch it on. While the phone is locked, the lock screen and its quick settings stay Android's. Camera and Files are offered where Android lets you choose.
+For the panel Android wants an accessibility service. Ours cannot read your screen: that right is left out of the app, and Android shows it on the page where you switch it on. While the phone is locked or held sideways, pulling down opens Android's own, so games and films keep their edge. Camera and Files are offered where Android lets you choose.
 
 ### More works on your own Android
 The same page is in Control, as *Make everything work here*:
