@@ -20,7 +20,7 @@ class Wall(c: Context) : View(c) {
     fun touch(x: Float, y: Float, force: Float) { if (P.s("wall") == "water" && P.b("wall_touch")) { drops.hit(x, y, force); invalidate() } }
     /** The water wallpaper. True when it was drawn, so that older Androids get the tide instead. */
     private fun water(c: Canvas, w: Float, h: Float, a: Int, b: Int, t: Float): Boolean {
-        if (android.os.Build.VERSION.SDK_INT < 33 || !c.isHardwareAccelerated) return false; val s = lens(); val l = Pearl.look
+        if (android.os.Build.VERSION.SDK_INT < 33 || !c.isHardwareAccelerated || Water.soft) return false; val s = lens(); val l = Pearl.look
         val now = android.os.SystemClock.uptimeMillis(); if (P.b("wall_rain") && hasWindowFocus() && now > rain) { rain = now + 250 + (Math.random() * 900).toLong(); drops.hit((Math.random() * w).toFloat(), (Math.random() * h).toFloat(), .3f + Math.random().toFloat() * .4f) }
         if (gust != Tilt.gust) { gust = Tilt.gust; repeat(2) { drops.hit((Math.random() * w).toFloat(), (Math.random() * h).toFloat(), 1.2f) } }
         val live = drops.step(); val (p1, p2) = if (l.dark) Water.mix(a, 0xFF06182A.toInt(), .88f) to Water.mix(b, 0xFF020C16.toInt(), .86f) else a to b
@@ -64,9 +64,9 @@ class Wall(c: Context) : View(c) {
         }
         val dim = P.i("wall_dim"); if (dim > 0) c.drawColor(Color.argb(dim * 255 / 100, 0, 0, 0))
         // Moving wallpapers redraw about 12 times a second, and only while Shore is on screen.
-        if ((kind == "tide" || kind == "stars" || kind == "drawn" && !Water.still) && P.i("wall_speed") > 0 && l.motion > 0 && hasWindowFocus()) postInvalidateDelayed(80)
+        if (!Water.slow && (kind == "tide" || kind == "stars" || kind == "drawn" && !Water.still) && P.i("wall_speed") > 0 && l.motion > 0 && hasWindowFocus()) postInvalidateDelayed(80)
     }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) invalidate() }
     /** Whether text on the wallpaper should be dark. */
-    fun light(): Boolean = when (P.s("wall")) { "pearl" -> !Pearl.look.dark; "water" -> !(Pearl.look.dark && android.os.Build.VERSION.SDK_INT >= 33); "solid", "gradient", "tide" -> Color.luminance(Color.parseColor(P.s("wall_color"))) > .4f && P.i("wall_dim") < 35; else -> false }
+    fun light(): Boolean = when (P.s("wall")) { "pearl" -> !Pearl.look.dark; "water" -> !(Pearl.look.dark && android.os.Build.VERSION.SDK_INT >= 33 && !Water.soft); "solid", "gradient", "tide" -> Color.luminance(Color.parseColor(P.s("wall_color"))) > .4f && P.i("wall_dim") < 35; else -> false }
 }

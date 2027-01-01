@@ -4,6 +4,8 @@ import android.animation.*
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.Drawable
+import android.opengl.EGL14
+import android.opengl.EGLConfig
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
@@ -22,7 +24,19 @@ object Water {
     @JvmStatic external fun splash(s: FloatArray, at: Float, force: Float)
     /** True while water should rest: motion is off, or the phone saves power. */
     var still = false; private set
-    fun look(c: Context) { val l = Pearl.look; still = l.motion <= 0f || l.calm && c.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true }
+    /** A virtual phone on a phone: the processor does everything, so nothing moves by itself. */
+    val slow = Build.HARDWARE.startsWith("cutf")
+    /** True where the processor has to draw in place of a graphics chip, as in some virtual phones. Light and glass would take all of it, so the plain shapes are used. */
+    val soft by lazy { slow || Build.HARDWARE in setOf("ranchu", "goldfish") && runCatching { chip() }.getOrDefault("").let { n -> listOf("swiftshader", "llvmpipe", "softpipe").any { it in n.lowercase() } } }
+    /** What the graphics chip calls itself. */
+    private fun chip(): String {
+        val e = EGL14.eglGetDisplay(0); val v = IntArray(2); EGL14.eglInitialize(e, v, 0, v, 1); val f = arrayOfNulls<EGLConfig>(1); val n = IntArray(1)
+        EGL14.eglChooseConfig(e, intArrayOf(EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE), 0, f, 0, 1, n, 0)
+        val x = EGL14.eglCreateContext(e, f[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0); val s = EGL14.eglCreatePbufferSurface(e, f[0], intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
+        EGL14.eglMakeCurrent(e, s, s, x); val name = android.opengl.GLES20.glGetString(android.opengl.GLES20.GL_RENDERER).orEmpty()
+        EGL14.eglMakeCurrent(e, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(e, s); EGL14.eglDestroyContext(e, x); return name  // The display stays open: Android draws with it too.
+    }
+    fun look(c: Context) { val l = Pearl.look; still = slow || l.motion <= 0f || l.calm && c.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true }
 
     // Older Androids do not know this class, and even a cast to it stops the app there. So it is only named where the version is checked.
     private var glass: Any? = null
@@ -33,7 +47,7 @@ object Water {
     fun draw(c: Canvas, r: RectF, d: Float, radius: Float, fill: Int, side: Int = -1, h: FloatArray? = null, sea: Int = 0, blob: FloatArray? = null, drops: FloatArray? = null) {
         val l = Pearl.look; val round = radius.coerceAtMost(minOf(r.width(), r.height()) / 2)
         if (r.width() < 1 || r.height() < 1) return
-        if (Build.VERSION.SDK_INT >= 33 && c.isHardwareAccelerated) { val g = lens()
+        if (Build.VERSION.SDK_INT >= 33 && c.isHardwareAccelerated && !soft) { val g = lens()
             g.setFloatUniform("box", r.centerX(), r.centerY(), r.width() / 2, r.height() / 2); g.setFloatUniform("corner", round); g.setFloatUniform("d", d)
             g.setFloatUniform("turn", Math.toRadians(Tilt.angle.toDouble()).toFloat()); g.setFloatUniform("time", if (still) 3f else SystemClock.uptimeMillis() % 628_318 / 1000f); g.setFloatUniform("shine", l.shine); g.setFloatUniform("night", if (l.dark) 1f else 0f)
             colour(g, "fill", fill); colour(g, "sea", sea); g.setFloatUniform("side", side.toFloat()); if (blob == null) g.setFloatUniform("blob", 0f, 0f, 0f, 0f) else g.setFloatUniform("blob", blob)
