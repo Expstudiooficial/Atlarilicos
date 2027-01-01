@@ -72,9 +72,8 @@ def task():
     while time.time() < end and not done.is_set(): time.sleep(.5)
     time.sleep(2.5); shot("answer"); crash = sh("logcat -d -b crash"); check("com.expstudio" not in crash, crash[:2500])
     check(done.is_set(), f"it stopped after {len(talk)} steps. {faults} {[x[0][:60] for x in screen()][:25]} " + sh("logcat -d | grep -iE 'atlarilic.fathom|AndroidRuntime|atlarilic.crew' | tail -15")); check(not faults, " | ".join(faults))
-    # uiautomator switches accessibility services off, and the card with them. What was said stays in the pop-up.
-    if EYES: sh(f"input keyevent HOME; am start -n {APP}/.Pop"); time.sleep(2); shot("pop-up later")
-    if not EYES or SEES: wait("All done, boss", 10)
-    if not EYES: tap("Close", scroll=False)
+    # uiautomator sees no cards over other apps, and switches accessibility services off. What was said stays in the pop-up, so look there.
+    sh(f"input keyevent HOME; am start -n {APP}/.Pop"); time.sleep(3); shot("pop-up later")
+    if SEES: wait("All done, boss", 10)
 step("Atla is set up", setup); step("Atla does a task", task)
 sys.exit(1 if bad else 0)
