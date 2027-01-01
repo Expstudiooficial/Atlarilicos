@@ -48,6 +48,8 @@ object Focus {
 
 /** Everything a gesture can do. */
 object Act {
+    /** Opens Atla over whatever is there. It lives in AI Chat. */
+    fun atla(c: Context) { runCatching { c.startActivity(Intent("com.expstudio.atlarilic.ATLA").setPackage("com.expstudio.atlarilic.fathom").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { android.widget.Toast.makeText(c, "AI Chat is not installed", 1).show() } }
     fun run(h: Home, k: String) {
         when (k) {
             "a_flow" -> Hands.now?.flow() ?: h.flow()
@@ -69,6 +71,7 @@ object Act {
             "a_surprise" -> { Looks.surprise(); h.restyle() }
             "a_next_look" -> { Looks.next(); h.restyle() }
             "a_last_app" -> Apps.recent(1).firstOrNull()?.let { Open.app(h, it) }
+            "a_atla" -> atla(h)
             "a_fathom" -> Apps.byPkg("com.expstudio.atlarilic.fathom")?.let { Open.app(h, it) } ?: h.note("AI Chat is not installed")
             "a_console" -> Apps.list.firstOrNull { "pycmd" in it.pkg }?.let { Open.app(h, it) } ?: h.note("PyCmd is not installed")
             "a_float_last" -> Apps.recent(1).firstOrNull()?.let { Open.app(h, it, true) }

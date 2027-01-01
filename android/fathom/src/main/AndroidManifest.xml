@@ -5,12 +5,33 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
-    <application android:label="AI Chat" android:icon="@mipmap/icon_fathom" android:theme="@style/Screen" android:largeHeap="false" android:enableOnBackInvokedCallback="true">
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <queries><intent><action android:name="android.speech.RecognitionService"/></intent><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
+    <!-- Plain http is for a server of your own at home. The brain refuses it for every address on the internet. -->
+    <application android:usesCleartextTraffic="true" android:label="AI Chat" android:icon="@mipmap/icon_fathom" android:theme="@style/Screen" android:largeHeap="false" android:enableOnBackInvokedCallback="true">
         <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
             <intent-filter android:label="Ask the AI"><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
             <intent-filter android:label="Ask the AI"><action android:name="android.intent.action.PROCESS_TEXT"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
         </activity>
+        <activity android:name=".Pop" android:exported="true" android:label="Atla" android:theme="@style/Pop" android:launchMode="singleTop" android:taskAffinity="com.expstudio.atlarilic.atla" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize|stateUnspecified" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout">
+            <intent-filter><action android:name="android.intent.action.ASSIST"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <intent-filter><action android:name="com.expstudio.atlarilic.ATLA"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+        </activity>
+        <service android:name=".Atla" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Does what the person asked the assistant to do, with a stop button on the screen the whole time"/>
+        </service>
+        <service android:name=".Eyes" android:exported="true" android:label="Atla" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/eyes"/>
+        </service>
+        <service android:name=".Tile" android:exported="true" android:label="Atla" android:icon="@drawable/mark_fathom" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <provider android:name="com.expstudio.atlarilic.kit.Door" android:authorities="com.expstudio.atlarilic.fathom.grip" android:exported="true"/>
         <service android:name=".Work" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Runs the language model the user loaded and answers their questions or other apps they allowed"/>
         </service>

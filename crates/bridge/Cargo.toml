@@ -11,7 +11,7 @@ shore = ["dep:shore"]
 harbor = ["dep:harbor", "dep:zipkit"]
 reef = ["dep:reef", "dep:market"]
 tide = ["dep:tide", "dep:harbor"]
-fathom = ["dep:fathom", "dep:beacon"]
+fathom = ["dep:fathom", "dep:beacon", "dep:pilot"]
 beacon = ["dep:beacon"]
 macros = []
 forge = ["dep:forge"]
@@ -39,6 +39,7 @@ market = { path = "../market", optional = true }
 forge = { path = "../forge", optional = true }
 tide = { path = "../tide", optional = true }
 fathom = { path = "../fathom", optional = true }
+pilot = { path = "../pilot", optional = true }
 beacon = { path = "../beacon", optional = true }
 aluminium = { path = "../aluminium", optional = true }
 strand = { path = "../strand", optional = true }

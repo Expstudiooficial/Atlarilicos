@@ -30,6 +30,7 @@ object Quick {
     private const val WARM = "night_display_activated"; private const val DIM = "reduce_bright_colors_activated"; private const val GREY = "accessibility_display_daltonizer_enabled"
     /** In the order the panel shows them. A tile without a state only does something. */
     val all = listOf(
+        T("a_atla", R.drawable.ic_chat) { null },
         T("a_wifi", R.drawable.ic_wifi) { c -> c.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled },
         T("a_data", R.drawable.ic_data) { c -> glo(c, "mobile_data") { if (c.getSystemService(android.telephony.TelephonyManager::class.java).isDataEnabled) 1 else 0 } == 1 }, T("a_bt", R.drawable.ic_bluetooth) { glo(it, "bluetooth_on") == 1 }, T("a_plane", R.drawable.ic_plane) { glo(it, "airplane_mode_on") == 1 },
         T("a_flash", R.drawable.ic_flash) { torch }, T("a_dnd", R.drawable.ic_block) { c -> glo(c, "zen_mode") { if (c.getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter > 1) 1 else 0 } != 0 }, T("a_silent", R.drawable.ic_vibrate) { it.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL }, T("a_turn", R.drawable.ic_repeat) { sys(it, "accelerometer_rotation") == 1 },
@@ -38,7 +39,7 @@ object Quick {
         T("a_level", R.drawable.ic_level) { null }, T("a_glass", R.drawable.ic_drop) { null }, T("a_screenshot", R.drawable.ic_image) { null }, T("a_lock", R.drawable.ic_lock) { null }, T("a_power", R.drawable.ic_power) { null }, T("a_helm", R.drawable.ic_sliders) { null })
     /** What the user wants to see. */
     fun chosen(): List<T> { val s = P.data("flow_tiles")?.split(',') ?: return all; return all.filter { it.key in s } }
-    fun name(k: String) = when (k) { "a_wifi" -> "Wi-Fi"; "a_data" -> "Mobile data"; "a_bt" -> "Bluetooth"; "a_plane" -> "Airplane"; "a_flash" -> "Flashlight"; "a_dnd" -> "Quiet"; "a_silent" -> "Vibrate"; "a_turn" -> "Turning"; "a_dark" -> "Dark"; "a_warm" -> "Warm light"; "a_dim" -> "Extra dim"; "a_grey" -> "Grey"; "a_saver" -> "Save power"; "a_keep" -> "Stay awake"; "a_sleep" -> "Sleep"; "a_timer" -> "Timer"; "a_level" -> "Level"; "a_glass" -> "Drink"; "a_screenshot" -> "Picture"; "a_lock" -> "Lock"; "a_power" -> "Power"; else -> "Control" }
+    fun name(k: String) = when (k) { "a_atla" -> "Atla"; "a_wifi" -> "Wi-Fi"; "a_data" -> "Mobile data"; "a_bt" -> "Bluetooth"; "a_plane" -> "Airplane"; "a_flash" -> "Flashlight"; "a_dnd" -> "Quiet"; "a_silent" -> "Vibrate"; "a_turn" -> "Turning"; "a_dark" -> "Dark"; "a_warm" -> "Warm light"; "a_dim" -> "Extra dim"; "a_grey" -> "Grey"; "a_saver" -> "Save power"; "a_keep" -> "Stay awake"; "a_sleep" -> "Sleep"; "a_timer" -> "Timer"; "a_level" -> "Level"; "a_glass" -> "Drink"; "a_screenshot" -> "Picture"; "a_lock" -> "Lock"; "a_power" -> "Power"; else -> "Control" }
 
     var torch = false; private set
     private var lens: String? = null; private var heard = false
@@ -59,6 +60,7 @@ object Quick {
         when (k) {
             "a_wifi" -> if (Build.VERSION.SDK_INT >= 29 || !runCatching { @Suppress("DEPRECATION") c.applicationContext.getSystemService(WifiManager::class.java).setWifiEnabled(to) }.getOrDefault(false)) radio(c, "wifi", to, if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIFI_SETTINGS)
             "a_data" -> radio(c, "data", to, Settings.ACTION_DATA_ROAMING_SETTINGS); "a_bt" -> if (Build.VERSION.SDK_INT >= 31 || !runCatching { @Suppress("DEPRECATION", "MissingPermission") c.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter.run { if (to) enable() else disable() } }.getOrDefault(false)) radio(c, "bluetooth", to, Settings.ACTION_BLUETOOTH_SETTINGS); "a_plane" -> radio(c, "plane", to, Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+            "a_atla" -> Act.atla(c)
             "a_dnd" -> if (!Allow.ours(c)) { if (!Allow.quiet(c)) Allow.askQuiet(c) else c.getSystemService(android.app.NotificationManager::class.java).setInterruptionFilter(if (to) 2 else 1) } else radio(c, "quiet", to, Settings.ACTION_SOUND_SETTINGS); "a_saver" -> radio(c, "saver", to, Settings.ACTION_BATTERY_SAVER_SETTINGS)
             "a_flash" -> { val id = lamp(c); if (id == null) say(c, "This phone has no flashlight") else runCatching { c.getSystemService(CameraManager::class.java).setTorchMode(id, to); torch = to }.onFailure { say(c, "The flashlight is not available") } }
             "a_silent" -> runCatching { c.getSystemService(AudioManager::class.java).ringerMode = if (to) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL }.onFailure { Allow.askQuiet(c) }
@@ -118,7 +120,7 @@ class Flow(c: Context, private val over: Boolean = false, private val close: () 
         shown.forEachIndexed { i, t ->
             if (i % cols == 0) { row = LinearLayout(c); card.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }) }
             val v = Vessel(c, t.icon, Quick.name(t.key), if (t.on(c) == true) 1.08f else 0f); tiles.add(t to v)
-            v.setOnClickListener { Pearl.tick(v); if (t.on(c) != null) v.on = !v.on; val goes = t.key in listOf("a_timer", "a_level", "a_helm", "a_screenshot", "a_lock", "a_power"); if (goes) { leave(); Native.ui.postDelayed({ Quick.tap(c, t.key) }, if (t.key == "a_screenshot") 500 else 120) } else { Quick.tap(out, t.key); removeCallbacks(poll); postDelayed(poll, 1800); if (t.key == "a_dark") postDelayed({ if (!gone && l.dark != Pearl.look.dark) again() }, 500) } }
+            v.setOnClickListener { Pearl.tick(v); if (t.on(c) != null) v.on = !v.on; val goes = t.key in listOf("a_atla", "a_timer", "a_level", "a_helm", "a_screenshot", "a_lock", "a_power"); if (goes) { leave(); Native.ui.postDelayed({ Quick.tap(c, t.key) }, if (t.key == "a_screenshot") 500 else 120) } else { Quick.tap(out, t.key); removeCallbacks(poll); postDelayed(poll, 1800); if (t.key == "a_dark") postDelayed({ if (!gone && l.dark != Pearl.look.dark) again() }, 500) } }
             row!!.addView(LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(v, dp(62), dp(62)); addView(c.label(Quick.name(t.key), 11.5f, l.ink).apply { gravity = Gravity.CENTER; maxLines = 1; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; setPadding(0, dp(3), 0, 0) }) }, LinearLayout.LayoutParams(0, -2, 1f))
         }
         val rest = (cols - shown.size % cols) % cols; if (rest > 0) row?.addView(Space(c), LinearLayout.LayoutParams(0, 1, rest.toFloat()))

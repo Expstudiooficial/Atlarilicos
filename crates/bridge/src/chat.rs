@@ -7,12 +7,12 @@ use std::{io::{self, Write}, net::{IpAddr, TcpListener, TcpStream}, sync::atomic
 
 #[derive(Default)]
 struct Live { text: Mutex<Vec<u8>>, layer: AtomicUsize, layers: AtomicUsize, passes: AtomicUsize, done: AtomicBool, end: Mutex<Value> }
-struct Loaded { name: String, e: Mutex<(Engine, Option<Engine>)>, cancel: Vec<Arc<AtomicBool>>, live: Mutex<Arc<Live>> }
+pub(crate) struct Loaded { pub name: String, pub e: Mutex<(Engine, Option<Engine>)>, pub cancel: Vec<Arc<AtomicBool>>, live: Mutex<Arc<Live>> }
 static M: Mutex<Option<Arc<Loaded>>> = Mutex::new(None);
 static SERVER: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
 static ASKED: AtomicU64 = AtomicU64::new(0);
 
-fn cur() -> Result<Arc<Loaded>, String> { M.lock().unwrap().clone().ok_or_else(|| "no model is loaded".to_string()) }
+pub(crate) fn cur() -> Result<Arc<Loaded>, String> { M.lock().unwrap().clone().ok_or_else(|| "no model is loaded".to_string()) }
 fn opts(a: &Value) -> Opts { Opts { max: or(a, "max", 512), temp: or(a, "temp", 0.7), top_k: or(a, "top_k", 40), top_p: or(a, "top_p", 0.9), repeat: or(a, "repeat", 1.05), seed: or(a, "seed", 1), guess: or(a, "guess", 8) } }
 
 impl Loaded {

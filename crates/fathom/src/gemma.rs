@@ -87,6 +87,7 @@ impl Engine {
         let seen = &self.seen;
         if let Some(g) = &mut self.gem { let used: std::collections::HashSet<u32> = prompt.iter().chain(seen).filter(|t| **t >= PIC).map(|t| (t & !PIC) >> 10).collect(); g.pics.retain(|k, _| used.contains(k)); }
     }
+    pub fn has(&self, t: &[u32]) -> bool { t.iter().all(|&t| self.known(t)) }
     pub(crate) fn known(&self, t: u32) -> bool { (t as usize) < self.d.vocab || t >= PIC && self.gem.as_ref().is_some_and(|g| g.pics.get(&((t & !PIC) >> 10)).is_some_and(|p| ((t & 1023) as usize) < p.len() / self.d.dim)) }
 
     pub(crate) fn gemma(&mut self, tokens: &[u32], all: bool, mut progress: impl FnMut(usize, usize)) -> io::Result<Vec<f32>> {

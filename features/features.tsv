@@ -133,7 +133,7 @@ shore	Gestures	g_spread	pick	a_helm	@	Spread out
 shore	Gestures	g_dock_up	pick	a_search	@	Swipe up on the dock
 shore	Gestures	g_home	pick	a_search	@	Home button when already home
 shore	Gestures	g_clock	pick	a_none	@	Tap the clock
-shore	Gestures	g_first	pick	a_fathom	@	Swipe past the first page
+shore	Gestures	g_first	pick	a_atla	@	Swipe past the first page
 shore	Gestures	g_shake	pick	a_none	@	Shake the phone
 shore	Multitasking	float_on	bool	false		Open every app in a floating window
 shore	Multitasking	float_w	int	86	40..100	Floating window width
@@ -190,7 +190,8 @@ shore	Gesture action	a_surprise	act			Surprise look
 shore	Gesture action	a_next_look	act			Next look
 shore	Gesture action	a_last_app	act			Open the last app
 shore	Gesture action	a_float_last	act			Float the last app
-shore	Gesture action	a_fathom	act			Ask the AI
+shore	Gesture action	a_fathom	act			Open AI Chat
+shore	Gesture action	a_atla	act			Ask Atla
 shore	Gesture action	a_console	act			Open PyCmd
 shore	Gesture action	a_lock_board	act			Lock the layout
 shore	Gesture action	a_wifi	act			Internet panel
@@ -348,6 +349,21 @@ tide	Tools	t_apps	act			Apps by size
 tide	Tools	t_unused	act			Apps you do not use
 tide	Tools	t_cache	act			Clear every app's cache
 tide	Tools	t_dups	act			Duplicates side by side
+fathom	Atla	a_service	pick	Gemini	Gemini|Claude|ChatGPT|OpenRouter|My_server|On_this_phone	The AI behind Atla
+fathom	Atla	at_key	act			Key for this AI
+fathom	Atla	at_model	act			Model
+fathom	Atla	a_url	text			Address of my server
+fathom	Atla	a_think	pick	low	low|medium|high	How hard it thinks
+fathom	Atla	a_steps	int	40	5..300	Steps before it asks to go on
+fathom	Atla	a_ask_all	bool	false		Ask me before every step
+fathom	Atla	a_pictures	int	2	1..8	Pictures of the screen for each step
+fathom	Atla	a_look	pick	auto	auto|always|never	Pictures for the model on this phone
+fathom	Atla	a_speak	pick	when_I_speak	when_I_speak|always|never	Read answers aloud
+fathom	Atla	a_listen	bool	true		Listen as soon as Atla opens
+fathom	Atla	a_about	text			What Atla should know about you
+fathom	Atla	at_notes	act			What Atla remembers
+fathom	Atla	at_eyes	act			Let Atla use this phone
+fathom	Atla	at_go	act			Ask Atla
 fathom	Speed	mode	pick	auto	auto|stream|fast	How the model runs
 fathom	Speed	ram_mb	int	700	64..8000	Memory for streaming (MB)
 fathom	Speed	threads	int	0	0..16	Processor threads, 0 for automatic

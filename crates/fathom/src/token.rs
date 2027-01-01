@@ -76,6 +76,7 @@ impl Tokenizer {
         if self.spm { self.spm_encode(text, out) } else if self.lines { self.line_encode(text, out) } else { for w in split_words(text, self.digits) { self.bpe(w.as_bytes(), out); } }
     }
     /// Encode a template piece, where control tokens are real.
+    pub fn gemma(&self) -> bool { self.lines }
     pub fn control(&self, text: &str, out: &mut Vec<u32>) {
         let mut rest = text;
         while !rest.is_empty() {

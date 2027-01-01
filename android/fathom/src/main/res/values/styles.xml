@@ -1,1 +1,13 @@
-<resources><style name="Screen" parent="android:Theme.DeviceDefault.Light.NoActionBar"/></resources>
+<resources>
+    <style name="Screen" parent="android:Theme.DeviceDefault.Light.NoActionBar"/>
+    <style name="Pop" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.25</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <string name="eyes_about">Lets Atla, your helper, see the screen and tap and type for you. Only while you have given it something to do, with a Stop button on the screen all the time. What it sees goes to the AI you chose in Atla\'s settings, or stays on the phone. Passwords are never read.</string>
+</resources>

@@ -46,6 +46,9 @@ for a in beacon macros; do try cmd deviceidle whitelist +$P.$a; done
   for x in planner:READ_CALENDAR planner:WRITE_CALENDAR planner:READ_CONTACTS planner:POST_NOTIFICATIONS people:READ_CONTACTS people:WRITE_CONTACTS calls:POST_NOTIFICATIONS texts:POST_NOTIFICATIONS; do try cmd package grant $P.${x%%:*} android.permission.${x##*:}; done
   for a in calls texts planner; do try cmd appops set --user 0 $P.$a SCHEDULE_EXACT_ALARM allow; done
   : > /data/keel/phone; }
+# Atla: its drop over other apps, and its place as the assistant of the phone, unless another one was picked.
+[ -e /data/keel/atla ] || { try cmd appops set --user 0 $P.fathom SYSTEM_ALERT_WINDOW allow; try cmd package grant $P.fathom android.permission.POST_NOTIFICATIONS
+  now=$(cmd role get-role-holders android.app.role.ASSISTANT 0 2>/dev/null < /dev/null); [ -n "$now" ] || try cmd role add-role-holder android.app.role.ASSISTANT $P.fathom 0; : > /data/keel/atla; }
 # Blur costs a lot when a PC draws the picture.
 [ "$(getprop ro.boot.qemu)" = 1 ] && [ ! -e /data/keel/setup-1.2.0 ] && try cmd settings put global disable_window_blurs 1
 : > "$done"

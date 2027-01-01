@@ -21,6 +21,7 @@ pub fn call(q: &[u8]) -> Vec<u8> {
             #[cfg(feature = "reef")] ("market", f) => market_(f, &a),
             #[cfg(feature = "tide")] ("tide", f) => tide_(f, &a),
             #[cfg(feature = "fathom")] ("fathom", f) => fathom_(f, &a),
+            #[cfg(feature = "fathom")] ("atla", f) => atla::atla_(f, &a),
             #[cfg(feature = "beacon")] ("beacon", f) => beacon_(f, &a),
             #[cfg(feature = "forge")] ("forge", f) => forge_(f, &a),
             #[cfg(feature = "aluminium")] ("aluminium", f) => aluminium_(f, &a),
@@ -254,6 +255,7 @@ fn forge_(f: &str, a: &Value) -> R {
 
 #[cfg(feature = "fathom")] mod chat;
 #[cfg(feature = "fathom")] use chat::fathom_;
+#[cfg(feature = "fathom")] mod atla;
 
 #[cfg(feature = "beacon")]
 fn beacon_(f: &str, a: &Value) -> R {

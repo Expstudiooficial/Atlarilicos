@@ -11,6 +11,7 @@ import android.net.LocalServerSocket
 import android.os.*
 import android.view.*
 import com.expstudio.atlarilic.kit.Grip
+import com.expstudio.atlarilic.kit.Tree
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -78,10 +79,11 @@ object Crew {
     }
 
     // --- what it can do ---
-    fun call(q: JSONObject, s: Surface?, who: IBinder? = null): JSONObject = try { if (q.getString("m") == "play" && who != null) leash(who); JSONObject().put("ok", answer(q, s) ?: JSONObject.NULL) } catch (e: Throwable) { val c = generateSequence(e) { it.cause }.last(); JSONObject().put("error", c.message ?: c.javaClass.simpleName) }
+    fun call(q: JSONObject, s: Surface?, who: IBinder? = null): JSONObject = try { if (q.getString("m") in LEASHED && who != null) leash(who); JSONObject().put("ok", answer(q, s) ?: JSONObject.NULL) } catch (e: Throwable) { val c = generateSequence(e) { it.cause }.last(); JSONObject().put("error", c.message ?: c.javaClass.simpleName) }
     private val leashed = java.util.Collections.newSetFromMap(java.util.WeakHashMap<IBinder, Boolean>())
-    /** If the app that started a macro dies, its macros stop. */
-    private fun leash(b: IBinder) { if (leashed.add(b)) b.linkToDeath({ leashed.remove(b); jobs.values.toList().forEach { it.off = true; it.interrupt(); jobs.remove(it.id) } }, 0) }
+    private val LEASHED = setOf("play", "ui", "mirror")
+    /** If the app that started a macro dies, its macros stop. The same goes for what Atla sees. */
+    private fun leash(b: IBinder) { if (leashed.add(b)) b.linkToDeath({ leashed.remove(b); blind(); jobs.values.toList().forEach { it.off = true; it.interrupt(); jobs.remove(it.id) } }, 0) }
     private var held = 0L
     private fun answer(q: JSONObject, s: Surface?): Any? = when (val m = q.getString("m")) {
         "ping" -> "Crew"
@@ -116,6 +118,12 @@ object Crew {
         "place" -> { run("cmd", "activity", "task", "resize", "${q.getInt("task")}", "${q.getInt("l")}", "${q.getInt("t")}", "${q.getInt("r")}", "${q.getInt("b")}"); null }
         "end" -> { val am = Class.forName("android.app.ActivityTaskManager").getDeclaredMethod("getService").invoke(null)!!; am.javaClass.getMethod("removeTask", Int::class.java).invoke(am, q.getInt("task")); null }
         // Android's own switches
+        // What Atla sees: the screen as moving pictures into its own window, and the names of what can be pressed. Protected windows stay black.
+        "mirror" -> { val w = q.getInt("w"); val h = q.getInt("h"); require(w in 100..2600 && h in 100..2600 && s != null) { "That size does not work" }; mirror?.release(); mirror = dm.createVirtualDisplay("Atla", w, h, 160, s, 1 or 16) ?: error("Android refused the picture of the screen"); null }
+        "ui" -> { val (w, h) = size(0); val u = eyes(); if (Build.VERSION.SDK_INT >= 34) u.clearCache(); Tree.read(u.windows, u.rootInActiveWindow, w, h, "com.expstudio.atlarilic.fathom") }
+        "ui.type" -> { val (w, h) = size(0); val x = q.getDouble("x"); Tree.type(eyes().rootInActiveWindow, if (x < 0) -1 else (x * w).toInt(), (q.getDouble("y") * h).toInt(), q.getString("text").take(8000), q.optBoolean("add")) }
+        "ui.enter" -> Tree.enter(eyes().rootInActiveWindow)
+        "ui.close" -> { blind(); null }
         "setting" -> { val n = space(q); val k = word(q, "key"); if (q.isNull("value")) run("cmd", "settings", "delete", n, k) else run("cmd", "settings", "put", n, k, q.getString("value")); null }
         "settings" -> run("cmd", "settings", "list", space(q))
         "flag" -> { val n = word(q, "space"); val k = word(q, "key"); if (q.isNull("value")) run("cmd", "device_config", "delete", n, k) else run("cmd", "device_config", "put", n, k, q.getString("value")); null }
@@ -160,6 +168,17 @@ object Crew {
             val b = f("baseActivity") as? android.content.ComponentName ?: return@mapNotNull null; val w = runCatching { f("configuration")!!.let { it.javaClass.getField("windowConfiguration").get(it)!! } }.getOrNull()
             Task(f("taskId") as Int, f("displayId") as Int, b.flattenToShortString(), f("isVisible") as? Boolean ?: false, w?.let { runCatching { it.javaClass.getMethod("getWindowingMode").invoke(it) as Int }.getOrNull() } ?: 0, w?.let { runCatching { it.javaClass.getMethod("getBounds").invoke(it) as android.graphics.Rect }.getOrNull() }) }
     }
+
+    // --- Atla's eyes ---
+    private var mirror: VirtualDisplay? = null; private var ua: android.app.UiAutomation? = null
+    /** Android's own way to read the screen for tests, in a form that leaves the phone's accessibility services running. */
+    @Synchronized private fun eyes(): android.app.UiAutomation { ua?.let { return it }
+        val c = Class.forName("android.app.UiAutomationConnection").getDeclaredConstructor().apply { isAccessible = true }.newInstance(); val l = HandlerThread("eyes").apply { start() }.looper
+        val k = android.app.UiAutomation::class.java.declaredConstructors.first { it.parameterTypes.size == 2 && it.parameterTypes[0] == Looper::class.java }.apply { isAccessible = true }
+        val u = k.newInstance(l, c) as android.app.UiAutomation; android.app.UiAutomation::class.java.getDeclaredMethod("connect", Int::class.java).apply { isAccessible = true }.invoke(u, android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        u.serviceInfo = u.serviceInfo.apply { flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS }
+        ua = u; SystemClock.sleep(200); return u }
+    @Synchronized private fun blind() { mirror?.release(); mirror = null; ua?.let { u -> runCatching { android.app.UiAutomation::class.java.getDeclaredMethod("disconnect").apply { isAccessible = true }.invoke(u) } }; ua = null }
 
     // --- screens ---
     private val dm by lazy { DisplayManager::class.java.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }.newInstance(ctx) }
