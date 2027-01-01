@@ -40,7 +40,7 @@ def play():  # Each yield is one thing the AI does. It gets back what the phone 
     yield None, "All done, boss. Planner is closed again."
 def yes():
     shot("asks first"); w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm size").split(":")[-1]).groups()); d = int(re.findall(r"\d+", sh("wm density"))[-1]) / 160
-    sh(f"input tap {w * 3 // 4} {int(h - 136 * d)}")
+    sh(f"input tap {w * 3 // 4} {int(h - (84 if EYES else 136) * d)}")
 game = play(); next(game)
 class Ai(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -67,7 +67,7 @@ def press():
     sh("logcat -b crash -c; input keyevent HOME"); sh(f"pm grant {APP} android.permission.RECORD_AUDIO; for p in READ_CALENDAR WRITE_CALENDAR READ_CONTACTS POST_NOTIFICATIONS; do pm grant {A}planner android.permission.$p; pm grant {APP} android.permission.$p; done 2>/dev/null; am start -f 0x14008000 -n {APP}/.Main --es page atla"); wait("The AI behind Atla", 20); shot("settings")
     tap("The AI behind Atla"); tap("My server"); tap("Address of my server"); sh("input text http://10.0.2.2:8099/v1"); tap("Save"); time.sleep(1); tap("Model"); tap("pretend-2"); time.sleep(1); shot("ready"); wait("Ready.", 10)
 def task():
-    sh(f"am start -n {APP}/.Pop --es text 'Open Planner and write something'"); time.sleep(3); shot("pop-up"); w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm size").split(":")[-1]).groups()); b = find("Send") or (0, w * 87 // 100, h * 87 // 100); eyes(); sh(f"input tap {b[1]} {b[2]}")
+    sh(f"am start -n {APP}/.Pop --es text 'Open Planner and write something'"); time.sleep(6 if SEES else 12); shot("pop-up"); w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm size").split(":")[-1]).groups()); b = find("Send") or (0, w * 87 // 100, h * 87 // 100); eyes(); sh(f"input tap {b[1]} {b[2]}")
     end = time.time() + 110
     while time.time() < end and not done.is_set(): time.sleep(.5)
     time.sleep(2.5); shot("answer"); crash = sh("logcat -d -b crash"); check("com.expstudio" not in crash, crash[:2500])
