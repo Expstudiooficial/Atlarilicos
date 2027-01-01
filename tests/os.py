@@ -88,7 +88,7 @@ if find("You are not on Wi-Fi"): tap("Download now", True)
 for _ in range(40):
     if find("Uninstall", True): break
     time.sleep(3)
-need(sh("pm list packages dev.lucasnlm.antimine"), "an app from the big list installs"); shot("installed")
+need(sh("pm list packages dev.lucanlm.antimine"), "an app from the big list installs"); shot("installed")
 sh("am start -a android.intent.action.VIEW -d 'market://details?id=com.whatsapp' com.expstudio.atlarilic.reef"); time.sleep(8); shot("play-link"); need("com.aurora.store" in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "links to Google Play open in Aurora Store")
 # Google's services: there, running, and accepted by apps. Their own page says so.
 need("com.google.android.gms" in sh("pm list packages -s") and "com.android.vending" in sh("pm list packages -s"), "Google services are part of the system")

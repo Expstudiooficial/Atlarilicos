@@ -98,7 +98,7 @@ Control, "Move to another phone" makes one file with your contacts, messages, ca
 
 ## Getting apps, and Google Play
 
-Open **Atlarium** on the home screen. It has more than 6,000 free apps from F-Droid and IzzyOnDroid. Search or pick a kind, tap *Install*, done. Each app is checked against its maker's or its shop's key, and updates come by themselves on Wi-Fi. APK files install too.
+Open **Atlarium** on the home screen. It has more than 5,500 free apps from F-Droid and IzzyOnDroid. Search or pick a kind, tap *Install*, done. Each app is checked against its maker's or its shop's key, and updates come by themselves on Wi-Fi. APK files install too.
 
 Google does not let projects like this one ship its Play Store. If an app is not in Atlarium, one tap looks for it in Google Play through **Aurora Store**, without a Google account. Aurora Store is made by others, and Google sees what you get with it.
 
