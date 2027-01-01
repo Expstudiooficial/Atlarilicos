@@ -50,7 +50,7 @@ jobs:
           for i in $(seq 160); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; kill -0 $! || { cat "$RUNNER_TEMP/emu.log"; exit 1; }; sleep 3; done; adb shell getprop ro.atlarilic.version | grep . || { tail -40 "$RUNNER_TEMP/emu.log"; exit 1; }
       - name: Use it
         timeout-minutes: 25
-        env: { SPOILED: org.oxycblt.auxio, ALL: "${{ contains(github.event.head_commit.message, '[all apps]') }}", DESK: "${{ contains(github.event.head_commit.message, '[desk]') }}", WEB: "${{ contains(github.event.head_commit.message, '[web]') }}", DAILY: "${{ contains(github.event.head_commit.message, '[daily]') }}", SHORT: "${{ contains(github.event.head_commit.message, '[short]') }}", PROGS: "${{ contains(github.event.head_commit.message, '[programs]') }}" }
+        env: { SPOILED: org.oxycblt.auxio, ALL: "${{ contains(github.event.head_commit.message, '[all apps]') }}", DESK: "${{ contains(github.event.head_commit.message, '[desk]') }}", WEB: "${{ contains(github.event.head_commit.message, '[web]') }}", DAILY: "${{ contains(github.event.head_commit.message, '[daily]') }}", SHORT: "${{ contains(github.event.head_commit.message, '[short]') }}", ATLA: "${{ contains(github.event.head_commit.message, '[atla]') }}", PROGS: "${{ contains(github.event.head_commit.message, '[programs]') }}" }
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"; apps=(); [ "$ALL" != true ] || mapfile -t apps < <(awk -F'\t' '!/^#/ && $7 != "arm" && $2 != "org.oxycblt.auxio" { print $2 }' android/reef/src/main/assets/apps.tsv)
           # "[short]" in the message: one app instead of five, because downloads take most of the time.
@@ -61,8 +61,10 @@ jobs:
           if [ "$WEB" = true ]; then python3 tests/web.py out/pictures || bad=1; fi; if [ "$DAILY" = true ]; then python3 tests/daily.py out/pictures || bad=1; fi
           # "[programs]": Windows programs.
           if [ "$PROGS" = true ]; then x86_64-w64-mingw32-gcc -O2 -mwindows -o hello.exe tests/exe/hello.c -lwinmm; python3 tests/programs.py out/pictures hello.exe || bad=1; fi
-          if [ "$DESK$WEB$DAILY$PROGS" != falsefalsefalsefalse ]; then exit $bad; fi
-          python3 tests/os.py out/pictures "${apps[@]}"
+          # "[atla]": our AI helper, with a pretend AI.
+          if [ "$ATLA" = true ]; then python3 tests/atla.py out/pictures || bad=1; fi
+          if [ "$DESK$WEB$DAILY$PROGS$ATLA" != falsefalsefalsefalsefalse ]; then exit $bad; fi
+          python3 tests/os.py out/pictures "${apps[@]}"; python3 tests/atla.py out/pictures
       - name: Log
         if: failure()
         timeout-minutes: 3

@@ -36,7 +36,8 @@ jobs:
           (yes || true) | sdkmanager --install emulator platform-tools "$I" > /dev/null; echo no | avdmanager create avd -n t -k "$I" -d pixel_5 --force
           nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4 > emu.log 2>&1 &
           for i in $(seq 120); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 10; adb shell 'settings put global window_animation_scale 0; input keyevent 82'
-      - run: export PATH="$ANDROID_HOME/platform-tools:$PATH"; python3 tests/vm.py shots trial-x86_64.apk
+      - shell: bash
+        run: export PATH="$ANDROID_HOME/platform-tools:$PATH"; r=0; python3 tests/vm.py shots trial-x86_64.apk || r=1; python3 tests/atla.py shots eyes && exit $r
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "vm-${{ matrix.api }}", path: shots }
