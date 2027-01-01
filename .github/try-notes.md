@@ -1,10 +1,21 @@
-**Look at Atlarilic 1.5 on any phone with Android 8 or newer, or in an app such as Virtual Master.** Your own system stays as it is, and every app can be uninstalled again.
+<!-- Try Atlarilic 1.5 part 2 -->
+**Atlarilic 1.5 on any phone with Android 8 or newer, or in an app such as Virtual Master.** Your own system stays as it is, and every app can be uninstalled again.
 
-1. Download `Try-Atlarilic-1.5.0.apk` and open it. Allow the installation once.
+1. Download `Try-Atlarilic-1.5.1.apk` and open it. Allow the installation once.
 2. Tap *Install everything*. Android asks about each app.
 3. Tap *Make it the home screen*.
 
-Do you have Try Atlarilic 1.4.1? This one goes over it and your things stay.
+Do you have an older Try Atlarilic? This one goes over it and your things stay. Open it and tap *Install everything* again, so the apps inside are new too.
+
+### New in part 2: it takes over, if you let it
+Tap *Replace quick settings and more* in Try Atlarilic, then *Switch on everything*. Android asks for each one, and each can be taken back on the same page.
+- **Quick settings**: pull down from the top right and the water panel opens, in every app. The left side still has Android's own, or choose the whole width in Control under *Water panel*. A button in the panel opens Android's own too
+- **Messages** from your apps show in the panel. Tap one to open it, clear one or all. They stay on the phone, and none are shown while it is locked
+- **Wallpaper and lock screen**: moving water behind the clock
+- **Browser, phone calls and text messages**: Aluminium, Calls and Texts can be the ones Android uses. Calls and Texts are new in this app
+- **Home screen**, gestures, brightness and quiet, as before
+
+For the panel Android wants an accessibility service. Ours cannot read your screen: that right is left out of the app, and Android shows it on the page where you switch it on. While the phone is locked, the lock screen and its quick settings stay Android's. Camera and Files are offered where Android lets you choose.
 
 ### More works on your own Android
 Tap *Brightness, gestures and more* in Try Atlarilic, or *Make everything work here* in Control, and switch on what you like:

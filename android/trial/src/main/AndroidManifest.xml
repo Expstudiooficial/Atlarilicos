@@ -4,7 +4,7 @@
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent>
         <package android:name="com.expstudio.atlarilic.shore"/><package android:name="com.expstudio.atlarilic.harbor"/><package android:name="com.expstudio.atlarilic.reef"/><package android:name="com.expstudio.atlarilic.tide"/>
         <package android:name="com.expstudio.atlarilic.aluminium"/><package android:name="com.expstudio.atlarilic.fathom"/><package android:name="com.expstudio.atlarilic.beacon"/><package android:name="com.expstudio.atlarilic.planner"/>
-        <package android:name="com.expstudio.atlarilic.people"/><package android:name="com.expstudio.atlarilic.shutter"/>
+        <package android:name="com.expstudio.atlarilic.people"/><package android:name="com.expstudio.atlarilic.shutter"/><package android:name="com.expstudio.atlarilic.calls"/><package android:name="com.expstudio.atlarilic.texts"/>
     </queries>
     <application android:label="Try Atlarilic" android:icon="@mipmap/icon_shore" android:theme="@style/Screen" android:enableOnBackInvokedCallback="true" android:allowBackup="false">
         <activity android:name=".Main" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>

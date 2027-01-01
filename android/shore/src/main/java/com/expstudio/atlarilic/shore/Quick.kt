@@ -98,7 +98,7 @@ object Rest {
 /** The water panel: brightness, volume, music and the switches, as drops and glasses. It opens over every app. */
 class Flow(c: Context, private val close: () -> Unit) : FrameLayout(c) {
     private var l = Pearl.look; private var card = LinearLayout(c); private val tiles = ArrayList<Pair<Quick.T, Vessel>>(); private var song: LinearLayout? = null
-    private val poll = object : Runnable { override fun run() { tiles.forEach { (t, v) -> t.on(context)?.let { if (v.on != it) v.on = it } }; music(); postDelayed(this, 900) } }
+    private val poll = object : Runnable { override fun run() { tiles.forEach { (t, v) -> t.on(context)?.let { if (v.on != it) v.on = it } }; music(); mail(); postDelayed(this, 900) } }
     init { build(c, true) }
     private fun build(c: Context, first: Boolean) {
         setBackgroundColor(if (l.dark) 0x66000C18 else 0x40104A78); setOnClickListener { leave() }; isFocusable = true; isFocusableInTouchMode = true; contentDescription = "Water panel"
@@ -118,6 +118,8 @@ class Flow(c: Context, private val close: () -> Unit) : FrameLayout(c) {
             row!!.addView(LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(v, dp(62), dp(62)); addView(c.label(Quick.name(t.key), 11.5f, l.ink).apply { gravity = Gravity.CENTER; maxLines = 1; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; setPadding(0, dp(3), 0, 0) }) }, LinearLayout.LayoutParams(0, -2, 1f))
         }
         val rest = (cols - shown.size % cols) % cols; if (rest > 0) row?.addView(Space(c), LinearLayout.LayoutParams(0, 1, rest.toFloat()))
+        mail = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }; card.addView(mail, LinearLayout.LayoutParams(-1, -2)); mail()
+        if (Hands.now != null && P.s("flow_pull") != "none") card.addView(c.label("Android's own panel", 13.5f, l.muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, 0); setOnClickListener { leave(); Native.ui.postDelayed({ Hands.now?.performGlobalAction(5) }, 220) } })
         val sv = ScrollView(c).apply { isVerticalScrollBarEnabled = false; addView(card); setOnClickListener { leave() } }
         addView(sv, LayoutParams(minOf(c.resources.displayMetrics.widthPixels - dp(16), dp(460)), -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
         setOnApplyWindowInsetsListener { _, i -> @Suppress("DEPRECATION") setPadding(0, i.systemWindowInsetTop, 0, i.systemWindowInsetBottom); i }
@@ -125,8 +127,22 @@ class Flow(c: Context, private val close: () -> Unit) : FrameLayout(c) {
     }
     private fun dp(v: Number) = context.dp(v)
     /** Light became dark or the other way round: the whole panel in the new colours. */
-    private fun again() { l = Pearl.look; removeAllViews(); tiles.clear(); shownSong = "-"; card = LinearLayout(context); build(context, false); requestApplyInsets() }
-    private var shownSong = "-"
+    private fun again() { l = Pearl.look; removeAllViews(); tiles.clear(); shownSong = "-"; shownMail = "-"; card = LinearLayout(context); build(context, false); requestApplyInsets() }
+    private var shownSong = "-"; private var shownMail = "-"; private var mail: LinearLayout? = null
+    /** The newest messages. Nothing shows while the phone is locked. */
+    private fun mail() {
+        val b = mail ?: return; val from = Badges.now; val all = if (from == null || !P.b("flow_notes") || context.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) emptyList() else from.notes()
+        val id = all.joinToString { it.id }; if (id == shownMail) return; shownMail = id; b.removeAllViews(); if (from == null || all.isEmpty()) return
+        b.addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(14), dp(6), 0); addView(context.label("Messages", 15f, l.ink, true), LinearLayout.LayoutParams(0, -2, 1f)); addView(context.label("Clear all", 14f, l.accent, true).apply { setPadding(dp(10), dp(6), dp(4), dp(6)); setOnClickListener { from.clear() } }) })
+        for (n in all.take(12)) b.addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL; background = context.pearl(Pearl.alpha(l.raised, .85f), 22); setPadding(dp(12), dp(9), dp(4), dp(9))
+            addView(ImageView(context).apply { runCatching { setImageDrawable(context.packageManager.getApplicationIcon(n.pkg)) } }, dp(32), dp(32))
+            addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(6), 0); addView(context.label(n.title, 14.5f, l.ink, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); if (n.text.isNotEmpty()) addView(context.label(n.text, 13.5f, l.muted).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(context.iconButton(R.drawable.ic_close, "Clear ${n.title}") { from.gone(n.key) }, dp(40), dp(40))
+            setOnClickListener { val o = if (Build.VERSION.SDK_INT >= 34) android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
+                runCatching { n.go?.send(context, 0, null, null, null, null, o) }; if (n.goes) from.gone(n.key); leave() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+    }
     /** What plays now, and its buttons. */
     private fun music() {
         val b = song ?: return

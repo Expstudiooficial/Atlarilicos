@@ -157,6 +157,8 @@ shore	Multitasking	panel_apps	pick	recent	recent|often|dock	Apps in the panel
 shore	Water panel	flow	bool	true		Button for the water panel in the side panel
 shore	Water panel	flow_cols	int	4	3..6	Buttons in a row
 shore	Water panel	flow_media	bool	true		Music in the panel
+shore	Water panel	flow_pull	pick	none	none|right|all	Pull down from the top opens the water panel
+shore	Water panel	flow_notes	bool	true		Messages in the water panel
 shore	Water panel	flow_torch	bool	true		Slider for the flashlight
 shore	Water panel	sleep_min	int	30	5..180	Minutes until the sleep timer fades the sound
 shore	Water panel	flow_tiles	act			Buttons in the water panel

@@ -4,7 +4,7 @@ Installs them like a person would, makes ours the home screen and opens every ap
 import pathlib, sys
 APK = sys.argv.pop(2)
 exec(pathlib.Path(__file__).with_name("web.py").read_text().split("alive = ")[0])  # The same helpers.
-A = "com.expstudio.atlarilic."; ids = "shore reef harbor aluminium tide planner people shutter fathom beacon".split()
+A = "com.expstudio.atlarilic."; ids = "shore reef harbor aluminium tide planner people shutter fathom beacon calls texts".split()
 def has(i): return sh(f"pm path {A}{i}").startswith("package:")
 def any_of(*t):
     s = screen(); return next((x for w in t for x in s if x[0].upper() == w), None)
@@ -51,5 +51,14 @@ def here():
     tap("Turning", scroll=False); time.sleep(1); sh("input keyevent BACK")
     sh(f"settings put secure enabled_accessibility_services {A}shore/{A}shore.Hands; settings put secure accessibility_enabled 1"); time.sleep(4); shot("side handle"); check("Atlarilic" in sh("dumpsys accessibility") or "Hands" in sh("dumpsys accessibility"), "gestures did not start")
     check("com.expstudio" not in sh("logcat -d -b crash"), sh("logcat -d -b crash")[:1500])
+# Pulling down at the top right opens our panel with the messages in it, in any app. uiautomator would switch the service off, so the window list answers.
+def pull():
+    sh(f"am force-stop {A}shore; cmd notification allow_listener {A}shore/{A}shore.Badges; settings put secure enabled_accessibility_services {A}shore/{A}shore.Hands; settings put secure accessibility_enabled 1"); time.sleep(3)
+    sh(f"am start -f 0x14008000 -n {A}shore/.Helm --es page allow"); wait("Quick settings", 10); shot("take over"); tap("Quick settings"); time.sleep(1)
+    sh(f"settings put secure enabled_accessibility_services ''; settings put secure enabled_accessibility_services {A}shore/{A}shore.Hands; settings put secure accessibility_enabled 1; cmd notification post -t Grandma one 'Dinner at seven?'; am start -a android.settings.SETTINGS -p com.android.settings"); time.sleep(6)
+    w = int(re.search(r"(\d+)x", sh("wm size").split(":")[-1])[1]); sh(f"input swipe {w * 3 // 4} 8 {w * 3 // 4} 700 250"); time.sleep(3); shot("pulled down"); got = sh("dumpsys window windows")
+    check("Pull for the water panel" in got, "no strip at the top"); check(re.search(r"Window #\d+ Window\{\S+ \S+ Water panel\}", got), "the panel did not open"); sh("input keyevent BACK"); time.sleep(1); sh(f"input swipe {w // 5} 8 {w // 5} 900 250"); time.sleep(2); shot("Android's own on the left"); sh("input keyevent BACK")
+    check("com.expstudio" not in sh("logcat -d -b crash"), sh("logcat -d -b crash")[:1500])
 step("brightness and the rest on any Android", here)
+step("the panel in place of quick settings", pull)
 raise SystemExit(f"{len(bad)} things are wrong: {', '.join(bad)}" if bad else 0)

@@ -15,6 +15,6 @@ for abi in "${@:-arm64-v8a x86_64}"; do for abi in $abi; do
   (cd android; ${GRADLE:-gradle} $(printf ':%s:assembleRelease ' $apps) -Pabis="$abi" --console=plain -q)
   mkdir -p out/apks; for a in $apps; do cp "android/$a/build/outputs/apk/release/$a-release.apk" "out/apks/$a-$abi.apk"; done
   # The app for trying Atlarilic on any Android carries the others inside. It is not part of the system.
-  I=android/trial/src/main/assets/apps; mkdir -p $I; for a in shore reef harbor aluminium tide planner people shutter fathom beacon; do cp "out/apks/$a-$abi.apk" "$I/$a.apk"; done
+  I=android/trial/src/main/assets/apps; mkdir -p $I; for a in shore reef harbor aluminium tide planner people shutter fathom beacon calls texts; do cp "out/apks/$a-$abi.apk" "$I/$a.apk"; done
   (cd android; ${GRADLE:-gradle} :trial:assembleRelease -Pabis="$abi" --console=plain -q); cp android/trial/build/outputs/apk/release/trial-release.apk "out/apks/trial-$abi.apk"
 done; done

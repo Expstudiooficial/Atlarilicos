@@ -12,6 +12,8 @@ import kotlin.math.sin
 class Wall(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); private val path = Path()
     private var photo: Bitmap? = null
+    /** As the wallpaper of the phone there is no window with focus, and "system" would mean itself. */
+    var paper = false; val moves get() = !Water.slow && !Water.still && P.i("wall_speed") > 0 && Pearl.look.motion > 0
     var shift = 0f; set(v) { field = v; if (P.b("wall_move")) invalidate() }
     private val start = System.nanoTime(); private val drops = Drops(6, 2.6f); private var sea: Any? = null; private var rain = 0L; private var gust = Tilt.gust
     /** Only named where the version is checked: older Androids do not know this class. */
@@ -21,7 +23,7 @@ class Wall(c: Context) : View(c) {
     /** The water wallpaper. True when it was drawn, so that older Androids get the tide instead. */
     private fun water(c: Canvas, w: Float, h: Float, a: Int, b: Int, t: Float): Boolean {
         if (android.os.Build.VERSION.SDK_INT < 33 || !c.isHardwareAccelerated || Water.soft) return false; val s = lens(); val l = Pearl.look
-        val now = android.os.SystemClock.uptimeMillis(); if (P.b("wall_rain") && hasWindowFocus() && now > rain) { rain = now + 250 + (Math.random() * 900).toLong(); drops.hit((Math.random() * w).toFloat(), (Math.random() * h).toFloat(), .3f + Math.random().toFloat() * .4f) }
+        val now = android.os.SystemClock.uptimeMillis(); if (P.b("wall_rain") && (paper || hasWindowFocus()) && now > rain) { rain = now + 250 + (Math.random() * 900).toLong(); drops.hit((Math.random() * w).toFloat(), (Math.random() * h).toFloat(), .3f + Math.random().toFloat() * .4f) }
         if (gust != Tilt.gust) { gust = Tilt.gust; repeat(2) { drops.hit((Math.random() * w).toFloat(), (Math.random() * h).toFloat(), 1.2f) } }
         val live = drops.step(); val (p1, p2) = if (l.dark) Water.mix(a, 0xFF06182A.toInt(), .88f) to Water.mix(b, 0xFF020C16.toInt(), .86f) else a to b
         fun col(n: String, k: Int) = s.setFloatUniform(n, Color.red(k) / 255f, Color.green(k) / 255f, Color.blue(k) / 255f, 1f)
@@ -37,7 +39,7 @@ class Wall(c: Context) : View(c) {
     }
     private fun hue(c: Int, by: Float): Int { val h = FloatArray(3); Color.colorToHSV(c, h); h[0] = (h[0] + by + 360) % 360; return Color.HSVToColor(h) }
     override fun onDraw(c: Canvas) {
-        val l = Pearl.look; val (w, h) = width.toFloat() to height.toFloat(); var kind = P.s("wall")
+        val l = Pearl.look; val (w, h) = width.toFloat() to height.toFloat(); var kind = P.s("wall"); if (paper && kind == "system") kind = "water"
         val day = if (P.b("wall_daily")) LocalDate.now().dayOfYear * 47f else 0f
         val a = hue(Color.parseColor(P.s("wall_color")), day); val b = hue(Color.parseColor(P.s("wall_color2")), day)
         val dx = if (P.b("wall_move")) -shift * w * 0.08f else 0f
@@ -69,4 +71,24 @@ class Wall(c: Context) : View(c) {
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) invalidate() }
     /** Whether text on the wallpaper should be dark. */
     fun light(): Boolean = when (P.s("wall")) { "pearl" -> !Pearl.look.dark; "water" -> !(Pearl.look.dark && android.os.Build.VERSION.SDK_INT >= 33 && !Water.soft); "solid", "gradient", "tide" -> Color.luminance(Color.parseColor(P.s("wall_color"))) > .4f && P.i("wall_dim") < 35; else -> false }
+}
+
+/** The same water as the wallpaper of any Android, also behind its lock screen. */
+class Paper : android.service.wallpaper.WallpaperService() {
+    override fun onCreateEngine(): Engine { P.init(this); Theme.apply(this); Water.look(this); return Sea() }
+    inner class Sea : Engine() {
+        private val wall = Wall(this@Paper).apply { paper = true; reload() }; private val tick = Runnable { draw() }; private var busy = 0L
+        private fun draw() {
+            Native.ui.removeCallbacks(tick); if (!isVisible) return; val h = surfaceHolder
+            val c = runCatching { h.lockHardwareCanvas() }.getOrNull() ?: return
+            try { if (wall.width != c.width || wall.height != c.height) wall.layout(0, 0, c.width, c.height); wall.draw(c) } finally { runCatching { h.unlockCanvasAndPost(c) } }
+            // Calm water moves about twelve times a second, and faster for a moment after a touch.
+            val quick = android.os.SystemClock.uptimeMillis() < busy; if (quick || wall.moves) Native.ui.postDelayed(tick, if (quick) 24 else 80)
+        }
+        override fun onCreate(h: android.view.SurfaceHolder) { super.onCreate(h); setTouchEventsEnabled(true) }
+        override fun onVisibilityChanged(v: Boolean) { if (v) { Theme.apply(this@Paper); Water.look(this@Paper); Tilt.start(this@Paper); wall.reload(); draw() } else { Tilt.stop(this@Paper); Native.ui.removeCallbacks(tick) } }
+        override fun onSurfaceRedrawNeeded(h: android.view.SurfaceHolder) = draw()
+        override fun onTouchEvent(e: android.view.MotionEvent) { if (e.actionMasked == 0) { wall.touch(e.x, e.y, 1f); busy = android.os.SystemClock.uptimeMillis() + 2500; draw() } }
+        override fun onDestroy() { super.onDestroy(); Native.ui.removeCallbacks(tick) }
+    }
 }

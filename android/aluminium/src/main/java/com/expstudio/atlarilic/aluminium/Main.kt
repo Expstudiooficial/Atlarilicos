@@ -48,11 +48,13 @@ open class Main : Activity() {
         stage = LinearLayout(this); under = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; setContentView(root)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { back() }
         if (keeps && P.b("restore") && b?.getBoolean("fresh") != true) load()
-        if (!take(intent) && tabs.isEmpty()) add(Tab(this), true)
+        if (!take(intent) && tabs.isEmpty()) add(Tab(this), true); main(intent)
         if (now == null) now = tabs.lastOrNull(); build()
         if (keeps) { Fresh.plan(this); Shield.apply { if (P.b("lists_auto")) Lists.plan(this@Main) } }
     }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); take(i) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); take(i); main(i) }
+    /** Control sends people here to make this the browser. */
+    private fun main(i: Intent) { if (i.getBooleanExtra("main", false) && !isMain()) { i.removeExtra("main"); window.decorView.postDelayed({ if (!isDestroyed) act("b_main") }, 400) } }
     /** What another app wants opened. Only web addresses and words are taken. */
     open fun take(i: Intent?): Boolean {
         val u = when (i?.action) { Intent.ACTION_VIEW -> i.dataString?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }; Intent.ACTION_WEB_SEARCH -> i.getStringExtra(SearchManager.QUERY)?.let(::meant)

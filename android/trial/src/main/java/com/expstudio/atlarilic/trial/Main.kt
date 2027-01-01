@@ -10,7 +10,7 @@ class Main : Screen() {
     private class Part(val id: String, val name: String, val what: String) { val pkg = "com.expstudio.atlarilic.$id"; var says = "" }
     private companion object {
         val parts = listOf(Part("shore", "Home and Control", "The home screen and the settings"), Part("reef", "Antivirus and Store", "Checks apps and gets new ones"), Part("harbor", "Files", "Works like the explorer on a computer"),
-            Part("aluminium", "Aluminium", "The browser"), Part("tide", "Cleaner", "Makes room"), Part("planner", "Planner", "Dates and to-dos"), Part("people", "People", "Contacts"), Part("shutter", "Camera", "Photos and level video"),
+            Part("aluminium", "Aluminium", "The browser"), Part("tide", "Cleaner", "Makes room"), Part("planner", "Planner", "Dates and to-dos"), Part("people", "People", "Contacts"), Part("shutter", "Camera", "Photos and level video"), Part("calls", "Calls", "The phone app"), Part("texts", "Texts", "Messages"),
             Part("fathom", "AI Chat", "Runs AI on the phone itself"), Part("beacon", "Server", "Puts websites online"))
         var busy = false
     }
@@ -21,7 +21,7 @@ class Main : Screen() {
         if (left.isNotEmpty()) button(if (busy) "Installing..." else if (left.size == parts.size) "Install everything" else "Install the other ${left.size}", icon = R.drawable.ic_download) { if (!busy) start(left) }
         if (have(parts[0])) {
             if (!isHome()) button("Make it the home screen", icon = R.drawable.ic_check) { home("home") }
-            button("Brightness, gestures and more", false, R.drawable.ic_sliders) { home("allow") }
+            button("Replace quick settings and more", isHome(), R.drawable.ic_drop) { home("allow") }; text("One page for everything Atlarilic can stand in for: quick settings, messages, wallpaper, browser, calls and texts. Android asks you each time, and each one can be taken back.")
             if (isHome()) button("Back to my old home screen", false) { runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }.onFailure { note("Uninstall Home and Control, and the old one is back") } }
         }
         if (have(parts[0])) button("Open Home", false) { packageManager.getLaunchIntentForPackage(parts[0].pkg)?.let { startActivity(it) } ?: startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(parts[0].pkg)) }

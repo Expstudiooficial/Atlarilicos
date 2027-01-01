@@ -43,21 +43,30 @@ class Theme : ContentProvider() {
     }
 }
 
-/** Notification counts for badges. Counts only: no text is read or kept. */
+/** Counts for the badges, and the messages the water panel shows. They stay in memory and go nowhere. */
 class Badges : NotificationListenerService() {
-    override fun onListenerConnected() = tally()
+    /** One message as the panel shows it. */
+    class Note(val key: String, val pkg: String, val title: String, val text: String, val go: android.app.PendingIntent?, val goes: Boolean, val clears: Boolean) { val id get() = key + title + text }
+    /** What is there now, the newest first. Messages that stay on by themselves, such as music, are left to Android. */
+    fun notes(): List<Note> = runCatching { activeNotifications.filter { it.isClearable && it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 }.sortedByDescending { it.postTime }.map { s -> val e = s.notification.extras
+        Note(s.key, s.packageName, e.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty(), (e.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(android.app.Notification.EXTRA_TEXT))?.toString().orEmpty(), s.notification.contentIntent, s.notification.flags and android.app.Notification.FLAG_AUTO_CANCEL != 0, s.isClearable) }.filter { it.title.isNotEmpty() || it.text.isNotEmpty() } }.getOrDefault(emptyList())
+    fun gone(key: String) { runCatching { cancelNotification(key) } }
+    fun clear() { runCatching { cancelAllNotifications() } }
+    override fun onListenerConnected() { now = this; tally() }
+    override fun onListenerDisconnected() { now = null }
     override fun onNotificationPosted(n: StatusBarNotification?) = tally()
     override fun onNotificationRemoved(n: StatusBarNotification?) = tally()
     private fun tally() { val m = runCatching { activeNotifications.filter { it.isClearable && it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 }.groupingBy { it.packageName }.eachCount() }.getOrDefault(emptyMap()); Native.ui.post { if (m != Apps.badges) { Apps.badges = m; Home.shown?.window?.decorView?.let { inv(it) } } } }
     private fun inv(v: View) { v.invalidate(); if (v is ViewGroup) for (i in 0 until v.childCount) inv(v.getChildAt(i)) }
+    companion object { var now: Badges? = null; private set }
 }
 
 /** System actions, and the side panel that opens apps in floating windows from anywhere. */
 class Hands : AccessibilityService() {
     private var handle: View? = null; private var open: View? = null; private val wm by lazy { getSystemService(WindowManager::class.java) }
     val mouse by lazy { Mouse(this) }
-    override fun onServiceConnected() { now = this; P.init(this); Theme.apply(this); Apps.load(this); panel(); film(); mouse.listen(); PcMode.mend(); PcMode.listen(applicationContext); registerReceiver(power, IntentFilter(Intent.ACTION_POWER_CONNECTED).apply { addAction(Intent.ACTION_BATTERY_CHANGED) }) }
-    override fun onUnbind(i: Intent?): Boolean { now = null; runCatching { unregisterReceiver(power) }; stay(false); film?.let { runCatching { wm.removeView(it) } }; film = null; flow?.let { runCatching { wm.removeView(it) } }; flow = null; runCatching { mouse.stop() }; Arrow.hide(); shut(); handle?.let { wm.removeView(it) }; handle = null; return false }
+    override fun onServiceConnected() { now = this; P.init(this); Theme.apply(this); Apps.load(this); panel(); film(); pull(); registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) }); mouse.listen(); PcMode.mend(); PcMode.listen(applicationContext); registerReceiver(power, IntentFilter(Intent.ACTION_POWER_CONNECTED).apply { addAction(Intent.ACTION_BATTERY_CHANGED) }) }
+    override fun onUnbind(i: Intent?): Boolean { now = null; runCatching { unregisterReceiver(power) }; runCatching { unregisterReceiver(lock) }; top?.let { runCatching { wm.removeView(it) } }; top = null; stay(false); film?.let { runCatching { wm.removeView(it) } }; film = null; flow?.let { runCatching { wm.removeView(it) } }; flow = null; runCatching { mouse.stop() }; Arrow.hide(); shut(); handle?.let { wm.removeView(it) }; handle = null; return false }
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
     override fun onInterrupt() {}
     private fun shut() { open?.let { runCatching { wm.removeView(it) } }; open = null }
@@ -68,6 +77,21 @@ class Hands : AccessibilityService() {
         shut(); if (flow != null) return; val v = Flow(this) { flow?.let { runCatching { wm.removeView(it) } }; flow = null }
         val p = lp(-1, -1, Gravity.TOP, 0, if (android.os.Build.VERSION.SDK_INT >= 31) WindowManager.LayoutParams.FLAG_BLUR_BEHIND else 0).apply { flags = flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv(); if (android.os.Build.VERSION.SDK_INT >= 31) blurBehindRadius = dp(22); title = "Water panel" }
         if (runCatching { wm.addView(v, p) }.isSuccess) flow = v
+    }
+    private var top: View? = null
+    private val lock = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (i.action == Intent.ACTION_SCREEN_OFF) { flow?.let { runCatching { wm.removeView(it) } }; flow = null }; pull() } }
+    override fun onConfigurationChanged(n: android.content.res.Configuration) { super.onConfigurationChanged(n); pull() }
+    /** A clear strip over the status bar: pulling it down opens the water panel in place of Android's. It is away while the phone is locked and while an app fills the screen. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility", "InternalInsetResource", "DiscouragedApi")
+    fun pull() {
+        top?.let { runCatching { wm.removeView(it) } }; top = null; val how = P.s("flow_pull")
+        if (how == "none" || getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked || getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) return
+        val bar = resources.getIdentifier("status_bar_height", "dimen", "android").let { if (it > 0) resources.getDimensionPixelSize(it) else dp(24) }; val m = android.graphics.Point().also { @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(it) }
+        val p = lp(if (how == "all") m.x else m.x / 2, maxOf(bar, dp(20)), Gravity.TOP or Gravity.RIGHT, 0, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN).apply { title = "Pull for the water panel"; if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; if (android.os.Build.VERSION.SDK_INT >= 30) fitInsetsTypes = 0 }
+        val v = View(this); v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; var y = 0f; var done = false
+        v.setOnTouchListener { _, e -> when (e.actionMasked) { 0 -> { y = e.rawY; done = false }; 2 -> if (!done && e.rawY - y > dp(12)) { done = true; flow() } }; true }
+        if (android.os.Build.VERSION.SDK_INT >= 30) v.setOnApplyWindowInsetsListener { _, i -> val away = !i.isVisible(WindowInsets.Type.statusBars()); val f = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; if (away != (p.flags and f != 0)) { p.flags = p.flags xor f; v.post { if (top === v) runCatching { wm.updateViewLayout(v, p) } } }; i }
+        if (runCatching { wm.addView(v, p) }.isSuccess) top = v
     }
     /** A window of one dot that keeps the screen on. */
     fun stay(on: Boolean) { lamp?.let { runCatching { wm.removeView(it) } }; lamp = null; if (on) { val v = View(this); if (runCatching { wm.addView(v, lp(1, 1, Gravity.TOP or Gravity.LEFT, 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) }.isSuccess) lamp = v } }

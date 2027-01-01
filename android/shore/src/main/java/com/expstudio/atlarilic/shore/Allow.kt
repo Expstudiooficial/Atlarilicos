@@ -52,15 +52,35 @@ object Allow {
     fun answered(a: Activity, ok: Boolean) { if (!ok && !isHome(a) && System.currentTimeMillis() - asked < 900) list(a) }
     private fun list(a: Activity) { say(a, "Choose Home here"); if (!go(a, Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS), Intent.createChooser(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), "Home screen"))) say(a, "Press the home button and choose Home") }
 
-    private class One(val name: String, val why: String, val icon: Int, val on: Boolean, val ask: (Activity) -> Unit)
+    private class One(val name: String, val why: String, val icon: Int, val on: Boolean, val undo: String = Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, val ask: (Activity) -> Unit)
+    private fun has(c: Context, id: String) = runCatching { c.packageManager.getPackageInfo("com.expstudio.atlarilic.$id", 0) }.isSuccess
+    private fun handles(c: Context, id: String, i: Intent) = c.packageManager.resolveActivity(i, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == "com.expstudio.atlarilic.$id"
+    /** Only an app itself may ask to be the one for calls, messages or links. So it opens, and asks. */
+    private fun send(a: Activity, id: String) { if (!go(a, (a.packageManager.getLaunchIntentForPackage("com.expstudio.atlarilic.$id") ?: return say(a, "That app is missing")).putExtra("main", true))) go(a, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) }
+    /** What of this phone Atlarilic can stand in for. */
+    private fun parts(c: Context): List<One> = listOfNotNull(
+        One("Home screen", "Press the home button and Atlarilic is there", R.drawable.ic_grid, isHome(c), Settings.ACTION_HOME_SETTINGS, ::home),
+        One("Quick settings", "Pull down from the top right and the water panel opens", R.drawable.ic_drop, Hands.now != null && P.s("flow_pull") != "none", "pull") { if (P.s("flow_pull") == "none") P.set("flow_pull", "right"); Hands.now?.pull() ?: askHands(it) },
+        One("Messages in the panel", "Shows what your apps tell you, what plays, and dots on apps with news. Nothing leaves the phone", R.drawable.ic_bell, badges(c), Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) { say(it, "Find Notification badges here and switch it on"); go(it, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
+        One("Wallpaper and lock screen", "Real moving water behind the clock", R.drawable.ic_image, android.app.WallpaperManager.getInstance(c).wallpaperInfo?.packageName == c.packageName, Intent.ACTION_SET_WALLPAPER) { a -> go(a, Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, android.content.ComponentName(a, Paper::class.java)), Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)).let { if (!it) say(a, "This phone has no moving wallpapers") } },
+        if (has(c, "aluminium")) One("Browser", "Links open in Aluminium", R.drawable.ic_globe, handles(c, "aluminium", Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE))) { send(it, "aluminium") } else null,
+        if (has(c, "calls") && c.packageManager.hasSystemFeature("android.hardware.telephony")) One("Phone calls", "Calls rings, dials and blocks numbers", R.drawable.ic_phone, c.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage == ME.replace("shore", "calls")) { if (Build.VERSION.SDK_INT >= 29) send(it, "calls") else go(it, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) } else null,
+        if (has(c, "texts") && c.packageManager.hasSystemFeature("android.hardware.telephony")) One("Text messages", "Texts gets and sends them. Your old ones are there too", R.drawable.ic_chat, android.provider.Telephony.Sms.getDefaultSmsPackage(c) == ME.replace("shore", "texts")) { if (Build.VERSION.SDK_INT >= 29) send(it, "texts") else go(it, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) } else null)
     private fun all(c: Context) = listOf(
-        One("Home screen", "Press the home button and Atlarilic is there", R.drawable.ic_grid, isHome(c), ::home),
-        One("Gestures and side panel", "Also warm light, extra dim, stay awake, screenshots and the water panel over every app", R.drawable.ic_app, Hands.now != null, ::askHands),
-        One("Brightness and screen", "Also text size, turning, screen time and ringtones", R.drawable.ic_sun, settings(c), ::askSettings),
-        One("Quiet", "No calls or messages for a while", R.drawable.ic_block, quiet(c), ::askQuiet),
-        One("Music and badges", "Shows what plays, and dots on apps with news", R.drawable.ic_bell, badges(c)) { go(it, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) })
-    fun count(c: Context) = all(c).let { "${it.count { o -> o.on }} of ${it.size} are on" }
-    fun rows(col: Col, a: Activity) = with(col) { for (o in all(a)) row(o.name, if (o.on) "On" else o.why, if (o.on) R.drawable.ic_check else o.icon, tint = if (o.on) Pearl.look.good else Pearl.look.accent) { if (o.on && o.name == "Home screen") go(a, Settings.ACTION_HOME_SETTINGS) else o.ask(a) }
+        One("Gestures and side panel", "Also warm light, extra dim, stay awake, screenshots and the water panel over every app", R.drawable.ic_app, Hands.now != null, Settings.ACTION_ACCESSIBILITY_SETTINGS, ::askHands),
+        One("Brightness and screen", "Also text size, turning, screen time and ringtones", R.drawable.ic_sun, settings(c), Settings.ACTION_MANAGE_WRITE_SETTINGS, ::askSettings),
+        One("Quiet", "No calls or messages for a while", R.drawable.ic_block, quiet(c), Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, ::askQuiet))
+    fun count(c: Context) = (parts(c) + all(c)).let { "${it.count { o -> o.on }} of ${it.size} are on" }
+    private var left: List<String>? = null
+    /** Everything that is still off, one after the other. Each time the person comes back, the next one asks. */
+    fun rush(a: Activity) { left = (parts(a) + all(a)).filter { !it.on }.map { it.name }; if (left!!.isEmpty()) { left = null; say(a, "Everything is on already") } else next(a) }
+    fun next(a: Activity) { while (true) { val n = left?.firstOrNull() ?: return; left = left!!.drop(1).ifEmpty { null }; val o = (parts(a) + all(a)).firstOrNull { it.name == n } ?: continue; if (!o.on) return o.ask(a) } }
+    /** Takes one thing back. */
+    private fun back(a: Activity, o: One) { if (o.undo == "pull") { P.set("flow_pull", "none"); Hands.now?.pull(); say(a, "Android's own panel is back") } else go(a, o.undo) }
+    fun rows(col: Col, a: Activity, again: () -> Unit = {}) = with(col) {
+        fun put(l: List<One>) { for (o in l) row(o.name, if (o.on) "On. Tap to take it back" else o.why, if (o.on) R.drawable.ic_check else o.icon, tint = if (o.on) Pearl.look.good else Pearl.look.accent) { if (o.on) back(a, o) else o.ask(a); if (o.undo == "pull") again() } }
+        if ((parts(a) + all(a)).any { !it.on }) button("Switch on everything", icon = R.drawable.ic_check) { rush(a) }
+        head("In place of the phone's own"); put(parts(a)); head("Let it do more"); put(all(a))
         if (!ours(a) && Build.VERSION.SDK_INT >= 33 && (Hands.now == null || !badges(a))) row("Is a switch grey?", "Android guards apps from outside its shop. Tap here, then the three dots at the top, then \"Allow restricted settings\"", R.drawable.ic_info) { go(a, mine(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)) } }
 
     /** Warm light and extra dim for Androids that keep the real ones to themselves: a coloured glass over the screen. */

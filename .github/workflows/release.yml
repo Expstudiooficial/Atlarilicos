@@ -57,7 +57,7 @@ jobs:
       - name: Publish
         run: |
           # A beta is for people who look for it. Everybody else is offered the finished version only.
-          title="Atlarilic OS ${TAG#v}"; case "$TAG" in try-*) how=--latest=false; notes=.github/try-notes.md; title="Try Atlarilic ${TAG#try-v}";; *-beta*) how="--prerelease --latest=false"; notes=.github/beta-notes.md;; *) how=--latest; notes=.github/release-notes.md;; esac
+          title="Atlarilic OS ${TAG#v}"; case "$TAG" in try-*) how=--latest=false; notes=.github/try-notes.md; title=$(sed -n '1s/^<!-- \(.*\) -->$/\1/p' $notes);; *-beta*) how="--prerelease --latest=false"; notes=.github/beta-notes.md;; *) how=--latest; notes=.github/release-notes.md;; esac
           # GitHub has bad moments. A half finished try is a draft, which nobody sees, and is taken away before the next one.
           for try in 1 2 3 4; do
             gh release create "$TAG" out/release/* --target "$GITHUB_SHA" --title "$title" $how --notes-file $notes && exit 0
