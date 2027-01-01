@@ -8,17 +8,28 @@ on:
 permissions:
   contents: write
 jobs:
+  settings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: image/vm/overlay.sh vm.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: vm-settings, path: vm.apk }
   disk:
+    needs: settings
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 75
     env: { TAG: "${{ inputs.tag }}", GH_TOKEN: "${{ github.token }}", DEBIAN_FRONTEND: noninteractive }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: vm-settings }
       - name: System tools
         timeout-minutes: 10
         run: |
           sudo apt-get update -q < /dev/null
-          sudo -E apt-get install -y -q --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils ipxe-qemu grub-common grub-efi-arm64-bin mtools gdisk dosfstools e2fsprogs erofs-utils android-sdk-libsparse-utils lz4 cpio attr xz-utils < /dev/null
+          sudo -E apt-get install -y -q --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils ipxe-qemu grub-common grub-efi-arm64-bin mtools gdisk dosfstools e2fsprogs erofs-utils android-sdk-libsparse-utils lz4 cpio attr xz-utils zip < /dev/null
       - name: The published system
         timeout-minutes: 15
         run: |
@@ -27,12 +38,13 @@ jobs:
       - name: Disk
         timeout-minutes: 20
         run: |
-          v=${TAG#v}; mkdir -p out; sudo image/vm/disk.sh system.img "out/Atlarilic-$v-ARM64-disk.qcow2"; sudo chown -R "$USER" out; rm system.img; sudo rm -r vm-work
-          python3 image/vm/pack.py "out/Atlarilic-$v-ARM64-disk.qcow2" image/vm/icon.png "$v" "out/Atlarilic-$v-Vectras.cvbi"; (cd out; sha256sum -- * > SHA256SUMS; ls -la)
+          v=${TAG#v}; mkdir -p out; sudo image/vm/disk.sh system.img vm.apk disk.qcow2; sudo chown "$USER" disk.qcow2; rm system.img; sudo rm -r vm-work
+          # GitHub takes files up to 2 GB, so both are squeezed.
+          python3 image/vm/pack.py disk.qcow2 image/vm/icon.png "$v" "out/Atlarilic-$v-Vectras.cvbi" & qemu-img convert -c -O qcow2 disk.qcow2 "out/Atlarilic-$v-ARM64-disk.qcow2"; wait $!; (cd out; sha256sum -- * > SHA256SUMS; ls -la)
       - name: Does it start?
         timeout-minutes: 25
         run: |
-          mkdir try; cd try; qemu-img create -q -f qcow2 -b "$(ls "$PWD"/../out/*.qcow2)" -F qcow2 live.qcow2
+          mkdir try; cd try; qemu-img create -q -f qcow2 -b "$(realpath ../disk.qcow2)" -F qcow2 live.qcow2
           cp /usr/share/AAVMF/AAVMF_VARS.fd vars.fd; (../image/vm/start.sh live.qcow2 /usr/share/AAVMF/AAVMF_CODE.fd > qemu.log 2>&1 &); sleep 3; cat qemu.log
           python3 ../image/vm/look.py 20 "$PWD/screen.png"
       - uses: actions/upload-artifact@v4

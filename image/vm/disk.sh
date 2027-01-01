@@ -1,8 +1,8 @@
 #!/bin/bash
-# disk.sh SYSTEM.img OUT.qcow2: the whole Atlarilic OS as one disk for any ARM64 virtual machine, such as Vectras VM on a phone.
+# disk.sh SYSTEM.img OVERLAY.apk OUT.qcow2: the whole Atlarilic OS as one disk for any ARM64 virtual machine, such as Vectras VM on a phone.
 # Below our system it uses Google's public virtual phone (Cuttlefish): its kernel and its drivers. Nothing of Google's is changed but what stands here.
 # Needs root, for mounting. WORK is the folder for big files, DATA the size of the user's space in MB.
-set -euo pipefail; GRUB=${GRUB:-/usr/lib/grub/arm64-efi}; here=$(cd "$(dirname "$0")" && pwd); system=$(realpath "$1"); out=$(realpath -m "$2"); W=${WORK:-$PWD/vm-work}; mkdir -p "$W"; cd "$W"
+set -euo pipefail; GRUB=${GRUB:-/usr/lib/grub/arm64-efi}; here=$(cd "$(dirname "$0")" && pwd); system=$(realpath "$1"); overlay=$(realpath "$2"); out=$(realpath -m "$3"); W=${WORK:-$PWD/vm-work}; mkdir -p "$W"; cd "$W"
 B=17364428; F=aosp_cf_arm64_only_phone-img-$B.zip; SUM=97f12c77a91da4f8423e0a236c8cd323f090f1bde89e15fc950fdbce0b42f77b
 [ -f vendor.img ] || {
   [ -f "$F" ] || curl -fsSL --retry 4 -o "$F" "https://ci.android.com/builds/submitted/$B/aosp_cf_arm64_only_phone-userdebug/latest/raw/$F"
@@ -75,6 +75,7 @@ for a in com.google.cf.light com.google.cf.bt com.google.cf.rild com.google.cf.o
 rm w/vendor/etc/init/{android.hardware.sensors-service-multihal,seriallogging,face-default,fingerprint-default}.rc w/vendor/etc/vintf/manifest/{android.hardware.sensors-multihal,face-default,fingerprint-default}.xml
 find w/vendor/etc/permissions -name '*sensor*' -o -name '*fingerprint*' -o -name '*face*' -o -name '*nfc*' -o -name '*uwb*' -o -name '*biometrics*' -o -name '*telephony*' -o -name '*gps*' | xargs -r rm -v
 rm w/vendor/etc/permissions/android.hardware.bluetooth_le.channel_sounding.xml; sed -i '/hardware.bluetooth\|sensor.compass\|sensor.accelerometer/d' w/vendor/etc/permissions/handheld_core_hardware.xml
+cp "$overlay" w/vendor/overlay/AtlarilicVm.apk; chmod 644 w/vendor/overlay/AtlarilicVm.apk; setfattr -n security.selinux -v u:object_r:vendor_overlay_file:s0 w/vendor/overlay/AtlarilicVm.apk
 printf "ro.vendor.disable_rename_eth0=1\n" >> w/vendor/build.prop  # The network card stays an ordinary one.
 mkfs.erofs -zlz4hc w/vendor.img w/vendor >/dev/null
 echo 'printk.devkmsg=on audit=1 panic=-1 8250.nr_uarts=1 binder.impl=rust cma=0 firmware_class.path=/first_stage_ramdisk/system/etc/firmware/ loop.max_part=7 init=/init bootconfig console=ttyAMA0' > w/cmd
@@ -100,4 +101,4 @@ for f,o in puts:
     if f: subprocess.run(['dd',f'if={f}',f'of={out}','bs=1M',f'seek={o}','conv=notrunc,sparse','status=none'],check=True)
 print('disk',(at+2),'MB')
 F
-qemu-img convert -c -O qcow2 disk.raw "$out"; rm disk.raw; ls -la "$out"
+qemu-img convert -O qcow2 disk.raw "$out"; rm disk.raw; ls -la "$out"
