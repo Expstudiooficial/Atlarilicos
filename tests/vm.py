@@ -58,7 +58,14 @@ def pull():
     sh(f"settings put secure enabled_accessibility_services ''; settings put secure enabled_accessibility_services {A}shore/{A}shore.Hands; settings put secure accessibility_enabled 1; cmd notification post -t Grandma one 'Dinner at seven?'; am start -a android.settings.SETTINGS -p com.android.settings"); time.sleep(6)
     w = int(re.search(r"(\d+)x", sh("wm size").split(":")[-1])[1]); sh(f"input swipe {w * 3 // 4} 8 {w * 3 // 4} 700 250"); time.sleep(3); shot("pulled down"); got = sh("dumpsys window windows")
     i = got.find("Pull for the water panel"); print("    ", re.sub(r"\s+", " ", got[i:i + 900]))
-    check("Pull for the water panel" in got, "no strip at the top"); check(re.search(r"Window #\d+ Window\{\S+ \S+ Water panel\}", got), "the panel did not open"); sh("input keyevent BACK"); time.sleep(1); sh(f"input swipe {w // 5} 8 {w // 5} 900 250"); time.sleep(2); shot("Android's own on the left"); sh("input keyevent BACK")
+    check("Pull for the water panel" in got, "no strip at the top"); check(re.search(r"Window #\d+ Window\{\S+ \S+ Water panel\}", got), "the panel did not open")
+    size = re.search(r"Water panel\}.*?Requested w=(\d+) h=(\d+)", got, re.S); print("     panel", size and size.groups()); hi = int(re.search(r"x(\d+)", sh("wm size").split(":")[-1])[1])
+    for n in range(4):  # Pushing up ends at the end of the panel, and the next push takes it away.
+        sh(f"input swipe {w // 2} {hi * 7 // 10} {w // 2} {hi * 3 // 10} 300"); time.sleep(2); shot(f"pushed up {n + 1}"); there = re.search(r"Window\{\S+ \S+ Water panel\}", sh("dumpsys window windows"))
+        if not there: break
+    check(not there, "pushing up does not close the panel")
+    sh(f"input swipe {w * 3 // 4} 8 {w * 3 // 4} 700 250"); time.sleep(2); check(re.search(r"Window\{\S+ \S+ Water panel\}", sh("dumpsys window windows")), "it does not open again"); sh("input keyevent HOME"); time.sleep(2); shot("home pressed"); check(not re.search(r"Window\{\S+ \S+ Water panel\}", sh("dumpsys window windows")), "the home button leaves the panel open"); sh("am start -a android.settings.SETTINGS"); time.sleep(2)
+    sh(f"input swipe {w // 5} 8 {w // 5} 900 250"); time.sleep(2); shot("Android's own on the left"); sh("input keyevent BACK")
     check("com.expstudio" not in sh("logcat -d -b crash"), sh("logcat -d -b crash")[:1500])
 step("brightness and the rest on any Android", here)
 step("the panel in place of quick settings", pull)

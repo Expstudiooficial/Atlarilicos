@@ -74,8 +74,9 @@ class Hands : AccessibilityService() {
     private var flow: View? = null; private var lamp: View? = null; val awake get() = lamp != null
     /** The water panel over whatever is open. */
     fun flow() {
-        shut(); if (flow != null) return; val v = Flow(this) { flow?.let { runCatching { wm.removeView(it) } }; flow = null }
-        val p = lp(-1, -1, Gravity.TOP, 0, if (android.os.Build.VERSION.SDK_INT >= 31) WindowManager.LayoutParams.FLAG_BLUR_BEHIND else 0).apply { flags = flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv(); if (android.os.Build.VERSION.SDK_INT >= 31) blurBehindRadius = dp(22); title = "Water panel" }
+        shut(); if (flow != null) return; val v = Flow(this, true) { flow?.let { runCatching { wm.removeView(it) } }; flow = null }
+        // The whole screen with both bars of Android, so nothing behind it can be touched by accident.
+        val p = lp(-1, -1, Gravity.TOP, 0, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or if (android.os.Build.VERSION.SDK_INT >= 31) WindowManager.LayoutParams.FLAG_BLUR_BEHIND else 0).apply { if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; if (android.os.Build.VERSION.SDK_INT >= 30) fitInsetsTypes = 0; flags = flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv(); if (android.os.Build.VERSION.SDK_INT >= 31) blurBehindRadius = dp(22); title = "Water panel" }
         if (runCatching { wm.addView(v, p) }.isSuccess) flow = v
     }
     private var top: View? = null

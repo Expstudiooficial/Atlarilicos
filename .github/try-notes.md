@@ -1,11 +1,16 @@
-<!-- Try Atlarilic 1.5 part 2 -->
+<!-- Try Atlarilic 1.5 part 3 -->
 **Atlarilic 1.5 on any phone with Android 8 or newer, or in an app such as Virtual Master.** Your own system stays as it is, and every app can be uninstalled again.
 
-1. Download `Try-Atlarilic-1.5.1.apk` and open it. Allow the installation once.
+1. Download `Try-Atlarilic-1.5.2.apk` and open it. Allow the installation once.
 2. Tap *Install everything*. Android asks about each app.
 3. Tap *Make it the home screen*.
 
 Do you have an older Try Atlarilic? This one goes over it and your things stay. Open it and tap *Install everything* again, so the apps inside are new too.
+
+### New in part 3: the water panel behaves
+- **It goes away**: push it up when you are at the end of it, pull up the grip at the bottom, tap below it, or press back or home
+- **Nothing behind it can be touched** while it is open. A button that opens one of Android's pages closes the panel first, so you see the page and not both at once
+- Music has a line of its own on phones where three glasses took its place, and *Vibrate* and *Mobile data* have pictures you can recognise
 
 ### New in part 2: it takes over, if you let it
 Tap *Replace quick settings and more* in Try Atlarilic, then *Switch on everything*. Android asks for each one, and each can be taken back on the same page.

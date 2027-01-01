@@ -35,7 +35,7 @@ class Home : Activity() {
         super.onCreate(b)
         P.init(this); Theme.apply(this); Apps.load(this); Board.load()
         getSystemService(android.content.pm.LauncherApps::class.java).registerCallback(changed)
-        root = object : FrameLayout(this) { override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (drawer == null && folder == null) { gestures(e); if (e.actionMasked == 0) wall.touch(e.x, e.y, 1f) else if (e.actionMasked == 2 && e.eventTime - ring > 130) { ring = e.eventTime; wall.touch(e.x, e.y, .35f) } }; return super.dispatchTouchEvent(e) } }
+        root = object : FrameLayout(this) { override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (drawer == null && folder == null && pane == null) { gestures(e); if (e.actionMasked == 0) wall.touch(e.x, e.y, 1f) else if (e.actionMasked == 2 && e.eventTime - ring > 130) { ring = e.eventTime; wall.touch(e.x, e.y, .35f) } }; return super.dispatchTouchEvent(e) } }
         setContentView(root)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { back() }
         build()
@@ -53,7 +53,8 @@ class Home : Activity() {
     }
     private var ring = 0L
     /** The water panel inside the home screen, where the gestures service is off. */
-    fun flow() { if (root.findViewWithTag<View>("flow") != null) return; lateinit var v: Flow; v = Flow(this) { root.removeView(v) }; v.tag = "flow"; root.addView(v, FrameLayout.LayoutParams(-1, -1)) }
+    private var pane: View? = null
+    fun flow() { if (pane != null) return; lateinit var v: Flow; v = Flow(this) { root.removeView(v); pane = null }; pane = v; root.addView(v, FrameLayout.LayoutParams(-1, -1)) }
     private val shaken = object : android.hardware.SensorEventListener { private var hits = 0; private var t = 0L
         override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
         override fun onSensorChanged(e: android.hardware.SensorEvent) { val (x, y, z) = e.values; val n = e.timestamp / 1_000_000; if (kotlin.math.sqrt(x * x + y * y + z * z) > 24) { if (n - t > 900) hits = 0; if (n - t > 90) { t = n; if (++hits == 3) { hits = -6; Pearl.tick(root, true); Act.run(this@Home, P.s("g_shake")) } } } } }
