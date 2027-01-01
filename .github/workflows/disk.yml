@@ -13,9 +13,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: image/vm/overlay.sh vm.apk
+      - run: |
+          image/vm/overlay.sh vm.apk; rustup target add aarch64-unknown-linux-musl
+          rustc --edition 2024 -O -C panic=abort -C strip=symbols -C linker=rust-lld --target aarch64-unknown-linux-musl image/vm/first.rs -o vm-first
       - uses: actions/upload-artifact@v4
-        with: { name: vm-settings, path: vm.apk }
+        with: { name: vm-settings, path: vm* }
   disk:
     needs: settings
     runs-on: ubuntu-24.04-arm
@@ -38,7 +40,7 @@ jobs:
       - name: Disk
         timeout-minutes: 20
         run: |
-          v=${TAG#v}; mkdir -p out; sudo image/vm/disk.sh system.img vm.apk disk.qcow2; sudo chown "$USER" disk.qcow2; rm system.img; sudo rm -r vm-work
+          v=${TAG#v}; mkdir -p out; sudo image/vm/disk.sh system.img vm.apk vm-first disk.qcow2; sudo chown "$USER" disk.qcow2; rm system.img; sudo rm -r vm-work
           # GitHub takes files up to 2 GB, so both are squeezed.
           python3 image/vm/pack.py disk.qcow2 image/vm/icon.png "$v" "out/Atlarilic-$v-Vectras.cvbi" & qemu-img convert -c -O qcow2 disk.qcow2 "out/Atlarilic-$v-ARM64-disk.qcow2"; wait $!; (cd out; sha256sum -- * > SHA256SUMS; ls -la)
       - name: Does it start?
