@@ -80,7 +80,7 @@ class Atla : Service() {
         return o.put("now", now).put("shut", shut)
     }
     /** Waits until the screen has calmed down, three seconds at most. */
-    private fun settle() { val b = body ?: return; Thread.sleep(450); var last = ""; for (i in 0 until 6) { if (stop) return; val n = runCatching { b.ui() }.getOrNull() ?: return; val s = n.optString("pkg") + n.getJSONArray("nodes").length(); if (s == last) return; last = s; Thread.sleep(380) } }
+    private fun settle() { val b = body ?: return; Thread.sleep(450); var last = ""; for (i in 0 until 6) { if (stop) return; val n = runCatching { b.ui() }.getOrNull() ?: return; val k = n.getJSONArray("nodes").length(); val s = n.optString("pkg") + k; if (s == last && k > 0) return; last = s; Thread.sleep(380) } }
     private fun act(a: JSONObject): String {
         val k = a.getString("act"); if (k == "note") { Notes.add(a.getString("text")); return "Kept." }
         if (k == "timer" || k == "alarm") return clock(a)
@@ -123,11 +123,11 @@ class Atla : Service() {
     private fun person(s: JSONObject): JSONObject {
         said.clear(); val kind = s.getString("do"); val t = when (kind) { "confirm" -> s.getString("title") + "?" ; else -> s.getString("text") }
         val why = s.optString("why").let { if (kind != "confirm" || it.isEmpty()) "" else if (it == "do this") "This step may be hard to undo." else "This would $it." }
-        Talk.add("atla", t); Talk.set("Waiting for you"); Native.ui.post { if (!stop) skin.question(kind, t, why, s.optJSONArray("choices")?.strings() ?: emptyList()) }; if (loud()) voice().speak(t)
+        Talk.add("atla", t); show("Waiting for you"); Native.ui.post { if (!stop) skin.question(kind, t, why, s.optJSONArray("choices")?.strings() ?: emptyList()) }; if (loud()) voice().speak(t)
         val (yes, text) = said.take(); Native.ui.post { skin.hide() }; if (kind == "ask" && yes) Talk.add("me", text); Thread.sleep(if (body == null) 0 else 350)
         return ask("answer", text, yes = yes)
     }
-    private fun end(t: String, ok: Boolean) { Talk.add("atla", t); Native.ui.post { if (body != null && !Pop.shown) skin.answer(t); if (ok && loud()) voice().speak(t) } }
+    private fun end(t: String, ok: Boolean) { Talk.add("atla", t); val over = body != null; Native.ui.post { if (over && !Pop.shown) skin.answer(t); if (ok && loud()) voice().speak(t) } }
     private fun loud() = P.s("a_speak").let { it == "always" || it == "when_I_speak" && spoken }
     private fun voice() = voice ?: Voice(this).also { voice = it }
     fun idle() { if (!working) rest() }

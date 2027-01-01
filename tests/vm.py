@@ -42,7 +42,7 @@ def panel():
 def water():
     sh("logcat -b crash -c")
     panel(); shot("water panel"); tap("Dark", scroll=False); sh("input swipe 120 700 120 520 250"); time.sleep(.3); shot("water moves"); time.sleep(2); shot("panel dark"); sh("input keyevent BACK"); time.sleep(2); shot("home dark")
-    panel(); tap("Dark", scroll=False); tap("Timer", scroll=False); wait("Minutes", 10); shot("timer"); tap("Start"); time.sleep(2); shot("timer runs"); tap("Stop"); sh("input keyevent HOME"); time.sleep(1); panel(); tap("Level"); time.sleep(2); shot("level")
+    panel(); tap("Dark", scroll=False); tap("Timer"); wait("Minutes", 10); shot("timer"); tap("Start"); time.sleep(2); shot("timer runs"); tap("Stop"); sh("input keyevent HOME"); time.sleep(1); panel(); tap("Level"); time.sleep(2); shot("level")
     sh(f"am start -f 0x14008000 -n {A}shore/.Helm"); time.sleep(2); tap("Looks and home screen"); tap("Water"); time.sleep(1); shot("water options"); crash = sh("logcat -d -b crash"); check("com.expstudio" not in crash, crash[:1500])
 step("the water look", water)
 # What needs our system elsewhere works here too, after one yes each.
