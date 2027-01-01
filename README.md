@@ -13,7 +13,7 @@ Design something and print it on a Bambu Lab printer, even if you never did that
 
 | For | Take |
 |---|---|
-| Windows 10 and 11 | `Maker-Windows.zip` from the [Maker release](https://github.com/Expstudiooficial/Atlarilicos/releases/tag/maker-v0.1.1). Unpack it and open `Maker.exe` |
+| Windows 10 and 11 | `Maker-Windows.zip` from the [Maker release](https://github.com/Expstudiooficial/Atlarilicos/releases/tag/maker-v0.2.0). Unpack it and open `Maker.exe` |
 | Atlarilic OS | It comes with the phone from version 1.3 on, and is renewed with it |
 
 New to 3D printing? The [guide](GUIDE.md) gets you to your first print in about ten minutes.
