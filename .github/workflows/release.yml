@@ -54,4 +54,8 @@ jobs:
         run: |
           # A beta is for people who look for it. Everybody else is offered the finished version only.
           case "$TAG" in *-beta*) how="--prerelease --latest=false"; notes=.github/beta-notes.md;; *) how=--latest; notes=.github/release-notes.md;; esac
-          gh release create "$TAG" out/release/* --target "$GITHUB_SHA" --title "Atlarilic OS ${TAG#v}" $how --notes-file $notes
+          # GitHub has bad moments. A half finished try is a draft, which nobody sees, and is taken away before the next one.
+          for try in 1 2 3 4; do
+            gh release create "$TAG" out/release/* --target "$GITHUB_SHA" --title "Atlarilic OS ${TAG#v}" $how --notes-file $notes && exit 0
+            sleep $((try * 30)); [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != true ] || gh release delete "$TAG" --yes
+          done; exit 1

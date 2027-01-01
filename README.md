@@ -62,7 +62,7 @@ Windows may warn that the program is from an unknown publisher, because it is no
 
 ## Look at it without changing your phone
 
-`Try-Atlarilic-1.5.0.apk` puts Atlarilic's home screen, Atlarium, Files, browser and more on any Android 8 or newer, also inside an app that runs a second Android such as Virtual Master. It has everything inside and every app can be uninstalled again. This is the look and the apps, not the whole system: such apps cannot start another system's image. Code, PC Apps, Macros and the desktop need the real Atlarilic OS.
+`Try-Atlarilic-1.4.2.apk` puts Atlarilic's home screen, Atlarium, Files, browser and more on any Android 8 or newer, also inside an app that runs a second Android such as Virtual Master. It has everything inside and every app can be uninstalled again. This is the look and the apps, not the whole system: such apps cannot start another system's image. Code, PC Apps, Macros and the desktop need the real Atlarilic OS.
 
 ## Put it on a phone
 

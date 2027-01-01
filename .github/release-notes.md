@@ -1,12 +1,12 @@
 **On a Windows PC:** download `AtlarilicOS.exe` and open it. It gets the rest by itself. If you have an older version, it offers the update by itself; or close the phone and open the new program. Your apps and files stay.
 
-**On a phone:** `atlarilic-1.5.0-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
+**On a phone:** `atlarilic-1.4.2-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
 
-**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.5.0.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
+**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.4.2.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
 
 **Only the apps:** the `.apk` files install on any Android 8 or newer phone. If one does not go over the older version, remove that first.
 
-### New in 1.5
+### New in 1.4.2
 **Atlarium, our own store.** It opens full: more than 6,000 free apps from F-Droid and IzzyOnDroid, with pictures, kinds of apps, search that forgives a wrong letter, updates, and a list of all you have.
 - **Google Play too**: if an app is not in Atlarium, one tap looks for it in Google Play through Aurora Store, without a Google account. Links to Google Play open here as well
 - Every app is checked before it installs: the list is signed by its shop, the file must be the promised one, and the key must fit
