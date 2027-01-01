@@ -23,6 +23,7 @@ cp target/x86_64-pc-windows-gnu/release/AtlarilicOS.exe "$R/"
 # Macros, Code and PC Apps need parts of the system, so they are not offered alone.
 declare -A name=([shore]=Home-and-Control [harbor]=Files [reef]=Antivirus [tide]=Cleaner [fathom]=AI-Chat [beacon]=Server [aluminium]=Aluminium)
 for a in "${!name[@]}"; do cp "out/apks/$a-arm64-v8a.apk" "$R/${name[$a]}-$VERSION.apk"; done
+cp out/apks/trial-arm64-v8a.apk "$R/Try-Atlarilic-$VERSION.apk"
 # Running systems read this to find out about the new version. The program in it brings the right system along.
 printf '{"version":"%s","windows":{"url":"%sAtlarilicOS.exe","sha256":"%s","size":%s}}\n' "$VERSION" "$from" "$(sha256sum "$R/AtlarilicOS.exe" | cut -d' ' -f1)" "$(stat -c %s "$R/AtlarilicOS.exe")" > "$R/update.json"
 python3 -m json.tool "$R/update.json" > /dev/null

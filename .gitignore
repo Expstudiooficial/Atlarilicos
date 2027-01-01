@@ -8,3 +8,4 @@ local.properties
 *.gguf
 android/**/jniLibs/
 __pycache__/
+android/trial/src/main/assets/

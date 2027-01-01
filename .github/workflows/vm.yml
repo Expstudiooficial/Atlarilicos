@@ -1,0 +1,42 @@
+name: Test the apps on ordinary Android
+# Atlarilic's apps on plain Android 9, 11 and 12, as inside a virtual phone app. Nothing is published. Runs for "[vm]" in the message.
+on:
+  push: { branches: [v1.3] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[vm]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "target\n~/.cargo/registry", key: "os-${{ hashFiles('Cargo.lock') }}", restore-keys: os- }
+      - run: |
+          rustup target add x86_64-linux-android x86_64-unknown-linux-musl wasm32-unknown-unknown
+          curl -fsSL --retry 4 --max-time 200 -o "$RUNNER_TEMP/gradle.zip" https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+          echo "bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531  $RUNNER_TEMP/gradle.zip" | sha256sum -c; unzip -qo "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          export GRADLE=$RUNNER_TEMP/gradle-8.14.3/bin/gradle; tools/apps.sh x86_64; cargo run -q --release -p reef --example scan -- out/apks/*.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: trial, path: out/apks/trial-x86_64.apk }
+  phone:
+    needs: build
+    strategy: { fail-fast: false, matrix: { api: [28, 30, 31] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: trial }
+      - timeout-minutes: 10
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"; export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"; I="system-images;android-${{ matrix.api }};default;x86_64"
+          (yes || true) | sdkmanager --install emulator platform-tools "$I" > /dev/null; echo no | avdmanager create avd -n t -k "$I" -d pixel_5 --force
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4 > emu.log 2>&1 &
+          for i in $(seq 120); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 10; adb shell 'settings put global window_animation_scale 0; input keyevent 82'
+      - run: export PATH="$ANDROID_HOME/platform-tools:$PATH"; python3 tests/vm.py shots trial-x86_64.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "vm-${{ matrix.api }}", path: shots }

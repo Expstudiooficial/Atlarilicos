@@ -1,8 +1,17 @@
 **On a Windows PC:** download `AtlarilicOS.exe` and open it. It gets the rest by itself. If you have an older version, it offers the update by itself; or close the phone and open the new program. Your apps and files stay.
 
-**On a phone:** `atlarilic-1.4.0-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
+**On a phone:** `atlarilic-1.4.1-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
+
+**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.4.1.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
 
 **Only the apps:** the `.apk` files install on any Android 8 or newer phone. If one does not go over the older version, remove that first.
+
+### New in 1.4.1
+- **Store** has its own icon on the home screen. It is the place to get apps
+- **Apps from Google Play**: Aurora Store is at the top of the Store and gets the free ones without a Google account. Google does not let us ship its own Play Store. Bank apps, and apps that need Google's services, may not work
+- **Try Atlarilic** is a new app for looking at Atlarilic on your normal phone or in a virtual one
+- PC Apps: *Close the program* is at the top of the menu, not hidden at the end
+- On other Android phones, our Store works too: Android asks you before each app
 
 ### New in 1.4
 **PC Apps: Windows programs on your phone. Experimental, and off until you switch it on** in Control under *Windows programs*.

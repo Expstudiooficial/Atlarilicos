@@ -1,0 +1,34 @@
+package com.expstudio.atlarilic.trial
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import com.expstudio.atlarilic.kit.*
+
+/** Puts Atlarilic's apps on any Android, such as a virtual phone, so people can look before they change a real one. Nothing is downloaded: the apps are inside. */
+class Main : Screen() {
+    private class Part(val id: String, val name: String, val what: String) { val pkg = "com.expstudio.atlarilic.$id"; var says = "" }
+    private companion object {
+        val parts = listOf(Part("shore", "Home and Control", "The home screen and the settings"), Part("reef", "Antivirus and Store", "Checks apps and gets new ones"), Part("harbor", "Files", "Works like the explorer on a computer"),
+            Part("aluminium", "Aluminium", "The browser"), Part("tide", "Cleaner", "Makes room"), Part("planner", "Planner", "Dates and to-dos"), Part("people", "People", "Contacts"), Part("shutter", "Camera", "Photos and level video"),
+            Part("fathom", "AI Chat", "Runs AI on the phone itself"), Part("beacon", "Server", "Puts websites online"))
+        var busy = false
+    }
+    @Suppress("DEPRECATION") private fun have(p: Part): Boolean = runCatching { packageManager.getPackageInfo(p.pkg, 0).versionName == packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault(false)
+    override fun home() = Page("Try Atlarilic") {
+        val left = parts.filter { !have(it) }
+        text(if (left.isEmpty()) "Everything is here. Make it the home screen and look around." else "This puts Atlarilic's apps on this Android. Your own system stays as it is, and you can uninstall every app again.")
+        if (left.isNotEmpty()) button(if (busy) "Installing..." else if (left.size == parts.size) "Install everything" else "Install the other ${left.size}", icon = R.drawable.ic_download) { if (!busy) start(left) }
+        else button("Make it the home screen", icon = R.drawable.ic_check) { runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }.onFailure { note("Press the home button and choose Home") } }
+        if (have(parts[0])) button("Open Home", false) { packageManager.getLaunchIntentForPackage(parts[0].pkg)?.let { startActivity(it) } ?: startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(parts[0].pkg)) }
+        head("Inside"); for (p in parts) if (have(p)) row(p.name, "Installed", R.drawable.ic_check, tint = Pearl.look.good) { packageManager.getLaunchIntentForPackage(p.pkg)?.let { startActivity(it) } } else row(p.name, p.says.ifEmpty { p.what }, R.drawable.ic_download, f = null)
+        head("What is missing here"); text("Code, PC Apps, Macros, the desktop for a monitor and the guard that watches files all the time are parts of the system itself. They need the real Atlarilic OS, on a computer or on a phone.")
+    }
+    private fun done() { busy = false; if (!isDestroyed) refresh() }
+    private fun start(l: List<Part>) {
+        if (!packageManager.canRequestPackageInstalls()) { note("Allow it here once, then come back"); runCatching { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }.onFailure { note("Allow installing unknown apps in this phone's settings") }; return }
+        busy = true; refresh(); val c = applicationContext
+        Native.run({ for (p in l) { p.says = "Installing"; Native.ui.post { if (!isDestroyed) refresh() }
+            p.says = try { Adding.install(c, p.pkg, -1) { c.assets.open("apps/${p.id}.apk") }; "" } catch (e: EngineError) { e.message ?: "It did not work" } catch (e: Exception) { "Android did not take it: ${e.message}" } } }, { done() }) { done() }
+    }
+}

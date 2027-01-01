@@ -7,6 +7,8 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.2.20" apply false
 }
 
+// The same number as the system, so Android knows which copy of an app is newer: 1.4.1 is 10401.
+val version1 = Regex("(?m)^version = \"(.*)\"").find(file("../Cargo.toml").readText())!!.groupValues[1]
 val abis = (findProperty("abis") as String? ?: "arm64-v8a,x86_64").split(",")
 
 subprojects {
@@ -21,8 +23,8 @@ subprojects {
                 applicationId = namespace
                 minSdk = 26
                 targetSdk = 35
-                versionCode = 1
-                versionName = "1.0"
+                versionCode = version1.split(".").fold(0) { n, x -> n * 100 + x.toInt() }
+                versionName = version1
                 ndk { abiFilters += abis }
             }
             // Signed with a key that lives outside the repository. Without one, Gradle's debug key is used.

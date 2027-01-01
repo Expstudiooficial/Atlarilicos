@@ -74,12 +74,12 @@ class Play : Activity(), SurfaceHolder.Callback {
     @Deprecated("Deprecated in Java") override fun onBackPressed() = back()
     private fun menu() { pad.release(); sheet(app?.name ?: "") { d ->
         row("Keyboard", icon = R.drawable.ic_edit) { d.dismiss(); pad.postDelayed(::keyboard, 250) }
+        row("Close the program", "What is not saved in it is lost", R.drawable.ic_close, tint = Pearl.look.danger) { d.dismiss(); finish() }
         row("Arrange the buttons", "Move, resize, add and remove them", R.drawable.ic_layout) { d.dismiss(); arrange(true) }
         row("Ready-made buttons", "For the mouse, for games, or none", R.drawable.ic_pad) { d.dismiss(); val k = listOf("mouse", "game", "arrows", "none"); choose("Ready-made buttons", k.map(::nice)) { i -> pad.load(Native.arr("porthole.preset", "kind" to k[i])); keep() } }
         row("What a finger does", nice(pad.touch), R.drawable.ic_swap) { d.dismiss(); val k = listOf("direct", "touchpad"); choose("What a finger does", k.map(::nice), nice(pad.touch)) { i -> pad.touch = k[i]; app?.let { it.o.put("touch", k[i]); store(it) } } }
         row("Type what I copied", "Puts the phone's clipboard into the program", R.drawable.ic_clip) { d.dismiss(); val t = getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@Play)?.toString(); if (t.isNullOrEmpty()) note("Nothing is copied") else Native.run({ now?.text(t.take(5000)) }) {} }
         now?.state()?.optString("clip")?.takeIf { it.isNotEmpty() && it != "null" }?.let { t -> row("Copy to the phone", t.take(60), R.drawable.ic_copy) { d.dismiss(); getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", t)); note("Copied") } }
-        row("Close the program", "What is not saved in it is lost", R.drawable.ic_close, tint = Pearl.look.danger) { d.dismiss(); finish() }
     }.setOnDismissListener { full() } }
 
     private fun store(a: App) { if (Shelf.all().any { it.id == a.id } || a.path.endsWith(".lnk")) Shelf.save(a) }

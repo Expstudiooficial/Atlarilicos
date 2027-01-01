@@ -2,7 +2,7 @@
 """Uses Atlarilic OS like a person on a phone that adb can reach. Usage: tests/os.py PICTURES [package ...]
 Goes through first start, installs apps from the checklist for real, and looks whether they arrived."""
 import html, os, re, subprocess, sys, tempfile, time
-OUT, WANT = sys.argv[1], sys.argv[2:] or ["org.fossify.notes", "net.thunderbird.android", "org.mozilla.fennec_fdroid"]
+OUT, WANT = sys.argv[1], sys.argv[2:] or ["org.fossify.notes", "net.thunderbird.android", "org.mozilla.fennec_fdroid", "com.aurora.store"]
 SPOILED = os.environ.get("SPOILED")  # An app whose key in the list was made wrong on purpose. It must not get in.
 os.makedirs(OUT, exist_ok=True); shots = 0; REEF = "com.expstudio.atlarilic.reef"
 
@@ -51,7 +51,7 @@ wait("Go online"); need(find("You are online"), "first start sees the internet")
 wait("Choose a look"); shot("look"); tap("Next", True)
 wait("Easy to read"); tap("Large text", True); time.sleep(4); need(sh("settings get system font_scale").startswith("1.15"), "text size changes"); need(find("Easy to read"), "first start stays where it was after a change"); shot("read"); tap("Normal text", True); time.sleep(3); tap("Next", True)
 wait("How much fits"); shot("home"); tap("Next", True)
-wait("Get your apps"); shot("apps"); tap("Open the checklist"); wait("Get apps"); time.sleep(1); shot("checklist")
+wait("Get your apps"); shot("apps"); tap("Open the checklist"); wait("Store"); time.sleep(1); shot("checklist")
 # Only the wanted ones: the list remembers what was ticked, so the ticks are read from the switches.
 names = {l.split("\t")[1]: l.rstrip("\n").split("\t") for l in open(os.path.join(os.path.dirname(__file__), "../android/reef/src/main/assets/apps.tsv")) if l[0] != "#"}
 want = WANT + ([SPOILED] if SPOILED else [])

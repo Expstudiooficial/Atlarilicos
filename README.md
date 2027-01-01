@@ -60,6 +60,10 @@ Download `AtlarilicOS.exe` from [Releases](../../releases) and open it. It gets 
 
 Windows may warn that the program is from an unknown publisher, because it is not signed with a paid certificate.
 
+## Look at it without changing your phone
+
+`Try-Atlarilic-1.4.1.apk` puts Atlarilic's home screen, Store, Files, browser and more on any Android 8 or newer, also inside an app that runs a second Android such as Virtual Master. It has everything inside and every app can be uninstalled again. This is the look and the apps, not the whole system: such apps cannot start another system's image. Code, PC Apps, Macros and the desktop need the real Atlarilic OS.
+
 ## Put it on a phone
 
 This **erases the phone** and can go wrong. Only do it on a phone you can afford to reset, and look up how to restore that exact model first.
@@ -67,14 +71,14 @@ This **erases the phone** and can go wrong. Only do it on a phone you can afford
 You need an arm64 phone that shipped with Android 10 or newer, whose maker allows unlocking the bootloader.
 
 1. Unlock the bootloader the way the maker describes.
-2. Download and unpack `atlarilic-1.4.0-arm64.img.xz`.
+2. Download and unpack `atlarilic-1.4.1-arm64.img.xz`.
 3. Restart the phone into `fastbootd`:
    ```bash
    adb reboot fastboot
    ```
 4. Install the system:
    ```bash
-   fastboot flash system atlarilic-1.4.0-arm64.img
+   fastboot flash system atlarilic-1.4.1-arm64.img
    ```
 5. Clear the old data and start:
    ```bash
@@ -92,9 +96,11 @@ Control, "Move to another phone" makes one file with your contacts, messages, ca
 - **On a PC**, close Atlarilic OS, delete the program and the folder `AtlarilicOS` in `%LOCALAPPDATA%`. Nothing else was changed, apart from Windows' virtual machine support if the program switched it on for you.
 - **On a phone**, put the maker's system back with their tool: [flash.android.com](https://flash.android.com) for Google phones, Smart Switch or Odin for Samsung, Mi Flash for Xiaomi. This erases the phone, so make the file first.
 
-## Google Play
+## Getting apps, and Google Play
 
-Google does not let projects like this one ship its apps, so the download has none. If you want Google Play, build the image with a Google apps package you supply (`--gapps`), or install any other store. APK files install either way.
+Open **Store** on the home screen, tick what you want and tap *Install*. Each app comes from its maker or from F-Droid and is checked against its maker's key. APK files install too.
+
+Google does not let projects like this one ship its apps, so the download has no Play Store. **Aurora Store**, at the top of the Store, gets the free apps from Google Play without a Google account. It is made by others, and Google sees what you get with it. Bank apps, and apps that need Google's own services, may not work. If you build the image yourself, you can add a Google apps package you supply (`--gapps`).
 
 ## Build it
 

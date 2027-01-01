@@ -27,7 +27,7 @@ class Helm : Screen() {
             head("This phone"); for (g in Phone.groups) row(g, Phone.all.count { it.group == g }.let { count(it, "setting") }, Phone.icon(g)) { phone.group(g) }
             head("Home screen"); row("Looks and home screen", count(own.size, "option"), R.drawable.ic_image) { looks() }
             head("System")
-            row("Get apps", "Browser, mail, maps, chats and more", R.drawable.ic_download) { shop() }
+            row("Store", "Browser, mail, maps, chats and more", R.drawable.ic_download) { shop() }
             row("System updates", if (Updates.mine.isEmpty()) "" else "Version ${Updates.mine}", R.drawable.ic_refresh) { updates() }
             row("Phone as a computer", "With a monitor, a TV or a mouse", R.drawable.ic_window) { computer() }
             row("Windows programs", if (P.b("exe")) "On (experimental)" else "Off (experimental)", R.drawable.ic_window) { exe() }
@@ -45,7 +45,7 @@ class Helm : Screen() {
         head("Often used"); for (s in Sites.known) switch(s.name, android.net.Uri.parse(s.url).host.orEmpty(), Sites.has(s)) { v -> if (v) Sites.add(this@Helm, s) else Sites.remove(this@Helm, s.url) }
     }
     private fun go(k: String) = when (k) { "apps" -> shop(); "sites" -> sites(); "updates" -> updates(); "computer" -> computer(); "exe" -> exe(); "move" -> move(); "raw" -> phone.raw(); "debug" -> Debug(this).open(); "looks" -> looks(); else -> phone.more() }
-    private val PLACES = listOf(Triple("Get apps", "install store shop browser mail gmail checklist", "apps"), Triple("Websites as apps", "gmail youtube maps web shortcut", "sites"), Triple("System updates", "new version upgrade ota", "updates"), Triple("Phone as a computer", "desktop dex monitor tv hdmi mouse keyboard touchpad windows taskbar", "computer"), Triple("Windows programs", "exe windows pc wine program game emulator experimental", "exe"), Triple("Move to another phone", "backup export leave iphone switch restore", "move"), Triple("Hidden settings", "raw all advanced", "raw"), Triple("Debugging", "log logcat crash memory cpu bug", "debug"), Triple("Looks and home screen", "theme wallpaper icons launcher", "looks"), Triple("Android's own pages", "settings classic", "more"))
+    private val PLACES = listOf(Triple("Store", "get apps install google play shop aurora browser mail gmail checklist", "apps"), Triple("Websites as apps", "gmail youtube maps web shortcut", "sites"), Triple("System updates", "new version upgrade ota", "updates"), Triple("Phone as a computer", "desktop dex monitor tv hdmi mouse keyboard touchpad windows taskbar", "computer"), Triple("Windows programs", "exe windows pc wine program game emulator experimental", "exe"), Triple("Move to another phone", "backup export leave iphone switch restore", "move"), Triple("Hidden settings", "raw all advanced", "raw"), Triple("Debugging", "log logcat crash memory cpu bug", "debug"), Triple("Looks and home screen", "theme wallpaper icons launcher", "looks"), Triple("Android's own pages", "settings classic", "more"))
 
     /** The one switch that has to be found before Windows programs run on this phone. */
     private fun exe() = open("Windows programs") {

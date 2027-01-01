@@ -68,6 +68,8 @@ class Home : Activity() {
     fun build() {
         val keep = if (::pager.isInitialized) pager.page else start(); val l = Pearl.look
         if (P.data("ready") != null && P.data("filled") == null) { P.save("filled", "1"); if (Board.empty) fill() }
+        // The Store got its icon in 1.4.1. Home screens from before get it once.
+        if (P.data("filled") != null && P.data("stored") == null && Apps[STORE] != null) { P.save("stored", "1"); if ((Board.pages.flatten() + Board.dock).none { STORE in it.ids }) Board.add(Item.app(STORE), start()) }
         close(); root.removeAllViews()
         @Suppress("DEPRECATION") run { window.statusBarColor = 0; window.navigationBarColor = 0; if (Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false } }
         requestedOrientation = when (P.s("turn")) { "portrait" -> 1; "landscape" -> 0; else -> -1 }
@@ -184,7 +186,7 @@ class Home : Activity() {
     }
     /** First arrangement: the dock and first page get the apps people reach for. */
     private fun fill() {
-        val want = listOf("atlarilic.calls", "atlarilic.texts", "aluminium", "atlarilic.shutter", "harbor", "helm", "macros", "pycmd", "expstudio.maker", "fathom", "forge", "reef", "tide", "beacon", "gallery", "music", "atlarilic.planner", "clock", "atlarilic.people")
+        val want = listOf("atlarilic.calls", "atlarilic.texts", "aluminium", "atlarilic.shutter", "harbor", "helm", "reef/.starter", "macros", "pycmd", "expstudio.maker", "fathom", "forge", "reef/.main", "tide", "beacon", "gallery", "music", "atlarilic.planner", "clock", "atlarilic.people")
         val pick = want.mapNotNull { w -> Apps.visible().firstOrNull { w in it.id.lowercase() } }.distinct()
         pick.take(P.i("dock_slots").coerceAtMost(4)).forEach { Board.dock.add(Item.app(it.id)) }
         val page = Board.pages[start()]; pick.drop(4).take(P.i("cols") * 2).forEachIndexed { n, a -> val i = Item.app(a.id); i.x = n % P.i("cols"); i.y = P.i("rows") - 2 + n / P.i("cols"); if (Board.free(page, i.x, i.y, 1, 1)) page.add(i) }

@@ -1,5 +1,7 @@
 # The checklist of first start. group, package, name, what it is, ticked, where from, phone rule, MB, SHA-256 of the maker's key.
 # Phone rule: empty = one file for every phone, arm = only for phones with an ARM chip, m:a:x = the number of the version, divided by m, leaves a on ARM and x on x86_64.
+Shops	com.aurora.store	Aurora Store	The free apps from Google Play, without a Google account. Google sees what you get	yes	fdroid		10	5c83c7672b929955dc0a1db89a5e6ae4389e2eae7ec939956041694e5815f532
+Shops	org.fdroid.fdroid	F-Droid	A shop with thousands of free apps	yes	fdroid		12	43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab
 Every day	org.mozilla.fennec_fdroid	Web browser	Firefox under the name Fennec, with ad blockers	yes	fdroid	100:20:10	130	06665358efd8ba05be236a47a12cb0958d7d75dd939d77c2b31f5398537ebdc5
 Every day	net.thunderbird.android	Mail	Thunderbird. Works with Gmail, Outlook, iCloud and others	yes	fdroid		11	b6524779b3dbbc5ac17a5ac271ddb29dcfbf723578c238e03c3c217811356dd1
 Every day	app.organicmaps	Maps	Organic Maps. Finds the way without internet too	yes	fdroid		62	e216fc386c327ec88d056026f1dea27be2bc3f9d7ee956e4361c4b64ec459fe9
@@ -18,4 +20,3 @@ Handy	org.kde.kdeconnect_tp	Link to a PC	KDE Connect shares messages, files and 
 Handy	net.sourceforge.opencamera	Better camera	Open Camera, with many settings	no	fdroid		4	438991c968e8d308ca34078d37511c90c502d596baf9f0d0c5fbd1c9bf67df6d
 Handy	helium314.keyboard	Keyboard	HeliBoard. Never goes online	no	fdroid		21	5ec0a5313aa43558ee75b20b58ccd8194cdbf066df94a43ba288d933d60b86ce
 Handy	org.wikipedia	Wikipedia	All of it, to read offline too	no	fdroid		103	1c3ddb0e8f3258b0ff3b7b6a608d19e7cdeed38a5897bbda23bac155923b1267
-Handy	org.fdroid.fdroid	F-Droid	A shop with thousands of free apps	yes	fdroid		12	43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab
