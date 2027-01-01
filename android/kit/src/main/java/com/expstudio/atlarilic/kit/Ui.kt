@@ -180,7 +180,7 @@ class Ring(c: Context, var big: String, var small: String, var part: Float, priv
     fun set(b: String, s: String, v: Float) { big = b; small = s; part = v; pool?.run { val n = v.coerceIn(0f, 1f); if (kotlin.math.abs(n - level) > .004f) splash(.4f, (n - level) * 2); level = n }; contentDescription = "$b $s"; invalidate() }
     override fun onDraw(c: Canvas) {
         val l = Pearl.look; val w = context.dpf(14); val r = minOf(width, height) / 2f - w; val (x, y) = width / 2f to height / 2f
-        if (pool != null) { val d = context.dpf(1); val k = r + w * .6f; this.r.set(x - k, y - k, x + k, y + k); val live = drops.step(); val m = pool.step(); Water.draw(c, this.r, d, k, l.surface, 0, pool.h, Water.mix(color, if (l.dark) l.ground else Color.WHITE, if (l.dark) .52f else .60f), drops = if (live) drops.now else null); if (live || m) postInvalidateOnAnimation() } else {
+        if (pool != null) { val d = context.dpf(1); val k = r + w * .6f; this.r.set(x - k, y - k, x + k, y + k); val live = drops.step(); val m = pool.step(); Water.draw(c, this.r, d, k, l.surface, 0, pool.h, Water.mix(color, if (l.dark) l.ground else if (color == l.accent) 0xFFC4ECFF.toInt() else Color.WHITE, if (l.dark) .52f else .56f), drops = if (live) drops.now else null); if (live || m) postInvalidateOnAnimation() } else {
         p.style = Paint.Style.STROKE; p.strokeWidth = w; p.strokeCap = Paint.Cap.ROUND; p.color = l.line; c.drawCircle(x, y, r, p)
         p.color = color; c.drawArc(x - r, y - r, x + r, y + r, -90f, 360 * part.coerceIn(0f, 1f), false, p) }
         p.style = Paint.Style.FILL; p.textAlign = Paint.Align.CENTER; p.typeface = Typeface.create(l.font, Typeface.BOLD); p.color = l.ink; p.textSize = context.dpf(30)

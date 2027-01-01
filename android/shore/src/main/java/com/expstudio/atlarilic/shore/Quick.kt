@@ -97,9 +97,10 @@ object Rest {
 
 /** The water panel: brightness, volume, music and the switches, as drops and glasses. It opens over every app. */
 class Flow(c: Context, private val close: () -> Unit) : FrameLayout(c) {
-    private val l = Pearl.look; private val card = LinearLayout(c); private val tiles = ArrayList<Pair<Quick.T, Vessel>>(); private var song: LinearLayout? = null
+    private var l = Pearl.look; private var card = LinearLayout(c); private val tiles = ArrayList<Pair<Quick.T, Vessel>>(); private var song: LinearLayout? = null
     private val poll = object : Runnable { override fun run() { tiles.forEach { (t, v) -> t.on(context)?.let { if (v.on != it) v.on = it } }; music(); postDelayed(this, 900) } }
-    init {
+    init { build(c, true) }
+    private fun build(c: Context, first: Boolean) {
         setBackgroundColor(if (l.dark) 0x66000C18 else 0x40104A78); setOnClickListener { leave() }; isFocusable = true; isFocusableInTouchMode = true; contentDescription = "Water panel"
         card.orientation = LinearLayout.VERTICAL; card.isClickable = true; card.background = context.pearl(Pearl.alpha(l.ground, .90f), 38); card.setPadding(dp(18), dp(16), dp(18), dp(20)); Tilt.watch(card)
         val now = LocalDateTime.now(); val b = Quick.power(context)
@@ -113,16 +114,18 @@ class Flow(c: Context, private val close: () -> Unit) : FrameLayout(c) {
         shown.forEachIndexed { i, t ->
             if (i % cols == 0) { row = LinearLayout(c); card.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }) }
             val v = Vessel(c, t.icon, Quick.name(t.key), if (t.on(c) == true) 1.08f else 0f); tiles.add(t to v)
-            v.setOnClickListener { Pearl.tick(v); if (t.on(c) != null) v.on = !v.on; val goes = t.key in listOf("a_timer", "a_level", "a_helm", "a_screenshot", "a_lock", "a_power"); if (goes) { leave(); Native.ui.postDelayed({ Quick.tap(c, t.key) }, if (t.key == "a_screenshot") 500 else 120) } else { Quick.tap(c, t.key); removeCallbacks(poll); postDelayed(poll, 1800) } }
+            v.setOnClickListener { Pearl.tick(v); if (t.on(c) != null) v.on = !v.on; val goes = t.key in listOf("a_timer", "a_level", "a_helm", "a_screenshot", "a_lock", "a_power"); if (goes) { leave(); Native.ui.postDelayed({ Quick.tap(c, t.key) }, if (t.key == "a_screenshot") 500 else 120) } else { Quick.tap(c, t.key); removeCallbacks(poll); postDelayed(poll, 1800); if (t.key == "a_dark") postDelayed({ if (!gone && l.dark != Pearl.look.dark) again() }, 500) } }
             row!!.addView(LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(v, dp(62), dp(62)); addView(c.label(Quick.name(t.key), 11.5f, l.ink).apply { gravity = Gravity.CENTER; maxLines = 1; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; setPadding(0, dp(3), 0, 0) }) }, LinearLayout.LayoutParams(0, -2, 1f))
         }
         val rest = (cols - shown.size % cols) % cols; if (rest > 0) row?.addView(Space(c), LinearLayout.LayoutParams(0, 1, rest.toFloat()))
         val sv = ScrollView(c).apply { isVerticalScrollBarEnabled = false; addView(card); setOnClickListener { leave() } }
         addView(sv, LayoutParams(minOf(c.resources.displayMetrics.widthPixels - dp(16), dp(460)), -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
         setOnApplyWindowInsetsListener { _, i -> @Suppress("DEPRECATION") setPadding(0, i.systemWindowInsetTop, 0, i.systemWindowInsetBottom); i }
-        if (l.motion > 0) { alpha = 0f; animate().alpha(1f).setDuration(Pearl.ms(150)).start(); card.translationY = -dp(90).toFloat(); card.scaleX = .9f; card.scaleY = .9f; card.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(Pearl.ms(420)).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start() }
+        if (first && l.motion > 0) { alpha = 0f; animate().alpha(1f).setDuration(Pearl.ms(150)).start(); card.translationY = -dp(90).toFloat(); card.scaleX = .9f; card.scaleY = .9f; card.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(Pearl.ms(420)).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start() }
     }
     private fun dp(v: Number) = context.dp(v)
+    /** Light became dark or the other way round: the whole panel in the new colours. */
+    private fun again() { l = Pearl.look; removeAllViews(); tiles.clear(); shownSong = "-"; card = LinearLayout(context); build(context, false); requestApplyInsets() }
     private var shownSong = "-"
     /** What plays now, and its buttons. */
     private fun music() {
@@ -144,7 +147,7 @@ class Flow(c: Context, private val close: () -> Unit) : FrameLayout(c) {
 
 /** The water panel as a window of its own, for Android's quick settings and where gestures are off. */
 class Panel : Activity() {
-    override fun onCreate(b: Bundle?) { super.onCreate(b); P.init(this); Theme.apply(this); Water.look(this); window.decorView; window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0)); @Suppress("DEPRECATION") if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false) else window.decorView.systemUiVisibility = 0x700
+    override fun onCreate(b: Bundle?) { super.onCreate(b); P.init(this); Theme.apply(this); Water.look(this); window.decorView; window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0)); window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS); @Suppress("DEPRECATION") window.statusBarColor = 0; @Suppress("DEPRECATION") window.navigationBarColor = 0; @Suppress("DEPRECATION") if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false) else window.decorView.systemUiVisibility = 0x700
         if (Build.VERSION.SDK_INT >= 31) window.setBackgroundBlurRadius(dp(22)); setContentView(Flow(this) { finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }) }
     companion object { fun intent(c: Context) = Intent(c, Panel::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 }
