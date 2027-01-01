@@ -11,7 +11,7 @@ class Main : Screen() {
     private companion object {
         val parts = listOf(Part("shore", "Home and Control", "The home screen and the settings"), Part("reef", "Antivirus and Store", "Checks apps and gets new ones"), Part("harbor", "Files", "Works like the explorer on a computer"),
             Part("aluminium", "Aluminium", "The browser"), Part("tide", "Cleaner", "Makes room"), Part("planner", "Planner", "Dates and to-dos"), Part("people", "People", "Contacts"), Part("shutter", "Camera", "Photos and level video"), Part("calls", "Calls", "The phone app"), Part("texts", "Texts", "Messages"),
-            Part("fathom", "AI Chat", "Runs AI on the phone itself"), Part("beacon", "Server", "Puts websites online"))
+            Part("fathom", "AI Chat", "With Atla, the AI that uses the phone for you"), Part("beacon", "Server", "Puts websites online"))
         var busy = false
     }
     @Suppress("DEPRECATION") private fun have(p: Part): Boolean = runCatching { packageManager.getPackageInfo(p.pkg, 0).versionName == packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault(false)

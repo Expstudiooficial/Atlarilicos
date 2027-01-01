@@ -27,7 +27,7 @@ object Talk {
 
 /** Atla at work. The loop: ask the brain what is next, do it, look at the screen, and again. Stop works at every moment. */
 class Atla : Service() {
-    private var body: Body? = null; private var job: Thread? = null; @Volatile private var stop = false; @Volatile private var line: HttpURLConnection? = null; private var begun = false; private var lock: PowerManager.WakeLock? = null
+    private var body: Body? = null; private var job: Thread? = null; @Volatile private var stop = false; @Volatile private var line: HttpURLConnection? = null; private var lock: PowerManager.WakeLock? = null
     private val said = LinkedBlockingQueue<Pair<Boolean, String>>(); private var since = 0L; private var spoken = false; private var voice: Voice? = null; private val skin by lazy { Skin(this) }
     override fun onBind(i: Intent?): IBinder? = null
     override fun onCreate() { super.onCreate(); P.init(this); Pearl.load(this); now = this; getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("atla", "Atla at work", NotificationManager.IMPORTANCE_LOW)); registerReceiver(off, IntentFilter(Intent.ACTION_SCREEN_OFF)) }
@@ -45,13 +45,13 @@ class Atla : Service() {
     fun reply(yes: Boolean, text: String) { said.offer(yes to text) }
 
     private fun say(text: String, spoken: Boolean) {
-        if (text.isBlank()) return; val before = job; stop = true; runCatching { line?.disconnect() }; before?.interrupt(); this.spoken = spoken; Talk.add("me", text.trim()); skin.hide(); voice?.hush()
+        if (text.isBlank()) return; val before = job; if (working) halt(""); this.spoken = spoken; Talk.add("me", text.trim()); skin.hide(); voice?.hush()
         job = Thread({ runCatching { before?.join(8000) }; stop = false; said.clear(); working = true; try { work(text.trim()) } catch (_: InterruptedException) {} catch (e: Throwable) { if (!stop) end(e.message ?: "Something went wrong", false) } finally { runCatching { body?.end() }; body = null; if (Thread.currentThread() == job) { working = false; Native.ui.post { skin.pill(null); Talk.set(""); lock?.release(); lock = null; rest() } } } }, "atla").also { it.start() }
     }
     private fun show(t: String) { Talk.set(t); Native.ui.post { if (!stop) { if (body != null) skin.pill(t); front(t) } } }
     private fun work(text: String) {
         show("Thinking"); lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "atla:work").apply { acquire(4 * 3_600_000L) }
-        val s = service(); body = Body.here(this)?.also { runCatching { it.start(if (s == "local") 900 else 1170) }.onFailure { e -> runCatching { body?.end() }; throw EngineError("I cannot see the screen: ${e.message}") } }
+        val s = service(); body = Body.here(this)?.also { runCatching { it.start(if (s == "local") 900 else 1170) }.onFailure { e -> runCatching { it.end() }; throw EngineError("I cannot see the screen: ${e.message}") } }
         if (!begun) { if (s == "local") Near.ready(this) { show(it) }; Native.ask("atla.begin", "setup" to setup(s)); begun = true }
         since = SystemClock.elapsedRealtime(); var step = ask("say", text, true)
         while (!stop) { if (step.has("say")) { Talk.add("atla", step.getString("say")); show(step.getString("say")) }
@@ -139,9 +139,11 @@ class Atla : Service() {
     }
     companion object {
         @Volatile var now: Atla? = null; @Volatile var working = false
+        /** The talk goes on with the next question, until the person starts over. */
+        @Volatile private var begun = false
         fun service() = when (P.s("a_service")) { "My_server" -> "own"; "On_this_phone" -> "local"; else -> P.s("a_service").lowercase() }
         fun send(c: Context, text: String, spoken: Boolean) { c.startForegroundService(Intent(c, Atla::class.java).setAction("say").putExtra("text", text).putExtra("spoken", spoken)) }
-        fun tell(c: Context, what: String) { if (now != null) c.startForegroundService(Intent(c, Atla::class.java).setAction(what)) else if (what == "new") Talk.lines.clear() }
+        fun tell(c: Context, what: String) { if (what == "new") begun = false; if (now != null) c.startForegroundService(Intent(c, Atla::class.java).setAction(what)) else if (what == "new") Talk.lines.clear() }
         /** What is still missing before Atla can answer, or nothing. */
         fun lacks(c: Context): String? = when (val s = service()) { "local" -> if (Near.model(c) == null) "Atla needs Gemma 4 on this phone, or a key for another AI." else null; "own" -> if (P.s("a_url").isEmpty()) "Atla needs the address of your server." else null; else -> if (Keys.has(s)) null else "Atla needs a key for ${nice(P.s("a_service"))}." }
     }

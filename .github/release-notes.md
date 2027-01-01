@@ -1,10 +1,36 @@
 **On a Windows PC:** download `AtlarilicOS.exe` and open it. It gets the rest by itself. If you have an older version, it offers the update by itself; or close the phone and open the new program. Your apps and files stay.
 
-**On a phone:** `atlarilic-1.5.1-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
+**On a phone:** `atlarilic-1.6.0-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
 
-**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.5.1.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
+**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.6.0.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
 
 **Only the apps:** the `.apk` files install on any Android 8 or newer phone. If one does not go over the older version, remove that first.
+
+### New in 1.6: Atla, our own AI helper
+iPhones have Siri, others have Gemini, and now Atlarilic has **Atla**. Tell it what you want and it does it on your phone, in any app: it looks at the screen, taps, types, scrolls, opens and closes apps, and tells you when it is done. A drop of water stays at the top with what it is doing and a **Stop** button.
+
+**Open it** from the water panel, with any gesture of the home screen, from Android's quick settings, or the way your phone calls its assistant. Talk or type.
+
+**Try saying**
+- "Open YouTube and scroll Shorts for 20 minutes"
+- "What is on my screen?" or "Explain this page to me"
+- "Fill in this form, my name is Alex"
+- "Turn on dark mode and set the brightness to 30"
+- "Set an alarm for 7:00", "Close Chrome", "Remember that I like window seats"
+
+**You choose the AI** (AI Chat, *Atla*)
+- **With your own key**: Gemini, Claude, ChatGPT, OpenRouter, or a server of your own. Fast and smart. Its maker may charge you, and it gets what you ask and pictures of your screen while Atla works
+- **On the phone itself**: Gemma 4 E4B, a 4.6 GB download that Atla offers. Nothing leaves the phone. If it does not fit into memory it streams from storage. This is slow: tens of seconds for each step on a strong phone, minutes on a small one
+
+**It sees like a film**: while it works, the screen runs through its memory all the time, and it gets the last moments as several pictures. It can watch a clip for up to 20 seconds. The screen is never saved.
+
+**What it never does alone**: before it pays, buys, sends, posts, deletes, installs or signs in, it asks you, and the phone checks that, not only the AI. Passwords it cannot read and leaves to you. It stops when the screen goes off. Keys are locked by the phone and are in no backup.
+
+**What it is not**: it does not listen in the background, so there is no "Hey Atla". Speaking needs a speech service on the phone or a Gemini key. AIs make mistakes, so keep an eye on it. We checked it with a pretend AI and with Gemma 4, not yet with paid keys. Tell us how yours does.
+
+### Better in 1.6
+- **The water panel goes away** when you push it up, and nothing behind it can be touched while it is open
+- Music in the panel has a line of its own on narrow phones
 
 ### New in 1.5: everything is water
 The water panel can also take the place of Android's quick settings: Control, *Water panel*, pull down from the right half or the whole width. Messages from your apps show in it, one to open, one or all to clear. The water wallpaper can be on the lock screen too.

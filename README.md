@@ -17,10 +17,14 @@ A phone system built on Android 17, by Exp_Studio. White, calm, and changeable d
 | **Code** | Write and run Python, C, C++, Rust, Go, Java, Node and 8 more, on the phone's own processor |
 | **Antivirus** | Checks apps before they install and files as they appear, and shows who can use your camera, location and more |
 | **Cleaner** | Frees storage. Everything it cleans can be undone |
-| **AI Chat** | AI on the phone, no internet needed. Models bigger than memory stream from storage |
+| **AI Chat** | AI on the phone, no internet needed. Models bigger than memory stream from storage. **Atla** lives here: a helper that looks at the screen and taps, types and scrolls for you |
 | **Server** | Turns the phone into a server: websites, file sharing, proxy, ad-blocking DNS, database, webhooks |
 | **Maker** | Design things in 3D and print them on a Bambu Lab printer. Also [for Windows](https://github.com/Expstudiooficial/Atlarilicos/tree/maker). You can remove it |
 | **PyCmd** | A console with Python. You can remove it |
+
+### New in 1.6
+
+- **Atla**, our own AI helper. Tell it what you want and it does it in any app, with a Stop button always on the screen. It runs with your own key for Gemini, Claude, ChatGPT, OpenRouter or your own server, or with Gemma 4 on the phone itself, which is private but slow. It asks before anything important.
 
 ### New in 1.5
 
@@ -66,7 +70,7 @@ Windows may warn that the program is from an unknown publisher, because it is no
 
 ## Look at it without changing your phone
 
-`Try-Atlarilic-1.5.1.apk` puts Atlarilic's home screen, Atlarium, Files, browser and more on any Android 8 or newer, also inside an app that runs a second Android such as Virtual Master. It has everything inside and every app can be uninstalled again. This is the look and the apps, not the whole system: such apps cannot start another system's image. Code, PC Apps, Macros and the desktop need the real Atlarilic OS.
+`Try-Atlarilic-1.6.0.apk` puts Atlarilic's home screen, Atlarium, Files, browser and more on any Android 8 or newer, also inside an app that runs a second Android such as Virtual Master. It has everything inside and every app can be uninstalled again. This is the look and the apps, not the whole system: such apps cannot start another system's image. Code, PC Apps, Macros and the desktop need the real Atlarilic OS.
 
 ## Put it on a phone
 
