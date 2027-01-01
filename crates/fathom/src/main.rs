@@ -26,7 +26,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut msgs = vec![];
     if let Some(s) = &sys { msgs.push(("system", &s[..])); }
     msgs.push(("user", &user[..]));
-    let prompt = e.tok.chat(&msgs, a.iter().any(|x| x == "--think"));
+    let mut prompt = e.tok.chat(&msgs, a.iter().any(|x| x == "--think"));
+    // A picture as plain bytes: --eye FILE.gguf --see FILE.ppm
+    if let (Some(eye), Some(pic)) = (opt("--eye"), opt("--see")) {
+        e.open_eye(Path::new(&eye), true)?;
+        let (b, t) = (std::fs::read(pic)?, Instant::now());
+        let head: Vec<&[u8]> = b.splitn(4, |c| c.is_ascii_whitespace()).collect();
+        let n = |i: usize| -> Result<usize, String> { head.get(i).and_then(|v| std::str::from_utf8(v).ok()).and_then(|v| v.parse().ok()).ok_or("that is not a P6 picture".to_string()) };
+        let (w, h) = (n(1)?, n(2)?);
+        let ids = e.look(&b[b.len() - w * h * 3..], w, h, num("--detail", 280.0)? as usize)?;
+        eprintln!("[picture {w}x{h}: {} places in {:.1}s]", ids.len(), t.elapsed().as_secs_f64());
+        prompt = vec![];
+        e.tok.control("<bos><|turn>user\n<|image>", &mut prompt); prompt.extend(ids); e.tok.control("<image|>", &mut prompt); e.tok.encode(&user, &mut prompt); e.tok.control("<turn|>\n<|turn>model\n", &mut prompt);
+    }
+    if a.iter().any(|x| x == "--tokens") { eprintln!("{prompt:?}"); }
     let o = Opts { max: num("-n", 256.0)? as usize, temp: num("--temp", 0.7)? as f32, guess: num("--guess", 8.0)? as usize, repeat: num("--repeat", 1.05)? as f32, ..Default::default() };
     let read0 = e.bytes_read();
     let mut out = std::io::stdout().lock();

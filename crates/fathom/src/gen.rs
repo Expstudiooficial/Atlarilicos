@@ -15,8 +15,8 @@ impl Rng { fn f(&mut self) -> f32 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 
 
 fn sample(l: &mut [f32], hist: &[u32], o: &Opts, r: &mut Rng) -> u32 {
     if o.repeat != 1.0 {
-        let mut done = std::collections::HashSet::new();
-        for &t in hist.iter().rev().take(64) { if done.insert(t) { let v = &mut l[t as usize]; *v = if *v > 0.0 { *v / o.repeat } else { *v * o.repeat }; } }
+        let (mut done, n) = (std::collections::HashSet::new(), l.len());
+        for &t in hist.iter().rev().filter(|t| (**t as usize) < n).take(64) { if done.insert(t) { let v = &mut l[t as usize]; *v = if *v > 0.0 { *v / o.repeat } else { *v * o.repeat }; } }
     }
     if o.temp <= 0.0 { return argmax(l); }
     let k = o.top_k.clamp(1, l.len());

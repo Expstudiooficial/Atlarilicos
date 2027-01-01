@@ -4,10 +4,10 @@ use std::{collections::{BinaryHeap, HashMap}, io, cmp::Reverse};
 
 pub struct Tokenizer {
     pub vocab: Vec<Vec<u8>>, ids: HashMap<Vec<u8>, u32>, merges: HashMap<(u32, u32), (u32, u32)>, scores: Vec<f32>,
-    special: Vec<(String, u32)>, is_special: Vec<bool>, spm: bool, digits: usize, add_bos: bool, pub bos: Option<u32>, pub eos: Vec<u32>, pub format: Chat,
+    special: Vec<(String, u32)>, is_special: Vec<bool>, spm: bool, lines: bool, digits: usize, add_bos: bool, pub bos: Option<u32>, pub eos: Vec<u32>, pub format: Chat,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Chat { ChatMl, Llama3, Inst, Zephyr, Plain }
+pub enum Chat { ChatMl, Llama3, Inst, Zephyr, Gemma, Plain }
 
 /// GPT-2's reversible byte alphabet, as char -> byte.
 fn byte_alphabet() -> HashMap<char, u8> {
@@ -24,7 +24,7 @@ impl Tokenizer {
     pub fn load(g: &Gguf) -> io::Result<Tokenizer> {
         let get = |k: &str| g.meta.get(&format!("tokenizer.ggml.{k}"));
         let model = get("model").and_then(Val::s).unwrap_or("");
-        let spm = match model { "llama" => true, "gpt2" => false, m => return bad(format!("tokenizer type '{m}' is not supported")) };
+        let (spm, lines) = match model { "llama" => (true, false), "gpt2" => (false, false), "gemma4" => (false, true), m => return bad(format!("tokenizer type '{m}' is not supported")) };
         let Some(toks) = get("tokens").and_then(Val::a) else { return bad("model has no vocabulary") };
         let types: Vec<u64> = get("token_type").and_then(Val::a).map(|a| a.iter().map(|v| v.u().unwrap_or(1)).collect()).unwrap_or_default();
         let ty = |i: usize| types.get(i).copied().unwrap_or(1);
@@ -35,7 +35,7 @@ impl Tokenizer {
             let sp = matches!(ty(i), 3 | 4);
             is_special.push(ty(i) == 3);
             if sp { if !s.is_empty() { special.push((s.to_string(), i as u32)); } return s.as_bytes().to_vec(); }
-            if spm {
+            if spm || lines {
                 if let (6, Some(b)) = (ty(i), s.strip_prefix("<0x").and_then(|h| u8::from_str_radix(h.trim_end_matches('>'), 16).ok())) { return vec![b]; }
                 s.replace('▁', " ").into_bytes()
             } else { s.chars().flat_map(|c| match alpha.get(&c) { Some(b) => vec![*b], None => c.to_string().into_bytes() }).collect() }
@@ -49,7 +49,7 @@ impl Tokenizer {
         }
         let mut merges = HashMap::new();
         if !spm {
-            let un = |s: &str| -> Vec<u8> { s.chars().filter_map(|c| alpha.get(&c).copied()).collect() };
+            let un = |s: &str| -> Vec<u8> { if lines { return s.replace('▁', " ").into_bytes(); } s.chars().filter_map(|c| alpha.get(&c).copied()).collect() };
             for (r, m) in get("merges").and_then(Val::a).unwrap_or(&[]).iter().enumerate() {
                 let Some((a, b)) = m.s().and_then(|s| s.split_once(' ')) else { continue };
                 let (a, b) = (un(a), un(b));
@@ -61,22 +61,22 @@ impl Tokenizer {
         let id = |k: &str| get(k).and_then(Val::u).map(|v| v as u32);
         let find = |s: &str| special.iter().find(|x| x.0 == s).map(|x| x.1);
         let mut eos: Vec<u32> = id("eos_token_id").into_iter().collect();
-        for s in ["<|im_end|>", "<|eot_id|>", "<|endoftext|>", "<|end|>", "<|end_of_text|>", "</s>"] { if let Some(i) = find(s) { if !eos.contains(&i) { eos.push(i); } } }
+        for s in ["<turn|>", "<|tool_response>", "<|im_end|>", "<|eot_id|>", "<|endoftext|>", "<|end|>", "<|end_of_text|>", "</s>"] { if let Some(i) = find(s) { if !eos.contains(&i) { eos.push(i); } } }
         let tpl = g.meta.get("tokenizer.chat_template").and_then(Val::s).unwrap_or("");
-        let format = if tpl.contains("<|im_start|>") { Chat::ChatMl } else if tpl.contains("<|start_header_id|>") { Chat::Llama3 } else if tpl.contains("[INST]") { Chat::Inst } else if tpl.contains("<|user|>") { Chat::Zephyr } else { Chat::Plain };
+        let format = if lines { Chat::Gemma } else if tpl.contains("<|im_start|>") { Chat::ChatMl } else if tpl.contains("<|start_header_id|>") { Chat::Llama3 } else if tpl.contains("[INST]") { Chat::Inst } else if tpl.contains("<|user|>") { Chat::Zephyr } else { Chat::Plain };
         let pre = get("pre").and_then(Val::s).unwrap_or("");
         let digits = if pre.starts_with("llama") || pre == "smaug-bpe" { 3 } else { 1 };
-        let add_bos = get("add_bos_token").and_then(Val::b).unwrap_or(spm || pre == "llama-bpe");
-        Ok(Tokenizer { bos: id("bos_token_id"), add_bos, vocab, ids, merges, scores, special, is_special, spm, digits, eos, format })
+        let add_bos = get("add_bos_token").and_then(Val::b).unwrap_or(spm || lines || pre == "llama-bpe");
+        Ok(Tokenizer { bos: id("bos_token_id"), add_bos, vocab, ids, merges, scores, special, is_special, spm, lines, digits, eos, format })
     }
 
     /// Encode plain text. Control tokens written inside it stay ordinary text, so a document
     /// cannot fake a system message.
     pub fn encode(&self, text: &str, out: &mut Vec<u32>) {
-        if self.spm { self.spm_encode(text, out) } else { for w in split_words(text, self.digits) { self.bpe(w.as_bytes(), out); } }
+        if self.spm { self.spm_encode(text, out) } else if self.lines { self.line_encode(text, out) } else { for w in split_words(text, self.digits) { self.bpe(w.as_bytes(), out); } }
     }
     /// Encode a template piece, where control tokens are real.
-    fn control(&self, text: &str, out: &mut Vec<u32>) {
+    pub fn control(&self, text: &str, out: &mut Vec<u32>) {
         let mut rest = text;
         while !rest.is_empty() {
             let hit = self.special.iter().filter_map(|(s, id)| rest.find(s.as_str()).map(|p| (p, Reverse(s.len()), *id))).min();
@@ -84,6 +84,19 @@ impl Tokenizer {
             if p > 0 { self.encode(&rest[..p], out); }
             out.push(id);
             rest = &rest[p + l..];
+        }
+    }
+    /// Gemma 4: whole lines are merged, letter by letter, and runs of line breaks stand alone.
+    fn line_encode(&self, text: &str, out: &mut Vec<u32>) {
+        let mut rest = text;
+        while !rest.is_empty() {
+            let nl = rest.starts_with('\n');
+            let (w, r) = rest.split_at(rest.find(|c| (c == '\n') != nl).unwrap_or(rest.len()));
+            rest = r;
+            if nl { if let Some(&i) = self.ids.get(w.as_bytes()) { out.push(i); continue; } }
+            let (mut syms, mut b) = (vec![], [0; 4]);
+            for c in w.chars() { let s = c.encode_utf8(&mut b).as_bytes(); match self.ids.get(s) { Some(&i) => syms.push(i), None => syms.extend(s.iter().filter_map(|x| self.ids.get(&[*x][..]).copied())) } }
+            self.merge(syms, out, |a, b| self.merges.get(&(a, b)).map(|&(r, z)| (r as i64, z)));
         }
     }
     fn bpe(&self, w: &[u8], out: &mut Vec<u32>) {
@@ -123,13 +136,18 @@ impl Tokenizer {
         }
         out.extend(s.into_iter().filter(|&x| x != DEAD));
     }
-    pub fn decode(&self, id: u32) -> &[u8] { if self.is_special.get(id as usize).copied().unwrap_or(true) { &[] } else { &self.vocab[id as usize] } }
+    pub fn decode(&self, id: u32) -> &[u8] {
+        // Gemma writes its thoughts between its own two marks. The screens know these.
+        if self.lines { match self.vocab.get(id as usize).map_or(&[][..], |v| &v[..]) { b"<|channel>" => return b"<think>", b"<channel|>" => return b"</think>", _ => {} } }
+        if self.is_special.get(id as usize).copied().unwrap_or(true) { &[] } else { &self.vocab[id as usize] }
+    }
 
     /// Turn a conversation of (role, text) into the model's own prompt format.
     pub fn chat(&self, msgs: &[(&str, &str)], think: bool) -> Vec<u32> {
         let mut o = vec![];
         if let (true, Some(b)) = (self.add_bos, self.bos) { o.push(b); }
         let mut sys = String::new();
+        if self.format == Chat::Gemma && think && msgs.first().is_none_or(|m| m.0 != "system") { self.control("<|turn>system\n<|think|>\n<turn|>\n", &mut o); }
         for &(role, text) in msgs {
             let role = match role { "system" | "assistant" => role, _ => "user" };
             match self.format {
@@ -141,6 +159,12 @@ impl Tokenizer {
                     "user" => { self.encode(&format!("[INST] {}{text} [/INST]", std::mem::take(&mut sys)), &mut o); }
                     _ => { self.encode(text, &mut o); self.control("</s>", &mut o); }
                 },
+                Chat::Gemma => {
+                    let role = if role == "assistant" { "model" } else { role };
+                    self.control(&format!("<|turn>{role}\n"), &mut o);
+                    if think && role == "system" { self.control("<|think|>\n", &mut o); }
+                    self.encode(text.trim(), &mut o); self.control("<turn|>\n", &mut o);
+                }
                 Chat::Plain => self.encode(&format!("{role}: {text}\n"), &mut o),
             }
         }
@@ -151,6 +175,7 @@ impl Tokenizer {
             }
             Chat::Llama3 => self.control("<|start_header_id|>assistant<|end_header_id|>\n\n", &mut o),
             Chat::Zephyr => self.control("<|assistant|>\n", &mut o),
+            Chat::Gemma => self.control("<|turn>model\n", &mut o),
             Chat::Inst => {}
             Chat::Plain => self.encode("assistant:", &mut o),
         }
