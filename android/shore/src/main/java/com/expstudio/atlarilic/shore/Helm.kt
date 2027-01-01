@@ -46,11 +46,19 @@ class Helm : Screen() {
     fun tone(kind: Int, now: android.net.Uri?) { if (!Allow.ours(this) && !Allow.settings(this)) return Allow.askSettings(this); toning = kind; runCatching { @Suppress("DEPRECATION") startActivityForResult(Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, kind).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, now), 8) }.onFailure { note("This phone has no list of sounds") } }
     private var toning = 1
     private fun shop() { runCatching { startActivity(Intent().setClassName("com.expstudio.atlarilic.reef", "com.expstudio.atlarilic.reef.Starter")) }.onFailure { note("This needs the app Antivirus") } }
-    private fun google() = open("Google services") { val on = Google.state(this@Helm) ?: false; text(Google.WHAT)
+    /** On other phones Google's own services belong to the phone, and our switch would do nothing. */
+    private fun theirs() = open("Google services") {
+        val store = packageManager.getLaunchIntentForPackage("com.android.vending"); val here = runCatching { packageManager.getApplicationInfo(Google.GMS, 0).enabled }.getOrDefault(false)
+        text(if (here) "This phone came with Google's own services and they are on. Atlarilic leaves them as they are, so apps, messages and payments through Google work as before." else "This phone has no Google services. Apps that need them may not work.")
+        if (store != null) row("Google Play", "Apps, and the ways you pay", R.drawable.ic_app) { runCatching { startActivity(store) }.onFailure { note("That page did not open") } }
+        if (here) row("Google account", "Accounts on this phone", R.drawable.ic_sliders) { runCatching { startActivity(Intent(Settings.ACTION_SYNC_SETTINGS)) }.onFailure { note("That page did not open") } }
+        text("The free replacement for Google's services, microG, is only in the whole Atlarilic OS.")
+    }
+    private fun google() = if (!Google.free) theirs() else open("Google services") { val on = Google.state(this@Helm) ?: false; text(Google.WHAT)
         switch("Google services", if (on) "Google knows a number of this phone" else "This phone does not talk to Google", on) { v -> Native.run({ Grip.ask("google", "on" to v) }, ::note) { note(if (v) "On. Restart apps that missed it." else "Off"); refresh() } }
         if (on) { row("Google account", "Sign in for apps that want one. The phone itself never needs it", R.drawable.ic_app) { runCatching { startActivity(Intent(Settings.ACTION_ADD_ACCOUNT).putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google"))) }.onFailure { note("That page did not open") } }
             row("All its settings", "Push messages, place, self-check", R.drawable.ic_grid) { runCatching { startActivity(Intent("com.google.android.gms.settings.GOOGLE_SETTINGS").setPackage(Google.GMS)) }.recoverCatching { startActivity(Intent(Intent.ACTION_MAIN).setClassName(Google.GMS, "org.microg.gms.ui.SettingsActivity")) }.onFailure { note("That page did not open") } } }
-        head("What does not work"); text("Google checks some apps, mostly banks, payments and a few games, for a phone it has approved itself. Those may refuse to start here. Paying with the phone through Google does not work.") }
+        head("What does not work"); text("Google checks some apps, mostly banks, payments and a few games, for a phone it has approved itself. Those may refuse to start here. Paying in shops by holding the phone to the till does not work.") }
     private fun sites() = open("Websites as apps") {
         text("A website you add here sits between your apps and opens in the browser."); button("Add a website", icon = R.drawable.ic_plus) { ask("Address", "example.com", ok = "Next") { a -> val u = Sites.address(a); if (u == null) note("That is not a web address") else ask("Name", "Name", android.net.Uri.parse(u).host.orEmpty().removePrefix("www.").substringBefore('.').replaceFirstChar { it.uppercase() }, ok = "Add") { n -> Sites.add(this@Helm, Site(n.trim().ifEmpty { "Website" }, u, Pearl.look.accent)); refresh() } } }
         val mine = Sites.mine(); for (s in mine.filter { m -> Sites.known.none { it.url == m.url } }) row(s.name, s.url, R.drawable.ic_globe) { confirm("Remove ${s.name}?", "Only the icon goes. The website stays as it is.", "Remove") { Sites.remove(this@Helm, s.url); refresh() } }
@@ -150,4 +158,6 @@ class Setup : Screen() {
 /** microG, the free rebuild of Google's services that comes with the system. Null where it is missing. */
 object Google { const val GMS = "com.google.android.gms"
     const val WHAT = "Many apps need Google for push messages, maps and sign in. Atlarilic has a free rebuild of those services, called microG, that tells Google much less. Google still gets a number for this phone and sees which apps get push messages."
-    fun state(c: android.content.Context): Boolean? = runCatching { c.packageManager.getApplicationInfo(GMS, 0) }.getOrNull()?.enabled?.takeIf { java.io.File("/system/etc/microg.xml").exists() } }
+    /** Whether the free rebuild is part of this system. */
+    val free get() = java.io.File("/system/etc/microg.xml").exists()
+    fun state(c: android.content.Context): Boolean? = runCatching { c.packageManager.getApplicationInfo(GMS, 0) }.getOrNull()?.enabled?.takeIf { free } }
