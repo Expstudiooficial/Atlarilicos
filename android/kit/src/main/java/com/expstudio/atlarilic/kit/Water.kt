@@ -24,14 +24,16 @@ object Water {
     var still = false; private set
     fun look(c: Context) { val l = Pearl.look; still = l.motion <= 0f || l.calm && c.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true }
 
-    private val glass by lazy { if (Build.VERSION.SDK_INT >= 33) RuntimeShader(GLASS) else null }
+    // Older Androids do not know this class, and even a cast to it stops the app there. So it is only named where the version is checked.
+    private var glass: Any? = null
+    @android.annotation.TargetApi(33) private fun lens() = glass as RuntimeShader? ?: RuntimeShader(GLASS).also { glass = it }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val rim = Paint(Paint.ANTI_ALIAS_FLAG); private val path = Path(); private val whole = Path(); private val none = FloatArray(12); private val box = RectF()
     fun mix(a: Int, b: Int, t: Float) = ArgbEvaluator().evaluate(t, a, b) as Int
     /** A body of glass and water. [side] is where water stands on: -1 none, 0 the bottom, 1 the left. [blob] turns it into two drops that hang together: x, radius, x, radius. Use it on the main thread. */
     fun draw(c: Canvas, r: RectF, d: Float, radius: Float, fill: Int, side: Int = -1, h: FloatArray? = null, sea: Int = 0, blob: FloatArray? = null, drops: FloatArray? = null) {
-        val l = Pearl.look; val g = glass; val round = radius.coerceAtMost(minOf(r.width(), r.height()) / 2)
+        val l = Pearl.look; val round = radius.coerceAtMost(minOf(r.width(), r.height()) / 2)
         if (r.width() < 1 || r.height() < 1) return
-        if (g != null && Build.VERSION.SDK_INT >= 33 && c.isHardwareAccelerated) {
+        if (Build.VERSION.SDK_INT >= 33 && c.isHardwareAccelerated) { val g = lens()
             g.setFloatUniform("box", r.centerX(), r.centerY(), r.width() / 2, r.height() / 2); g.setFloatUniform("corner", round); g.setFloatUniform("d", d)
             g.setFloatUniform("turn", Math.toRadians(Tilt.angle.toDouble()).toFloat()); g.setFloatUniform("time", if (still) 3f else SystemClock.uptimeMillis() % 628_318 / 1000f); g.setFloatUniform("shine", l.shine); g.setFloatUniform("night", if (l.dark) 1f else 0f)
             colour(g, "fill", fill); colour(g, "sea", sea); g.setFloatUniform("side", side.toFloat()); if (blob == null) g.setFloatUniform("blob", 0f, 0f, 0f, 0f) else g.setFloatUniform("blob", blob)

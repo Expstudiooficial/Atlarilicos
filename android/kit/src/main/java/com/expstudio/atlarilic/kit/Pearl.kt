@@ -60,7 +60,7 @@ object Pearl {
     fun alpha(c: Int, a: Float) = Color.argb((Color.alpha(c) * a).toInt(), Color.red(c), Color.green(c), Color.blue(c))
     /** Edge to edge, with status bar icons that suit the background. */
     fun window(a: Activity) {
-        val w = a.window
+        val w = a.window; w.decorView  // Android makes the window's inside now. Without it there are no bars to colour yet.
         w.setBackgroundDrawable(if (look.water) Ground() else android.graphics.drawable.ColorDrawable(look.ground))
         @Suppress("DEPRECATION") run { w.statusBarColor = 0; w.navigationBarColor = 0 }
         if (android.os.Build.VERSION.SDK_INT >= 29) { w.isNavigationBarContrastEnforced = false; w.isStatusBarContrastEnforced = false }

@@ -24,21 +24,27 @@ class Helm : Screen() {
                 a.take(14).forEach { phone.item(hits, it) }; b.take(8).forEach { settingRow(hits, it, ::changed) }; if (hits.childCount == 0) { hits.text("Nothing here has that name."); hits.row("Look through the hidden settings", icon = R.drawable.ic_search) { phone.raw() } } } })
         with(rest) {
             val n = Updates.known(); if (n != null) row("Atlarilic OS ${n.version} is here", "Tap to see what is new", R.drawable.ic_download, tint = Pearl.look.good) { updates() }
-            head("This phone"); for (g in Phone.groups) row(g, Phone.all.count { it.group == g }.let { count(it, "setting") }, Phone.icon(g)) { phone.group(g) }
+            val ours = Allow.ours(this@Helm); if (!ours) row("Make everything work here", Allow.count(this@Helm), R.drawable.ic_drop) { allow() }
+            head("This phone"); for (g in Phone.groups.filter { g -> ours || Phone.all.any { it.group == g && it.kind != "part" && (it.kind != "page" || Phone.opens(this@Helm, Phone.page(it.key))) } }) row(g, Phone.all.count { it.group == g }.let { count(it, "setting") }, Phone.icon(g)) { phone.group(g) }
             head("Home screen"); row("Looks and home screen", count(own.size, "option"), R.drawable.ic_image) { looks() }
             head("System")
             row("Atlarium", "Browser, mail, maps, chats and more", R.drawable.ic_download) { shop() }
             Google.state(this@Helm)?.let { row("Google services", if (it) "On" else "Off", R.drawable.ic_globe) { google() } }
-            row("System updates", if (Updates.mine.isEmpty()) "" else "Version ${Updates.mine}", R.drawable.ic_refresh) { updates() }
-            row("Phone as a computer", "With a monitor, a TV or a mouse", R.drawable.ic_window) { computer() }
-            row("Windows programs", if (P.b("exe")) "On (experimental)" else "Off (experimental)", R.drawable.ic_window) { exe() }
+            if (!ours) row("New versions", "Try Atlarilic and the whole system", R.drawable.ic_refresh) { Allow.go(this@Helm, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Updates.PAGE))) } else row("System updates", if (Updates.mine.isEmpty()) "" else "Version ${Updates.mine}", R.drawable.ic_refresh) { updates() }
+            if (ours) row("Phone as a computer", "With a monitor, a TV or a mouse", R.drawable.ic_window) { computer() }
+            if (ours) row("Windows programs", if (P.b("exe")) "On (experimental)" else "Off (experimental)", R.drawable.ic_window) { exe() }
             row("Move to another phone", "Take your contacts, messages and apps with you, also to other systems", R.drawable.ic_send) { move() }
             packageManager.getInstalledApplications(0).filter { mayGo(it.packageName) && !it.enabled }.forEach { p -> val n = if (p.packageName == MAKER) "Maker" else "PyCmd"; row("Bring $n back", "You removed it", R.drawable.ic_app) { Native.run({ Grip.ask("app.back", "app" to p.packageName) }, { note(it) }) { note("$n is back"); refresh() } } }
-            row("Hidden settings", "Everything Android remembers, by its inner name", R.drawable.ic_database) { phone.raw() }
+            if (ours) row("Hidden settings", "Everything Android remembers, by its inner name", R.drawable.ic_database) { phone.raw() }
             row("Android's own pages", "All the settings that came with Android", R.drawable.ic_window) { phone.more() }
-            row("Restart or switch off", icon = R.drawable.ic_power) { choose("Restart or switch off", listOf("Restart", "Switch off")) { i -> Native.run({ Grip.ask(if (i == 0) "power.restart" else "power.off") }, { note(it) }) {} } }
+            row("Restart or switch off", icon = R.drawable.ic_power) { if (!ours) { if (Hands.now?.performGlobalAction(6) != true) Allow.askHands(this@Helm) } else choose("Restart or switch off", listOf("Restart", "Switch off")) { i -> Native.run({ Grip.ask(if (i == 0) "power.restart" else "power.off") }, { note(it) }) {} } }
         }
     }
+    private fun allow() = open("Make everything work here") { text("This phone runs another Android, and that one asks before an app may do more. Switch on what you like. You can take it back in Android's settings at any time."); Allow.rows(this, this@Helm)
+        head("With a computer"); row("Open the deeper settings", if (Allow.deep(this@Helm)) "Open. Night light, grey screen and many more work now" else "One command on a computer, for people who know adb. Tap to copy it", if (Allow.deep(this@Helm)) R.drawable.ic_check else R.drawable.ic_copy) { if (!Allow.deep(this@Helm)) copy("adb shell pm grant com.expstudio.atlarilic.shore android.permission.WRITE_SECURE_SETTINGS") } }
+    /** Opens Android's list of sounds. */
+    fun tone(kind: Int, now: android.net.Uri?) { if (!Allow.ours(this) && !Allow.settings(this)) return Allow.askSettings(this); toning = kind; runCatching { @Suppress("DEPRECATION") startActivityForResult(Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, kind).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, now), 8) }.onFailure { note("This phone has no list of sounds") } }
+    private var toning = 1
     private fun shop() { runCatching { startActivity(Intent().setClassName("com.expstudio.atlarilic.reef", "com.expstudio.atlarilic.reef.Starter")) }.onFailure { note("This needs the app Antivirus") } }
     private fun google() = open("Google services") { val on = Google.state(this@Helm) ?: false; text(Google.WHAT)
         switch("Google services", if (on) "Google knows a number of this phone" else "This phone does not talk to Google", on) { v -> Native.run({ Grip.ask("google", "on" to v) }, ::note) { note(if (v) "On. Restart apps that missed it." else "Off"); refresh() } }
@@ -74,7 +80,7 @@ class Helm : Screen() {
         row("Apps shown in kid mode", count(Apps.kids().count { it.isNotEmpty() }, "app"), R.drawable.ic_lock) { Act2.pick(this@Helm, "Shown in kid mode", Apps.kids()) { P.save("kids", it.joinToString("\n")); refresh() } }
         head("Permissions")
         row("Make this the home app", icon = R.drawable.ic_check) { homeRole(this@Helm) }
-        row("Gestures and side panel", if (Hands.now != null) "On" else "Off", R.drawable.ic_app) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        row("Gestures and side panel", if (Hands.now != null) "On" else "Off", R.drawable.ic_app) { Allow.askHands(this@Helm) }
         row("Notification badges", if (Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true) "On" else "Off", R.drawable.ic_bell) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         head("Backup")
         row("Save my setup to a file", icon = R.drawable.ic_download) { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "atlarilic-setup.json"), 6) }
@@ -83,12 +89,14 @@ class Helm : Screen() {
         row("Paste a look", icon = R.drawable.ic_copy) { ask("Paste a look", "Text from Share my look", ok = "Use it") { t -> runCatching { val o = JSONObject(t); val c = JSONObject(); o.keys().forEach { k -> if (!k.startsWith("data.") && k != "pin") c.put(k, o.getString(k)) }; P.import(c) }.onSuccess { again() }.onFailure { note("That is not a look") } } }
         row("Reset every option", "Your apps and pages stay where they are", R.drawable.ic_refresh, tint = Pearl.look.danger) { confirm("Reset every option?", "All ${P.sp.all.keys.count { !it.startsWith("data.") }} changed options go back to normal. Pages, folders and app names stay.", "Reset options") { P.all.filter { it.app == "shore" }.forEach { P.reset(it.key) }; again() } }
     }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (i.getStringExtra("page") == "updates") updates(); if (i.getStringExtra("page") == "exe") exe() }
-    override fun onCreate(b: android.os.Bundle?) { Phone.load(this); super.onCreate(b); Apps.load(this); Board.load(); Updates.plan(this); if (intent.getStringExtra("page") == "updates") updates(); if (intent.getStringExtra("page") == "computer") computer(); if (intent.getStringExtra("page") == "exe") exe(); intent.getStringExtra("find")?.let { k -> Phone.all.find { it.key == k }?.let { phone.group(it.group) } }; intent.getStringExtra("group")?.let { g -> open(g) { P.all.filter { it.app == "shore" && it.group == g && it.type != "act" }.forEach { settingRow(this, it, ::changed) } } } }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (i.getStringExtra("page") == "updates") updates(); if (i.getStringExtra("page") == "exe") exe(); if (i.getStringExtra("page") == "home") Allow.home(this); if (i.getStringExtra("page") == "allow") allow() }
+    override fun onCreate(b: android.os.Bundle?) { Phone.load(this); super.onCreate(b); Apps.load(this); Board.load(); Updates.plan(this); if (intent.getStringExtra("page") == "updates") updates(); if (intent.getStringExtra("page") == "computer") computer(); if (intent.getStringExtra("page") == "exe") exe(); if (b == null && intent.getStringExtra("page") == "home") Allow.home(this); if (intent.getStringExtra("page") == "allow") allow(); intent.getStringExtra("find")?.let { k -> Phone.all.find { it.key == k }?.let { phone.group(it.group) } }; intent.getStringExtra("group")?.let { g -> open(g) { P.all.filter { it.app == "shore" && it.group == g && it.type != "act" }.forEach { settingRow(this, it, ::changed) } } } }
     private val themed = setOf("theme", "night_from", "night_to", "accent", "accent_all", "accent_wall", "tint", "contrast", "radius", "shimmer", "shimmer_width", "tilt", "press", "text_scale", "font", "bold", "motion", "bounce", "haptics", "water", "water_waves", "water_thick", "water_shine", "water_ripple", "water_lean", "water_sound", "water_calm")
-    private fun changed(k: String) { if (k == "drink") Glass.plan(this); if (k == "exe") { val v = if (P.b("exe")) "1" else "0"; Native.run({ Phone.put(this, "global", "atlarilic_exe", v) }, ::note) {}; return }; P.save("look", null); if (k in themed) window.decorView.post { again() } else if (k == "kids" && P.b("kids") && P.s("pin").isEmpty()) ask("Choose a PIN for leaving kid mode", "PIN", secret = true) { P.set("pin", it) } }
+    private fun changed(k: String) { if (k.startsWith("glass_")) Hands.now?.film(); if (k == "drink") Glass.plan(this); if (k == "exe") { val v = if (P.b("exe")) "1" else "0"; Native.run({ Phone.put(this, "global", "atlarilic_exe", v) }, ::note) {}; return }; P.save("look", null); if (k in themed) window.decorView.post { again() } else if (k == "kids" && P.b("kids") && P.s("pin").isEmpty()) ask("Choose a PIN for leaving kid mode", "PIN", secret = true) { P.set("pin", it) } }
     private fun again() { Theme.apply(this); Pearl.window(this); contentResolver.notifyChange(Pearl.THEME, null); refresh() }
     @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: Intent?) {
+        if (q == 9) { Allow.answered(this, r == RESULT_OK); return refresh() }
+        if (q == 8 && r == RESULT_OK) { @Suppress("DEPRECATION") val t = d?.getParcelableExtra<android.net.Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI); return Native.run({ if (Allow.ours(this)) Phone.put(this, "system", when (toning) { 1 -> "ringtone"; 2 -> "notification_sound"; else -> "alarm_alert" }, t?.toString()) else android.media.RingtoneManager.setActualDefaultRingtoneUri(this, toning, t) }, ::note) { refresh() } }
         val u = d?.data ?: return; if (r != RESULT_OK) return
         runCatching { when (q) {
             5 -> { contentResolver.openInputStream(u)!!.use { i -> File(filesDir, "wall").outputStream().use { i.copyTo(it) } }; P.set("wall", "photo"); P.save("wallAt", "${System.currentTimeMillis()}"); note("Wallpaper set") }
@@ -96,8 +104,7 @@ class Helm : Screen() {
             7 -> { P.import(JSONObject(contentResolver.openInputStream(u)!!.use { String(it.readBytes()) }).apply { remove("pin") }); note("Setup loaded"); again() }
         } }.onFailure { note("That file could not be used") }
     }
-    companion object { fun homeRole(a: Activity) { if (Build.VERSION.SDK_INT >= 29) { val m = a.getSystemService(RoleManager::class.java); if (m.isRoleHeld(RoleManager.ROLE_HOME)) Toast(a) else @Suppress("DEPRECATION") a.startActivityForResult(m.createRequestRoleIntent(RoleManager.ROLE_HOME), 9) } else a.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
-        private fun Toast(a: Activity) = android.widget.Toast.makeText(a, "This already is your home app", 0).show() }
+    companion object { fun homeRole(a: Activity) = Allow.home(a) }
 }
 
 /** First start: white, one thing at a time, and every step can be skipped. */
@@ -124,13 +131,11 @@ class Setup : Screen() {
         "sites" -> { big("Websites as apps"); text("Google, Meta and others do not let new systems include their apps. Their websites do nearly the same. Tick some to put them between your apps."); for (s in Sites.known) switch(s.name, android.net.Uri.parse(s.url).host.orEmpty(), Sites.has(s)) { v -> if (v) Sites.add(this@Setup, s) else Sites.remove(this@Setup, s.url) }; foot() }
         "safe" -> { big("Keep others out"); val locked = getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure; text(if (locked) "Your screen lock is on. It also scrambles everything on the phone." else "Without a screen lock, whoever finds this phone can read all of it."); row(if (locked) "Screen lock is on" else "Set a PIN, pattern or password", icon = if (locked) R.drawable.ic_check else R.drawable.ic_lock, tint = if (locked) Pearl.look.good else Pearl.look.accent) { page("android.app.action.SET_NEW_PASSWORD") }
             if (packageManager.hasSystemFeature("android.hardware.fingerprint")) row("Add a fingerprint", icon = R.drawable.ic_scan) { page("android.settings.FINGERPRINT_ENROLL") }; row("Emergency information", "Blood type and who to call. Helpers can read it while the phone is locked", R.drawable.ic_warn) { page("android.settings.EDIT_EMERGENCY_INFO") }; foot() }
-        "finish" -> { big("Finishing touches"); val home = Build.VERSION.SDK_INT >= 29 && getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME); val badges = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
-            fun tick(on: Boolean, i: Int) = if (on) R.drawable.ic_check else i
-            row("Use the Atlarilic home screen", if (home) "On" else "", tick(home, R.drawable.ic_grid)) { Helm.homeRole(this@Setup) }; row("Turn on gestures and the side panel", if (Hands.now != null) "On" else "Opens Android's accessibility list. Pick Atlarilic gestures.", tick(Hands.now != null, R.drawable.ic_app)) { page(Settings.ACTION_ACCESSIBILITY_SETTINGS) }; row("Turn on notification badges", if (badges) "On" else "", tick(badges, R.drawable.ic_bell)) { page(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }; foot() }
+        "finish" -> { big(if (Allow.ours(this@Setup)) "Finishing touches" else "Make it work here"); text("Android asks once for each of these. Tap one, switch it on, and come back."); Allow.rows(this, this@Setup); foot() }
         else -> { space(70); mark(); big("You're set"); text("Swipe up for all your apps. Press and hold empty space for widgets, app groups and looks. Hold an app to float it, lock it or restyle it. Swipe down with two fingers for the water panel. Apps you ticked appear as they arrive."); space(20); button("Go to my home screen") { done() } }
     } }
     private fun Col.foot() { space(6); button("Next") { next() } }
-    @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: Intent?) { if (q == 4 && r == RESULT_OK && steps[step] == "apps") next() }
+    @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: Intent?) { if (q == 4 && r == RESULT_OK && steps[step] == "apps") next(); if (q == 9) { Allow.answered(this, r == RESULT_OK); refresh() } }
     private fun Col.space(n: Int) = put(View(context), 0, context.dp(n))
     private fun Col.big(t: String): TextView = put(context.label(t, 34f, Pearl.look.ink, true), 8) { letterSpacing = -.02f; setPadding(context.dp(6), 0, 0, 0) }
     private fun Col.mark() { if (Pearl.look.water) return addView(Vessel(context, R.drawable.mark_shore, "", .6f).apply { importantForAccessibility = 2; pool.splash(.2f, 1.6f); jelly() }, android.widget.LinearLayout.LayoutParams(context.dp(116), context.dp(116)).apply { bottomMargin = context.dp(18) }); addView(android.widget.ImageView(context).apply { setImageResource(R.mipmap.icon_shore); importantForAccessibility = 2 }, android.widget.LinearLayout.LayoutParams(context.dp(92), context.dp(92)).apply { bottomMargin = context.dp(18) }) }

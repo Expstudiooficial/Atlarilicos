@@ -32,7 +32,7 @@ object Quick {
         T("a_wifi", R.drawable.ic_wireless) { c -> c.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled },
         T("a_data", R.drawable.ic_network) { glo(it, "mobile_data") == 1 }, T("a_bt", R.drawable.ic_bluetooth) { glo(it, "bluetooth_on") == 1 }, T("a_plane", R.drawable.ic_plane) { glo(it, "airplane_mode_on") == 1 },
         T("a_flash", R.drawable.ic_flash) { torch }, T("a_dnd", R.drawable.ic_block) { glo(it, "zen_mode") != 0 }, T("a_silent", R.drawable.ic_mute) { it.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL }, T("a_turn", R.drawable.ic_repeat) { sys(it, "accelerometer_rotation") == 1 },
-        T("a_dark", R.drawable.ic_moon) { Pearl.look.dark }, T("a_warm", R.drawable.ic_sun) { sec(it, WARM) }, T("a_dim", R.drawable.ic_level) { sec(it, DIM) }, T("a_grey", R.drawable.ic_mask) { sec(it, GREY) },
+        T("a_dark", R.drawable.ic_moon) { Pearl.look.dark }, T("a_warm", R.drawable.ic_sun) { sec(it, WARM) || Allow.has("warm") }, T("a_dim", R.drawable.ic_level) { sec(it, DIM) || Allow.has("dim") }, T("a_grey", R.drawable.ic_mask) { sec(it, GREY) },
         T("a_saver", R.drawable.ic_battery) { it.getSystemService(PowerManager::class.java).isPowerSaveMode }, T("a_keep", R.drawable.ic_eye) { Hands.now?.awake == true }, T("a_sleep", R.drawable.ic_speaker) { Rest.on }, T("a_timer", R.drawable.ic_clock) { Count.on },
         T("a_level", R.drawable.ic_layout) { null }, T("a_glass", R.drawable.ic_drop) { null }, T("a_screenshot", R.drawable.ic_image) { null }, T("a_lock", R.drawable.ic_lock) { null }, T("a_power", R.drawable.ic_power) { null }, T("a_helm", R.drawable.ic_sliders) { null })
     /** What the user wants to see. */
@@ -56,26 +56,26 @@ object Quick {
     fun tap(c: Context, k: String): Boolean {
         val t = all.firstOrNull { it.key == k } ?: return false; val to = t.on(c) != true
         when (k) {
-            "a_wifi" -> radio(c, "wifi", to, if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIFI_SETTINGS)
-            "a_data" -> radio(c, "data", to, Settings.ACTION_DATA_ROAMING_SETTINGS); "a_bt" -> radio(c, "bluetooth", to, Settings.ACTION_BLUETOOTH_SETTINGS); "a_plane" -> radio(c, "plane", to, Settings.ACTION_AIRPLANE_MODE_SETTINGS)
-            "a_dnd" -> radio(c, "quiet", to, Settings.ACTION_SOUND_SETTINGS); "a_saver" -> radio(c, "saver", to, Settings.ACTION_BATTERY_SAVER_SETTINGS)
+            "a_wifi" -> if (Build.VERSION.SDK_INT >= 29 || !runCatching { @Suppress("DEPRECATION") c.applicationContext.getSystemService(WifiManager::class.java).setWifiEnabled(to) }.getOrDefault(false)) radio(c, "wifi", to, if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIFI_SETTINGS)
+            "a_data" -> radio(c, "data", to, Settings.ACTION_DATA_ROAMING_SETTINGS); "a_bt" -> if (Build.VERSION.SDK_INT >= 31 || !runCatching { @Suppress("DEPRECATION", "MissingPermission") c.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter.run { if (to) enable() else disable() } }.getOrDefault(false)) radio(c, "bluetooth", to, Settings.ACTION_BLUETOOTH_SETTINGS); "a_plane" -> radio(c, "plane", to, Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+            "a_dnd" -> if (!Allow.ours(c)) { if (!Allow.quiet(c)) Allow.askQuiet(c) else c.getSystemService(android.app.NotificationManager::class.java).setInterruptionFilter(if (to) 2 else 1) } else radio(c, "quiet", to, Settings.ACTION_SOUND_SETTINGS); "a_saver" -> radio(c, "saver", to, Settings.ACTION_BATTERY_SAVER_SETTINGS)
             "a_flash" -> { val id = lamp(c); if (id == null) say(c, "This phone has no flashlight") else runCatching { c.getSystemService(CameraManager::class.java).setTorchMode(id, to); torch = to }.onFailure { say(c, "The flashlight is not available") } }
-            "a_silent" -> runCatching { c.getSystemService(AudioManager::class.java).ringerMode = if (to) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL }.onFailure { say(c, "Allow Home to change Do Not Disturb first") }
+            "a_silent" -> runCatching { c.getSystemService(AudioManager::class.java).ringerMode = if (to) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL }.onFailure { Allow.askQuiet(c) }
             "a_turn" -> put(c, "system", "accelerometer_rotation", if (to) 1 else 0)
             "a_dark" -> { P.set("theme", if (to) "dark" else "light"); Home.shown?.restyle() ?: run { Theme.apply(c); c.contentResolver.notifyChange(Pearl.THEME, null) } }
-            "a_warm" -> put(c, "secure", WARM, if (to) 1 else 0); "a_dim" -> put(c, "secure", DIM, if (to) 1 else 0)
-            "a_grey" -> { put(c, "secure", "accessibility_display_daltonizer", if (to) 0 else -1); put(c, "secure", GREY, if (to) 1 else 0) }
-            "a_keep" -> Hands.now?.stay(to) ?: say(c, "Turn on Atlarilic gestures first")
+            "a_warm" -> if (Allow.glass(c)) Allow.turn(c, "warm", to) else put(c, "secure", WARM, if (to) 1 else 0); "a_dim" -> if (Allow.glass(c)) Allow.turn(c, "dim", to) else put(c, "secure", DIM, if (to) 1 else 0)
+            "a_grey" -> if (Allow.glass(c)) { say(c, "Here it is under colour correction"); Allow.go(c, Settings.ACTION_ACCESSIBILITY_SETTINGS) } else { put(c, "secure", "accessibility_display_daltonizer", if (to) 0 else -1); put(c, "secure", GREY, if (to) 1 else 0) }
+            "a_keep" -> Hands.now?.stay(to) ?: Allow.askHands(c)
             "a_sleep" -> { Rest.set(c, to); say(c, if (to) "Sound fades out in ${P.i("sleep_min")} minutes" else "Sleep timer off") }
             "a_timer" -> Tools.open(c, "timer"); "a_level" -> Tools.open(c, "level"); "a_helm" -> c.startActivity(Intent(c, Helm::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "a_glass" -> say(c, Glass.more(c))
-            else -> { val g = when (k) { "a_screenshot" -> 9; "a_lock" -> 8; "a_power" -> 6; else -> return false }; if (Hands.now?.performGlobalAction(g) != true) say(c, "Turn on Atlarilic gestures first") }
+            else -> { val g = when (k) { "a_screenshot" -> 9; "a_lock" -> 8; "a_power" -> 6; else -> return false }; if (Hands.now?.performGlobalAction(g) != true) Allow.askHands(c) }
         }
         return true
     }
     /** Brightness as the eye sees it: half way is half as bright. */
     fun light(c: Context) = kotlin.math.sqrt(sys(c, Settings.System.SCREEN_BRIGHTNESS, 120) / 255f).coerceIn(0f, 1f)
-    fun light(c: Context, v: Float, done: Boolean) { val n = (v * v * 255).toInt().coerceIn(2, 255); if (Settings.System.canWrite(c)) runCatching { Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS, n) } else if (done) put(c, "system", Settings.System.SCREEN_BRIGHTNESS, n) }
+    fun light(c: Context, v: Float, done: Boolean) { val n = (v * v * 255).toInt().coerceIn(2, 255); if (Settings.System.canWrite(c)) runCatching { if (!Allow.ours(c) && done) Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0); Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS, n) } else if (done) put(c, "system", Settings.System.SCREEN_BRIGHTNESS, n) }
     fun sound(c: Context) = c.getSystemService(AudioManager::class.java).run { getStreamVolume(3) / getStreamMaxVolume(3).toFloat() }
     fun sound(c: Context, v: Float) { c.getSystemService(AudioManager::class.java).run { val n = kotlin.math.round(v * getStreamMaxVolume(3)).toInt(); if (n != getStreamVolume(3)) runCatching { setStreamVolume(3, n, 0) } } }
 }

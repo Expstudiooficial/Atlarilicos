@@ -17,13 +17,19 @@ class Main : Screen() {
     @Suppress("DEPRECATION") private fun have(p: Part): Boolean = runCatching { packageManager.getPackageInfo(p.pkg, 0).versionName == packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault(false)
     override fun home() = Page("Try Atlarilic") {
         val left = parts.filter { !have(it) }
-        text(if (left.isEmpty()) "Everything is here. Make it the home screen and look around." else "This puts Atlarilic's apps on this Android. Your own system stays as it is, and you can uninstall every app again.")
+        text(if (left.isEmpty()) if (isHome()) "Everything is here, and Atlarilic is your home screen. Press the home button." else "Everything is here. Make it the home screen and look around." else "This puts Atlarilic's apps on this Android. Your own system stays as it is, and you can uninstall every app again.")
         if (left.isNotEmpty()) button(if (busy) "Installing..." else if (left.size == parts.size) "Install everything" else "Install the other ${left.size}", icon = R.drawable.ic_download) { if (!busy) start(left) }
-        else button("Make it the home screen", icon = R.drawable.ic_check) { runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }.onFailure { note("Press the home button and choose Home") } }
+        if (have(parts[0])) {
+            if (!isHome()) button("Make it the home screen", icon = R.drawable.ic_check) { home("home") }
+            button("Brightness, gestures and more", false, R.drawable.ic_sliders) { home("allow") }
+            if (isHome()) button("Back to my old home screen", false) { runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }.onFailure { note("Uninstall Home and Control, and the old one is back") } }
+        }
         if (have(parts[0])) button("Open Home", false) { packageManager.getLaunchIntentForPackage(parts[0].pkg)?.let { startActivity(it) } ?: startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(parts[0].pkg)) }
         head("Inside"); for (p in parts) if (have(p)) row(p.name, "Installed", R.drawable.ic_check, tint = Pearl.look.good) { packageManager.getLaunchIntentForPackage(p.pkg)?.let { startActivity(it) } } else row(p.name, p.says.ifEmpty { p.what }, R.drawable.ic_download, f = null)
         head("What is missing here"); text("Code, PC Apps, Macros, the desktop for a monitor and the guard that watches files all the time are parts of the system itself. They need the real Atlarilic OS, on a computer or on a phone.")
     }
+    private fun isHome() = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == parts[0].pkg
+    private fun home(page: String) { runCatching { startActivity(Intent(Intent.ACTION_MAIN).setClassName(parts[0].pkg, parts[0].pkg + ".Helm").putExtra("page", page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { note("Open Control and choose Make everything work here") } }
     private fun done() { busy = false; if (!isDestroyed) refresh() }
     private fun start(l: List<Part>) {
         if (!packageManager.canRequestPackageInstalls()) { note("Allow it here once, then come back"); runCatching { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }.onFailure { note("Allow installing unknown apps in this phone's settings") }; return }

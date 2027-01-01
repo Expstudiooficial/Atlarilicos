@@ -37,7 +37,7 @@ def wait(t, secs=25):
 def top(): return (re.search(r"topResumedActivity=ActivityRecord\{\S+ \S+ (\S+)", sh("dumpsys activity activities")) or [0, ""])[1]
 def step(name, f):
     try: f(); print("ok  ", name, flush=True)
-    except (RuntimeError, AssertionError) as e: bad.append(name); print("BAD ", name, "-", str(e)[:900], flush=True)
+    except (RuntimeError, AssertionError) as e: bad.append(name); print("BAD ", name, "-", str(e)[:2700], flush=True)
     except subprocess.TimeoutExpired: bad.append(name); print("BAD ", name, "- the phone did not answer", flush=True)
     shot(re.sub(r"\W+", "-", name.lower()))
 def go(u): sh(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '{u}'"); time.sleep(3)

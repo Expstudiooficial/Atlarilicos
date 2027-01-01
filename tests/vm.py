@@ -15,7 +15,11 @@ def put():
         if b := any_of("INSTALL", "CONTINUE", "UPDATE"): sh(f"input tap {b[1]} {b[2]}")
         time.sleep(1)
     check(all(map(has, ids)), "missing: " + " ".join(i for i in ids if not has(i))); wait("Make it the home screen", 20)
-step("everything installs", put)
+def put_or_say():
+    sh("logcat -b crash -c")
+    try: put()
+    except RuntimeError as e: raise RuntimeError(str(e)[:150] + "\n" + sh("logcat -d -b crash")[:2500])
+step("everything installs", put_or_say)
 def home():
     sh(f"cmd package set-home-activity {A}shore/.Home; input keyevent HOME"); time.sleep(5); shot("home first")
     for t in ("Get started", "Next", "Next", "Next", "Next", "Go on without", "Next", "Next", "Next", "Go to my home"):
@@ -37,4 +41,10 @@ def water():
     panel(); tap("Dark", scroll=False); tap("Timer", scroll=False); wait("Minutes", 10); shot("timer"); tap("Start"); time.sleep(2); shot("timer runs"); tap("Stop"); sh("input keyevent HOME"); time.sleep(1); panel(); tap("Level", scroll=False); time.sleep(2); shot("level")
     sh(f"am start -n {A}shore/.Helm"); tap("Looks and home screen"); tap("Water"); time.sleep(1); shot("water options"); crash = sh("logcat -d -b crash"); check("com.expstudio" not in crash, crash[:1500])
 step("the water look", water)
+# What needs our system elsewhere works here too, after one yes each.
+def here():
+    sh("logcat -b crash -c"); sh(f"appops set {A}shore WRITE_SETTINGS allow; settings put system screen_brightness_mode 1; settings put system screen_brightness 200"); sh(f"am start -n {A}shore/.Helm --es page allow"); wait("Brightness and screen", 10); shot("allowed"); sh("input keyevent HOME"); time.sleep(2)
+    tap("Open the side panel", scroll=False); tap("Water panel", scroll=False); wait("Brightness", 10); b = find("Brightness"); sh(f"input swipe {b[1]} {b[2]} {b[1]} {b[2] + 170} 400"); time.sleep(1); now = sh("settings get system screen_brightness"); check(now.strip() not in ("200", "null"), "the brightness stayed at " + now); print("     brightness", now, sh("settings get system screen_brightness_mode"))
+    tap("Warm light", scroll=False); tap("Extra dim", scroll=False); time.sleep(1); shot("coloured glass"); check("Coloured glass" in sh("dumpsys window windows"), "no coloured glass"); tap("Warm light", scroll=False); tap("Extra dim", scroll=False); tap("Turning", scroll=False); time.sleep(1); sh("input keyevent BACK"); check("com.expstudio" not in sh("logcat -d -b crash"), sh("logcat -d -b crash")[:1500])
+step("brightness and the rest on any Android", here)
 raise SystemExit(f"{len(bad)} things are wrong: {', '.join(bad)}" if bad else 0)

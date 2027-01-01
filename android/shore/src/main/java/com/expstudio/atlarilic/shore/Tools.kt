@@ -25,7 +25,7 @@ class Tools : Screen() {
             val t = object : Runnable { override fun run() { if (!r.isAttachedToWindow && r.parent == null) return; if (!Count.on) return refresh(); r.set(Count.left(), "left", Count.part()); r.postDelayed(this, 1000) } }; r.postDelayed(t, 1000)
             button("Stop", false, R.drawable.ic_stop) { Count.stop(context); refresh() }; button("One minute more", icon = R.drawable.ic_plus) { Count.start(context, Count.end - System.currentTimeMillis() + 60_000, Count.full + 60_000); refresh() }
         } else {
-            var m = P.data("timer_last")?.toIntOrNull() ?: 5; val r = ring("$m min", "a full glass", m / 60f); r.layoutParams.height = dp(300)
+            var m = P.data("timer_last")?.toIntOrNull() ?: 5; val r = ring("$m min", "", m / 60f); r.layoutParams.height = dp(300)
             slider("Minutes", m, 1..60) { m = it; r.set("$m min", "", m / 60f) }
             button("Start", icon = R.drawable.ic_play) { P.save("timer_last", "$m"); Count.start(context, m * 60_000L, m * 60_000L); refresh() }
             text("The water runs out while the time does. The phone rings at the end, also when it is locked.")

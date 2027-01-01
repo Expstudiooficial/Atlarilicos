@@ -36,7 +36,7 @@ jobs:
           df -h /
       - name: The tag fits the version
         run: |
-          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); case "$v" in "${TAG#v}"|"${TAG#v}.0") ;; *.9?) [[ "$TAG" == *-beta* ]] || { echo "Version $v is for a beta only"; exit 1; };; *) echo "The tag $TAG does not fit version $v"; exit 1;; esac
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); TAG=${TAG#try-}; case "$v" in "${TAG#v}"|"${TAG#v}.0") ;; *.9?) [[ "$TAG" == *-beta* ]] || { echo "Version $v is for a beta only"; exit 1; };; *) echo "The tag $TAG does not fit version $v"; exit 1;; esac
       - name: Test
         timeout-minutes: 20
         run: cargo test --release -q
@@ -49,13 +49,17 @@ jobs:
           else echo "::warning::No signing key is saved in this repository's secrets, so this release gets its own."; fi
       - name: Build
         timeout-minutes: 75
-        run: tools/release.sh "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"
+        run: |
+          # A tag such as try-v1.5 publishes only the app for looking at Atlarilic on any Android.
+          case "$TAG" in try-*) ;; *) exec tools/release.sh "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/";; esac
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); tools/apps.sh arm64-v8a; cargo run -q --release -p reef --example scan -- out/apks/*.apk
+          mkdir -p out/release; cp out/apks/trial-arm64-v8a.apk "out/release/Try-Atlarilic-$v.apk"; cd out/release; sha256sum -- * > SHA256SUMS; ls -la
       - name: Publish
         run: |
           # A beta is for people who look for it. Everybody else is offered the finished version only.
-          case "$TAG" in *-beta*) how="--prerelease --latest=false"; notes=.github/beta-notes.md;; *) how=--latest; notes=.github/release-notes.md;; esac
+          title="Atlarilic OS ${TAG#v}"; case "$TAG" in try-*) how=--latest=false; notes=.github/try-notes.md; title="Try Atlarilic ${TAG#try-v}";; *-beta*) how="--prerelease --latest=false"; notes=.github/beta-notes.md;; *) how=--latest; notes=.github/release-notes.md;; esac
           # GitHub has bad moments. A half finished try is a draft, which nobody sees, and is taken away before the next one.
           for try in 1 2 3 4; do
-            gh release create "$TAG" out/release/* --target "$GITHUB_SHA" --title "Atlarilic OS ${TAG#v}" $how --notes-file $notes && exit 0
+            gh release create "$TAG" out/release/* --target "$GITHUB_SHA" --title "$title" $how --notes-file $notes && exit 0
             sleep $((try * 30)); [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != true ] || gh release delete "$TAG" --yes
           done; exit 1

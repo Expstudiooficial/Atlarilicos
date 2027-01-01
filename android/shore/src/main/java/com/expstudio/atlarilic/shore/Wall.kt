@@ -13,12 +13,14 @@ class Wall(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); private val path = Path()
     private var photo: Bitmap? = null
     var shift = 0f; set(v) { field = v; if (P.b("wall_move")) invalidate() }
-    private val start = System.nanoTime(); private val drops = Drops(6, 2.6f); private val sea by lazy { if (android.os.Build.VERSION.SDK_INT >= 33) RuntimeShader(Water.SEA) else null }; private var rain = 0L
+    private val start = System.nanoTime(); private val drops = Drops(6, 2.6f); private var sea: Any? = null; private var rain = 0L
+    /** Only named where the version is checked: older Androids do not know this class. */
+    @android.annotation.TargetApi(33) private fun lens() = sea as RuntimeShader? ?: RuntimeShader(Water.SEA).also { sea = it }
     /** A finger on the water. */
     fun touch(x: Float, y: Float, force: Float) { if (P.s("wall") == "water" && P.b("wall_touch")) { drops.hit(x, y, force); invalidate() } }
     /** The water wallpaper. True when it was drawn, so that older Androids get the tide instead. */
     private fun water(c: Canvas, w: Float, h: Float, a: Int, b: Int, t: Float): Boolean {
-        val s = sea ?: return false; if (android.os.Build.VERSION.SDK_INT < 33 || !c.isHardwareAccelerated) return false; val l = Pearl.look
+        if (android.os.Build.VERSION.SDK_INT < 33 || !c.isHardwareAccelerated) return false; val s = lens(); val l = Pearl.look
         val now = android.os.SystemClock.uptimeMillis(); if (P.b("wall_rain") && hasWindowFocus() && now > rain) { rain = now + 250 + (Math.random() * 900).toLong(); drops.hit((Math.random() * w).toFloat(), (Math.random() * h).toFloat(), .3f + Math.random().toFloat() * .4f) }
         val live = drops.step(); val (p1, p2) = if (l.dark) Water.mix(a, 0xFF06182A.toInt(), .88f) to Water.mix(b, 0xFF020C16.toInt(), .86f) else a to b
         fun col(n: String, k: Int) = s.setFloatUniform(n, Color.red(k) / 255f, Color.green(k) / 255f, Color.blue(k) / 255f, 1f)
@@ -65,5 +67,5 @@ class Wall(c: Context) : View(c) {
     }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) invalidate() }
     /** Whether text on the wallpaper should be dark. */
-    fun light(): Boolean = when (P.s("wall")) { "pearl" -> !Pearl.look.dark; "water" -> !(Pearl.look.dark && sea != null); "solid", "gradient", "tide" -> Color.luminance(Color.parseColor(P.s("wall_color"))) > .4f && P.i("wall_dim") < 35; else -> false }
+    fun light(): Boolean = when (P.s("wall")) { "pearl" -> !Pearl.look.dark; "water" -> !(Pearl.look.dark && android.os.Build.VERSION.SDK_INT >= 33); "solid", "gradient", "tide" -> Color.luminance(Color.parseColor(P.s("wall_color"))) > .4f && P.i("wall_dim") < 35; else -> false }
 }

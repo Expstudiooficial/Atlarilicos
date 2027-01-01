@@ -51,7 +51,7 @@ abstract class Screen : Activity() {
         root.removeAllViews()
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(14), dp(12), dp(8)) }
-        if (stack.size > 1) bar.addView(iconButton(R.drawable.ic_back, "Back") { back() }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = -dp(12) })
+        if (stack.size > 1) bar.addView(iconButton(R.drawable.ic_back, "Back") { back() }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { if (Pearl.look.water) marginEnd = dp(12) else marginStart = -dp(12) })
         bar.addView(label(page.title, 26f, Pearl.look.ink, true).apply { if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }, LinearLayout.LayoutParams(0, -2, 1f))
         for ((i, d, f) in tools(page)) bar.addView(iconButton(i, d, f), dp(48), dp(48))
         box.addView(bar)

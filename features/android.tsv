@@ -39,6 +39,7 @@ Lock screen	Lock sounds	bool	system	lockscreen_sounds_enabled	1
 Lock screen	PIN, pattern or password	page		android.app.action.SET_NEW_PASSWORD				
 Lock screen	Fingerprint	page		android.settings.FINGERPRINT_SETTINGS				
 Lock screen	Lock screen in Android's settings	page		android.settings.LOCK_SCREEN_SETTINGS				
+Sound and vibration	tones	part		tones				
 Sound and vibration	volumes	part		volumes				
 Sound and vibration	Tap sounds	bool	system	sound_effects_enabled	1			touch click
 Sound and vibration	Dial pad sounds	bool	system	dtmf_tone	1			

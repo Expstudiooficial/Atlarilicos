@@ -56,8 +56,8 @@ class Badges : NotificationListenerService() {
 class Hands : AccessibilityService() {
     private var handle: View? = null; private var open: View? = null; private val wm by lazy { getSystemService(WindowManager::class.java) }
     val mouse by lazy { Mouse(this) }
-    override fun onServiceConnected() { now = this; P.init(this); Theme.apply(this); Apps.load(this); panel(); mouse.listen(); PcMode.mend(); PcMode.listen(applicationContext); registerReceiver(power, IntentFilter(Intent.ACTION_POWER_CONNECTED).apply { addAction(Intent.ACTION_BATTERY_CHANGED) }) }
-    override fun onUnbind(i: Intent?): Boolean { now = null; runCatching { unregisterReceiver(power) }; stay(false); flow?.let { runCatching { wm.removeView(it) } }; flow = null; runCatching { mouse.stop() }; Arrow.hide(); shut(); handle?.let { wm.removeView(it) }; handle = null; return false }
+    override fun onServiceConnected() { now = this; P.init(this); Theme.apply(this); Apps.load(this); panel(); film(); mouse.listen(); PcMode.mend(); PcMode.listen(applicationContext); registerReceiver(power, IntentFilter(Intent.ACTION_POWER_CONNECTED).apply { addAction(Intent.ACTION_BATTERY_CHANGED) }) }
+    override fun onUnbind(i: Intent?): Boolean { now = null; runCatching { unregisterReceiver(power) }; stay(false); film?.let { runCatching { wm.removeView(it) } }; film = null; flow?.let { runCatching { wm.removeView(it) } }; flow = null; runCatching { mouse.stop() }; Arrow.hide(); shut(); handle?.let { wm.removeView(it) }; handle = null; return false }
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
     override fun onInterrupt() {}
     private fun shut() { open?.let { runCatching { wm.removeView(it) } }; open = null }
@@ -71,6 +71,11 @@ class Hands : AccessibilityService() {
     }
     /** A window of one dot that keeps the screen on. */
     fun stay(on: Boolean) { lamp?.let { runCatching { wm.removeView(it) } }; lamp = null; if (on) { val v = View(this); if (runCatching { wm.addView(v, lp(1, 1, Gravity.TOP or Gravity.LEFT, 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) }.isSuccess) lamp = v } }
+    private var film: View? = null
+    /** Puts the coloured glass over the screen, or takes it away. */
+    fun film() { film?.let { runCatching { wm.removeView(it) } }; film = null; if (!Allow.has("warm") && !Allow.has("dim")) return
+        val m = android.graphics.Point().also { @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(it) }; val k = maxOf(m.x, m.y)
+        val v = Film(this); if (runCatching { wm.addView(v, lp(k, k, Gravity.TOP or Gravity.LEFT, 0, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN).apply { title = "Coloured glass"; if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; if (android.os.Build.VERSION.SDK_INT >= 30) fitInsetsTypes = 0 }) }.isSuccess) film = v }
     private var told = false
     private val power = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) {
         if (i.action == Intent.ACTION_POWER_CONNECTED) { if (P.b("charge_show")) fill(); return }

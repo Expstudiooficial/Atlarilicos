@@ -160,6 +160,8 @@ shore	Water panel	flow_media	bool	true		Music in the panel
 shore	Water panel	flow_torch	bool	true		Slider for the flashlight
 shore	Water panel	sleep_min	int	30	5..180	Minutes until the sleep timer fades the sound
 shore	Water panel	flow_tiles	act			Buttons in the water panel
+shore	Water panel	glass_warm	int	24	5..60	Warm light strength on other Androids
+shore	Water panel	glass_dim	int	50	10..80	Extra dim strength on other Androids
 shore	Battery	charge_show	bool	true		Show a bowl that fills when the charger goes in
 shore	Battery	charge_tell	int	0	0..100	Tell me when charging reaches this (0 is never)
 shore	Focus and safety	focus	bool	false		Focus hours: only chosen apps open

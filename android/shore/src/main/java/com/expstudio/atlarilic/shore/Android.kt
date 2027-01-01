@@ -32,6 +32,10 @@ object Phone {
     fun get(c: Context, space: String, key: String): String? = runCatching { val r = c.contentResolver; when (space) { "system" -> Settings.System.getString(r, key); "secure" -> Settings.Secure.getString(r, key); else -> Settings.Global.getString(r, key) } }.getOrNull()
     /** Off the main thread only. */
     fun put(c: Context, space: String, key: String, v: String?) {
+        if (!Allow.ours(c)) { val r = c.contentResolver
+            if (space == "system" && !Allow.open(space, key)) throw EngineError("Android lets only Atlarilic OS change this")
+            if (space == "system" && !Allow.settings(c)) { Native.ui.post { Allow.askSettings(c) }; throw EngineError("Android wants your yes first") }
+            runCatching { when (space) { "system" -> Settings.System.putString(r, key, v); "secure" -> Settings.Secure.putString(r, key, v); else -> Settings.Global.putString(r, key, v) } }.onFailure { throw EngineError("Android lets only Atlarilic OS change this") }; return }
         runCatching { Grip.ask("setting", "space" to space, "key" to key, "value" to v); return }.onFailure { e ->
             val r = c.contentResolver
             runCatching { when (space) { "secure" -> Settings.Secure.putString(r, key, v); "global" -> Settings.Global.putString(r, key, v); else -> throw e } }.onFailure { throw EngineError(e.message ?: "Android did not allow that") }
@@ -72,8 +76,10 @@ class PhonePages(private val s: Helm) {
     private val warm = "Never"
     private fun put(i: Sys, v: String?, then: () -> Unit = {}) = Native.run({ Phone.put(s, i.space, i.key, v) }, { s.note(it); s.refresh() }) { then() }
 
-    fun group(g: String) = s.open(g) { for (i in Phone.all.filter { it.group == g }) item(this, i) }
+    fun group(g: String) = s.open(g) { val (here, there) = Phone.all.filter { it.group == g }.partition { Allow.works(s, it) }; for (i in here) item(this, i)
+        val rest = there.filter { it.kind != "part" }; if (rest.isNotEmpty()) { head("Android keeps these to itself"); for (i in rest) item(this, i) } }
     fun item(c: Col, i: Sys) = with(c) {
+        if (!Allow.works(s, i)) { if (i.kind != "part") row(i.title, "Opens Android's own page", R.drawable.ic_window) { Allow.go(s, Allow.page(i.group)) }; return@with }
         val now = i.now(s)
         when (i.kind) {
             "bool" -> switch(i.title, i.note, now == "1" || now == "true") { put(i, if (now == "true" || now == "false" || i.key == "settings_enable_monitor_phantom_procs") "$it" else if (it) "1" else "0") }
@@ -84,7 +90,7 @@ class PhonePages(private val s: Helm) {
             "timeout" -> timeout(this, i)
             "night" -> switch(i.title, i.note, s.resources.configuration.uiMode and 0x30 == 0x20) { v -> Native.run({ Grip.ask("night", "on" to v) }, { s.note(it) }) {} }
             "page" -> { val p = Phone.page(i.key); if (Phone.opens(s, p)) row(i.title, icon = R.drawable.ic_window) { runCatching { s.startActivity(p) }.onFailure { s.note("This phone does not have that page") } } }
-            "part" -> when (i.key) { "volumes" -> volumes(); "keep" -> keep(); "speed" -> speed(); "debug" -> row("Debugging", "Logs, crashes, what runs, memory and more", R.drawable.ic_bug) { Debug(s).open() } }
+            "part" -> when (i.key) { "volumes" -> volumes(); "tones" -> tones(); "keep" -> keep(); "speed" -> speed(); "debug" -> row("Debugging", "Logs, crashes, what runs, memory and more", R.drawable.ic_bug) { Debug(s).open() } }
         }
         Unit
     }
@@ -94,7 +100,8 @@ class PhonePages(private val s: Helm) {
         c.row(i.title, at, R.drawable.ic_clock, tint = if (now >= 10_800_000) Pearl.look.warn else Pearl.look.accent) { s.choose(i.title, i.choices.map { it.second }, at) { n -> val v = i.choices[n].first
             if (v.toLong() < 3_600_000) put(i, v) { s.refresh() } else s.confirm(if (v == "2147483647") "Keep the screen on forever?" else "Keep the screen on for hours?", "If the same picture stays on too long, burn-in is about 99% certain on an OLED screen: the picture leaves a shadow that never goes away. The phone also gets warm and the battery empties quickly.\n\nTurn the brightness down, use a dark wallpaper, and switch the screen off yourself when you are done.", "I understand, keep it on") { put(i, v) { s.refresh() } } } }
     }
-    private fun Col.volumes() { val a = s.getSystemService(AudioManager::class.java); for ((t, k) in listOf("Media volume" to 3, "Ring volume" to 2, "Notification volume" to 5, "Alarm volume" to 4, "Call volume" to 0)) slider(t, a.getStreamVolume(k), a.getStreamMinVolume(k)..a.getStreamMaxVolume(k)) { v -> runCatching { a.setStreamVolume(k, v, if (k == 3 || k == 5) 4 else 0) }.onFailure { s.note("Do not disturb is on") } } }
+    private fun Col.volumes() { val a = s.getSystemService(AudioManager::class.java); for ((t, k) in listOf("Media volume" to 3, "Ring volume" to 2, "Notification volume" to 5, "Alarm volume" to 4, "Call volume" to 0)) slider(t, a.getStreamVolume(k), (if (android.os.Build.VERSION.SDK_INT >= 28) a.getStreamMinVolume(k) else 0)..a.getStreamMaxVolume(k)) { v -> runCatching { a.setStreamVolume(k, v, if (k == 3 || k == 5) 4 else 0) }.onFailure { s.note("Do not disturb is on") } } }
+    private fun Col.tones() { for ((t, k) in listOf("Ringtone" to 1, "Notification sound" to 2, "Alarm sound" to 4)) { val u = runCatching { android.media.RingtoneManager.getActualDefaultRingtoneUri(s, k) }.getOrNull(); row(t, if (u == null) "Silent" else runCatching { android.media.RingtoneManager.getRingtone(s, u).getTitle(s) }.getOrDefault(""), R.drawable.ic_bell) { s.tone(k, u) } } }
     private fun Col.keep() {
         switch("Keep every app running", "Android stops ending, freezing and slowing down apps in the background", KeepAll.on) { v ->
             if (v) s.confirm("Keep every app running?", "Games, macros, servers and downloads go on while you do something else. The battery empties faster and the phone gets warmer.\n\nSome apps, such as YouTube, pause themselves when you leave them. For those, hold the app on the home screen and choose \"Keep running on a hidden screen\".", "Keep them running") { work("Changing") { KeepAll.turn(s, true) } }.setOnDismissListener { s.refresh() }
