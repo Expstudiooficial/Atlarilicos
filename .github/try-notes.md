@@ -16,6 +16,8 @@ Tell Atla what you want and it does it, in any app: "Open YouTube and scroll Sho
 
 Before it pays, buys, sends, deletes, installs or signs in, it asks you. Passwords it leaves to you. Seeing the picture of the screen needs Android 11 or newer; on older ones it reads the buttons and texts only. Closing apps completely and switching Wi-Fi need the real Atlarilic OS.
 
+Atla did a whole task on test phones with Android 12 and 14, with a pretend AI. Not tried yet: real keys, talking to it, Gemma on a real phone, and a whole task on Android 9.
+
 ### New in 1.5 part 3: the water panel behaves
 - **It goes away**: push it up when you are at the end of it, pull up the grip at the bottom, tap below it, or press back or home
 - **Nothing behind it can be touched** while it is open. A button that opens one of Android's pages closes the panel first, so you see the page and not both at once
