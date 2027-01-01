@@ -50,9 +50,11 @@ jobs:
           for i in $(seq 160); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; kill -0 $! || { cat "$RUNNER_TEMP/emu.log"; exit 1; }; sleep 3; done; adb shell getprop ro.atlarilic.version | grep . || { tail -40 "$RUNNER_TEMP/emu.log"; exit 1; }
       - name: Use it
         timeout-minutes: 25
-        env: { SPOILED: org.oxycblt.auxio, ALL: "${{ contains(github.event.head_commit.message, '[all apps]') }}", DESK: "${{ contains(github.event.head_commit.message, '[desk]') }}", WEB: "${{ contains(github.event.head_commit.message, '[web]') }}", DAILY: "${{ contains(github.event.head_commit.message, '[daily]') }}", PROGS: "${{ contains(github.event.head_commit.message, '[programs]') }}" }
+        env: { SPOILED: org.oxycblt.auxio, ALL: "${{ contains(github.event.head_commit.message, '[all apps]') }}", DESK: "${{ contains(github.event.head_commit.message, '[desk]') }}", WEB: "${{ contains(github.event.head_commit.message, '[web]') }}", DAILY: "${{ contains(github.event.head_commit.message, '[daily]') }}", SHORT: "${{ contains(github.event.head_commit.message, '[short]') }}", PROGS: "${{ contains(github.event.head_commit.message, '[programs]') }}" }
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"; apps=(); [ "$ALL" != true ] || mapfile -t apps < <(awk -F'\t' '!/^#/ && $7 != "arm" && $2 != "org.oxycblt.auxio" { print $2 }' android/reef/src/main/assets/apps.tsv)
+          # "[short]" in the message: one app instead of five, because downloads take most of the time.
+          if [ "$SHORT" = true ]; then apps=(com.aurora.store); SPOILED=; fi
           # "[desk]" in the message: only a short look at computer mode.
           bad=0; if [ "$DESK" = true ]; then ATLARILIC_TURN=5554 cargo test -q -p pc -- --ignored; python3 tests/desk.py out/pictures 7801 0123456789abcdef0123456789abcdef || bad=1; fi
           # "[web]": only a short look at the browser and Files. "[daily]": calls, texts, dates, people and camera. Together is fine too.
