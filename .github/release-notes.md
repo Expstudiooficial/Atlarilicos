@@ -26,7 +26,7 @@ iPhones have Siri, others have Gemini, and now Atlarilic has **Atla**. Tell it w
 
 **What it never does alone**: before it pays, buys, sends, posts, deletes, installs or signs in, it asks you, and the phone checks that, not only the AI. Passwords it cannot read and leaves to you. It stops when the screen goes off. Keys are locked by the phone and are in no backup.
 
-**What it is not**: it does not listen in the background, so there is no "Hey Atla". Speaking needs a speech service on the phone or a Gemini key. AIs make mistakes, so keep an eye on it. We checked it with a pretend AI and with Gemma 4, not yet with paid keys. Tell us how yours does.
+**What it is not**: it does not listen in the background, so there is no "Hey Atla". Speaking needs a speech service on the phone or a Gemini key. AIs make mistakes, so keep an eye on it. We checked it on test phones with a pretend AI, and Gemma 4 on a computer. Not tried yet: real keys, talking to it, and Gemma on a real phone. Tell us how yours does.
 
 ### Better in 1.6
 - **The water panel goes away** when you push it up, and nothing behind it can be touched while it is open
