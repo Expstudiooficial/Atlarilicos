@@ -21,9 +21,9 @@ def home():
     for t in ("Get started", "Next", "Next", "Next", "Next", "Go on without", "Next", "Next", "Next", "Go to my home"):
         try: tap(t, 6)
         except RuntimeError as e: print("     setup:", str(e)[:300])
-    sh("input keyevent HOME"); time.sleep(3); check(A + "shore/.Home" in sh("dumpsys activity activities"), "our home screen is not there"); wait("Store", 10)
+    sh("input keyevent HOME"); time.sleep(3); check(A + "shore/.Home" in sh("dumpsys activity activities"), "our home screen is not there"); wait("Atlarium", 10)
 step("our home screen", home)
-def store(): tap("Store", scroll=False); wait("Aurora Store", 15)
+def store(): tap("Atlarium", scroll=False); wait("Google Play", 15); wait("Good to have", 10)
 step("the Store", store)
 def opened(i, text=None):
     sh("logcat -b crash -c; input keyevent HOME"); sh(f"monkey -p {A}{i} -c android.intent.category.LAUNCHER 1"); time.sleep(5); crash = sh("logcat -d -b crash")

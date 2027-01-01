@@ -62,7 +62,7 @@ Windows may warn that the program is from an unknown publisher, because it is no
 
 ## Look at it without changing your phone
 
-`Try-Atlarilic-1.4.1.apk` puts Atlarilic's home screen, Store, Files, browser and more on any Android 8 or newer, also inside an app that runs a second Android such as Virtual Master. It has everything inside and every app can be uninstalled again. This is the look and the apps, not the whole system: such apps cannot start another system's image. Code, PC Apps, Macros and the desktop need the real Atlarilic OS.
+`Try-Atlarilic-1.5.0.apk` puts Atlarilic's home screen, Atlarium, Files, browser and more on any Android 8 or newer, also inside an app that runs a second Android such as Virtual Master. It has everything inside and every app can be uninstalled again. This is the look and the apps, not the whole system: such apps cannot start another system's image. Code, PC Apps, Macros and the desktop need the real Atlarilic OS.
 
 ## Put it on a phone
 
@@ -98,9 +98,11 @@ Control, "Move to another phone" makes one file with your contacts, messages, ca
 
 ## Getting apps, and Google Play
 
-Open **Store** on the home screen, tick what you want and tap *Install*. Each app comes from its maker or from F-Droid and is checked against its maker's key. APK files install too.
+Open **Atlarium** on the home screen. It has more than 6,000 free apps from F-Droid and IzzyOnDroid. Search or pick a kind, tap *Install*, done. Each app is checked against its maker's or its shop's key, and updates come by themselves on Wi-Fi. APK files install too.
 
-Google does not let projects like this one ship its apps, so the download has no Play Store. **Aurora Store**, at the top of the Store, gets the free apps from Google Play without a Google account. It is made by others, and Google sees what you get with it. Bank apps, and apps that need Google's own services, may not work. If you build the image yourself, you can add a Google apps package you supply (`--gapps`).
+Google does not let projects like this one ship its Play Store. If an app is not in Atlarium, one tap looks for it in Google Play through **Aurora Store**, without a Google account. Aurora Store is made by others, and Google sees what you get with it.
+
+Push messages, maps and sign in for apps that need Google work through [microG](https://microg.org), a free rebuild of Google's services that is part of the system. Apps ask Android who signed Google's services, and for microG, and only for it, Android gives the answer they expect ([`Google.java`](image/google/Google.java)). Switch all of it off in Control, *Google services*. Bank apps, paying with the phone and some games want a phone that Google has approved and may refuse to start. If you build the image yourself, `--no-google` leaves microG out and `--gapps` adds a Google package you supply instead.
 
 ## Build it
 

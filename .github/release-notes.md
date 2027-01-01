@@ -1,10 +1,18 @@
 **On a Windows PC:** download `AtlarilicOS.exe` and open it. It gets the rest by itself. If you have an older version, it offers the update by itself; or close the phone and open the new program. Your apps and files stay.
 
-**On a phone:** `atlarilic-1.4.1-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
+**On a phone:** `atlarilic-1.5.0-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
 
-**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.4.1.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
+**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.5.0.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
 
 **Only the apps:** the `.apk` files install on any Android 8 or newer phone. If one does not go over the older version, remove that first.
+
+### New in 1.5
+**Atlarium, our own store.** It opens full: more than 6,000 free apps from F-Droid and IzzyOnDroid, with pictures, kinds of apps, search that forgives a wrong letter, updates, and a list of all you have.
+- **Google Play too**: if an app is not in Atlarium, one tap looks for it in Google Play through Aurora Store, without a Google account. Links to Google Play open here as well
+- Every app is checked before it installs: the list is signed by its shop, the file must be the promised one, and the key must fit
+- Updates come by themselves on Wi-Fi
+
+**Google services.** Push messages, maps and sign in for apps that need Google. This is microG, a free rebuild that tells Google much less than the original. Switch it off at the first start or in Control, *Google services*. Google's own Play Store is not included, because Google does not allow it. Bank apps, paying with the phone and some games may still refuse to start.
 
 ### New in 1.4.1
 - **Store** has its own icon on the home screen. It is the place to get apps

@@ -1,16 +1,17 @@
 #!/bin/bash
 # Builds the Atlarilic OS system image from Google's open-source Android 17 image.
-#   sudo image/build.sh --abi x86_64|arm64 [--fs erofs|ext4] [--gapps apps.zip] [--out DIR] [--cache DIR] [--open-adb]
+#   sudo image/build.sh --abi x86_64|arm64 [--fs erofs|ext4] [--gapps apps.zip] [--no-google] [--out DIR] [--cache DIR] [--open-adb]
 # Needs: rsync, attr, secilc, erofs-utils, e2fsprogs, unzip, python3 with fonttools and pillow, and the APKs and Keel already
 # built (tools/apps.sh, tools/maker.sh). --gapps adds Google Play from a package you supply; this project may not ship Google's apps.
+# microG, a free rebuild of Google's services, comes along unless --gapps or --no-google is given. It needs Java.
 # --open-adb skips the "allow debugging" question. For testing only.
 set -euo pipefail
 cd "$(dirname "$0")/.."; ROOT=$PWD
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-abi=x86_64 fs="" gapps="" out=$ROOT/out cache=$ROOT/out/cache open=""
+abi=x86_64 fs="" gapps="" google=1 out=$ROOT/out cache=$ROOT/out/cache open=""
 while [ $# -gt 0 ]; do case $1 in
-  --abi) abi=$2; shift 2;; --fs) fs=$2; shift 2;; --gapps) gapps=$(realpath "$2"); shift 2;; --out) out=$2; shift 2;;
-  --cache) cache=$2; shift 2;; --open-adb) open=1; shift;; *) sed -n 2,8p "$0"; exit 2;; esac; done
+  --abi) abi=$2; shift 2;; --fs) fs=$2; shift 2;; --gapps) gapps=$(realpath "$2") google=""; shift 2;; --no-google) google=""; shift;; --out) out=$2; shift 2;;
+  --cache) cache=$2; shift 2;; --open-adb) open=1; shift;; *) sed -n 2,9p "$0"; exit 2;; esac; done
 [ "$(id -u)" = 0 ] || { echo "Run this as root: it mounts disk images."; exit 1; }
 base=https://dl.google.com/developers/android/cinnamonbun/images/gsi
 case $abi in
@@ -37,7 +38,7 @@ unzip -q "$work/pycmd/PyCmd.apk" "lib/$lib/*" -d "$work/pycmd"
 
 say "Unpacking"
 mount -o loop,ro "$work/system.img" "$work/base"
-room=400; [ -z "$gapps" ] || room=2900; truncate -s "$(($(du -sm "$work/base" | cut -f1) + room))M" "$work/new.img"
+room=650; [ -z "$gapps" ] || room=2900; truncate -s "$(($(du -sm "$work/base" | cut -f1) + room))M" "$work/new.img"
 # Only features that old phone kernels know too.
 mkfs.ext4 -q -b 4096 -I 256 -m 0 -N 16000 -O ^has_journal,^metadata_csum,^64bit,^orphan_file,^resize_inode -E lazy_itable_init=0 -L / -M / "$work/new.img"
 mount -o loop "$work/new.img" "$work/new"
@@ -83,6 +84,12 @@ A=$(ls -d "${ANDROID_HOME:?Point ANDROID_HOME to the Android SDK}"/build-tools/*
 "$A/aapt2" link -o "$work/overlay.apk" --manifest image/overlay/AndroidManifest.xml -I "$S/framework/framework-res.apk" --min-sdk-version 37 --target-sdk-version 37 "$work/overlay.zip"
 "$A/apksigner" sign --ks "${ATLARILIC_KEYSTORE:?No signing key}" --ks-pass env:ATLARILIC_KEYSTORE_PASSWORD "$work/overlay.apk"
 put 644 system_file "$work/overlay.apk" "$S/product/overlay/AtlarilicSystem.apk"
+if [ -n "$google" ]; then
+  say "Adding Google's services from microG"; image/google/add.sh "$S" "$cache" "$work" "$lib"
+  for d in "$S"/product/priv-app/{GmsCore,FakeStore}; do find "$d" -type f -exec chmod 644 {} + -exec chown 0:0 {} + -exec setfattr -n security.selinux -v u:object_r:system_file:s0 {} +; dirs "$d"; done
+  for f in "$S"/etc/microg.xml "$S"/product/etc/{permissions,default-permissions,sysconfig}/microg.xml "$S/framework/services.jar"; do chmod 644 "$f"; chown 0:0 "$f"; setfattr -n security.selinux -v u:object_r:system_file:s0 "$f"; done
+  for d in "$S"/product/etc/{permissions,default-permissions,sysconfig}; do chmod 755 "$d"; setfattr -n security.selinux -v u:object_r:system_file:s0 "$d"; done
+fi
 if [ -n "$gapps" ]; then
   say "Adding your Google package"; mkdir "$work/gapps"; unzip -q "$gapps" 'system/*' -d "$work/gapps"
   find "$work/gapps/system" -type f | while read -r f; do put 644 system_file "$f" "$S/${f#"$work/gapps/system/"}"; done

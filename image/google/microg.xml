@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What is on from the start: a number for this phone and push messages. The rest is for the user to switch on. -->
+<map>
+    <boolean name="checkin_enable_service" value="true"/>
+    <boolean name="gcm_enable_mcs_service" value="true"/>
+</map>

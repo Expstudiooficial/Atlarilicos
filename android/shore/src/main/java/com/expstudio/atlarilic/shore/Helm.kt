@@ -27,7 +27,8 @@ class Helm : Screen() {
             head("This phone"); for (g in Phone.groups) row(g, Phone.all.count { it.group == g }.let { count(it, "setting") }, Phone.icon(g)) { phone.group(g) }
             head("Home screen"); row("Looks and home screen", count(own.size, "option"), R.drawable.ic_image) { looks() }
             head("System")
-            row("Store", "Browser, mail, maps, chats and more", R.drawable.ic_download) { shop() }
+            row("Atlarium", "Browser, mail, maps, chats and more", R.drawable.ic_download) { shop() }
+            Google.state(this@Helm)?.let { row("Google services", if (it) "On" else "Off", R.drawable.ic_globe) { google() } }
             row("System updates", if (Updates.mine.isEmpty()) "" else "Version ${Updates.mine}", R.drawable.ic_refresh) { updates() }
             row("Phone as a computer", "With a monitor, a TV or a mouse", R.drawable.ic_window) { computer() }
             row("Windows programs", if (P.b("exe")) "On (experimental)" else "Off (experimental)", R.drawable.ic_window) { exe() }
@@ -39,13 +40,18 @@ class Helm : Screen() {
         }
     }
     private fun shop() { runCatching { startActivity(Intent().setClassName("com.expstudio.atlarilic.reef", "com.expstudio.atlarilic.reef.Starter")) }.onFailure { note("This needs the app Antivirus") } }
+    private fun google() = open("Google services") { val on = Google.state(this@Helm) ?: false; text(Google.WHAT)
+        switch("Google services", if (on) "Google knows a number of this phone" else "This phone does not talk to Google", on) { v -> Native.run({ Grip.ask("google", "on" to v) }, ::note) { note(if (v) "On. Restart apps that missed it." else "Off"); refresh() } }
+        if (on) { row("Google account", "Sign in for apps that want one. The phone itself never needs it", R.drawable.ic_app) { runCatching { startActivity(Intent(Settings.ACTION_ADD_ACCOUNT).putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google"))) }.onFailure { note("That page did not open") } }
+            row("All its settings", "Push messages, place, self-check", R.drawable.ic_grid) { runCatching { startActivity(Intent("com.google.android.gms.settings.GOOGLE_SETTINGS").setPackage(Google.GMS)) }.recoverCatching { startActivity(Intent(Intent.ACTION_MAIN).setClassName(Google.GMS, "org.microg.gms.ui.SettingsActivity")) }.onFailure { note("That page did not open") } } }
+        head("What does not work"); text("Google checks some apps, mostly banks, payments and a few games, for a phone it has approved itself. Those may refuse to start here. Paying with the phone through Google does not work.") }
     private fun sites() = open("Websites as apps") {
         text("A website you add here sits between your apps and opens in the browser."); button("Add a website", icon = R.drawable.ic_plus) { ask("Address", "example.com", ok = "Next") { a -> val u = Sites.address(a); if (u == null) note("That is not a web address") else ask("Name", "Name", android.net.Uri.parse(u).host.orEmpty().removePrefix("www.").substringBefore('.').replaceFirstChar { it.uppercase() }, ok = "Add") { n -> Sites.add(this@Helm, Site(n.trim().ifEmpty { "Website" }, u, Pearl.look.accent)); refresh() } } }
         val mine = Sites.mine(); for (s in mine.filter { m -> Sites.known.none { it.url == m.url } }) row(s.name, s.url, R.drawable.ic_globe) { confirm("Remove ${s.name}?", "Only the icon goes. The website stays as it is.", "Remove") { Sites.remove(this@Helm, s.url); refresh() } }
         head("Often used"); for (s in Sites.known) switch(s.name, android.net.Uri.parse(s.url).host.orEmpty(), Sites.has(s)) { v -> if (v) Sites.add(this@Helm, s) else Sites.remove(this@Helm, s.url) }
     }
-    private fun go(k: String) = when (k) { "apps" -> shop(); "sites" -> sites(); "updates" -> updates(); "computer" -> computer(); "exe" -> exe(); "move" -> move(); "raw" -> phone.raw(); "debug" -> Debug(this).open(); "looks" -> looks(); else -> phone.more() }
-    private val PLACES = listOf(Triple("Store", "get apps install google play shop aurora browser mail gmail checklist", "apps"), Triple("Websites as apps", "gmail youtube maps web shortcut", "sites"), Triple("System updates", "new version upgrade ota", "updates"), Triple("Phone as a computer", "desktop dex monitor tv hdmi mouse keyboard touchpad windows taskbar", "computer"), Triple("Windows programs", "exe windows pc wine program game emulator experimental", "exe"), Triple("Move to another phone", "backup export leave iphone switch restore", "move"), Triple("Hidden settings", "raw all advanced", "raw"), Triple("Debugging", "log logcat crash memory cpu bug", "debug"), Triple("Looks and home screen", "theme wallpaper icons launcher", "looks"), Triple("Android's own pages", "settings classic", "more"))
+    private fun go(k: String) = when (k) { "apps" -> shop(); "google" -> google(); "sites" -> sites(); "updates" -> updates(); "computer" -> computer(); "exe" -> exe(); "move" -> move(); "raw" -> phone.raw(); "debug" -> Debug(this).open(); "looks" -> looks(); else -> phone.more() }
+    private val PLACES = listOf(Triple("Google services", "microg play services google account push messages maps sign in", "google"), Triple("Atlarium", "store get apps install google play shop aurora browser mail gmail checklist", "apps"), Triple("Websites as apps", "gmail youtube maps web shortcut", "sites"), Triple("System updates", "new version upgrade ota", "updates"), Triple("Phone as a computer", "desktop dex monitor tv hdmi mouse keyboard touchpad windows taskbar", "computer"), Triple("Windows programs", "exe windows pc wine program game emulator experimental", "exe"), Triple("Move to another phone", "backup export leave iphone switch restore", "move"), Triple("Hidden settings", "raw all advanced", "raw"), Triple("Debugging", "log logcat crash memory cpu bug", "debug"), Triple("Looks and home screen", "theme wallpaper icons launcher", "looks"), Triple("Android's own pages", "settings classic", "more"))
 
     /** The one switch that has to be found before Windows programs run on this phone. */
     private fun exe() = open("Windows programs") {
@@ -94,7 +100,7 @@ class Helm : Screen() {
 
 /** First start: white, one thing at a time, and every step can be skipped. */
 class Setup : Screen() {
-    private val steps = listOf("hello", "internet", "look", "read", "home", "apps", "sites", "safe", "finish", "end")
+    private val steps = listOf("hello", "internet", "look", "read", "home", "google", "apps", "sites", "safe", "finish", "end").filter { it != "google" || java.io.File("/system/etc/microg.xml").exists() }
     private var step = 0
     override fun onCreate(b: android.os.Bundle?) { P.init(this); Phone.load(this); step = P.data("step")?.toIntOrNull()?.coerceIn(steps.indices) ?: 0; super.onCreate(b); inFront(); Apps.load(this) }
     /** A new phone greets its user instead of showing a lock screen. As soon as there is a PIN, the lock is in front again. */
@@ -110,7 +116,8 @@ class Setup : Screen() {
         "read" -> { big("Easy to read?"); text("This changes every app at once."); val now = Settings.System.getFloat(contentResolver, "font_scale", 1f); for ((n, v) in listOf("Small text" to .85f, "Normal text" to 1f, "Large text" to 1.15f, "Larger text" to 1.3f, "Very large text" to 1.5f)) row(n, icon = if (kotlin.math.abs(now - v) < .04f) R.drawable.ic_check else 0) { put("system", "font_scale", "$v") }
             switch("Dark apps", "Easier on the eyes at night", resources.configuration.uiMode and 0x30 == 0x20) { v -> Native.run({ Grip.ask("night", "on" to v) }, ::note) {} }; switch("24-hour clock", "", android.text.format.DateFormat.is24HourFormat(this@Setup)) { v -> put("system", "time_12_24", if (v) "24" else "12") }; foot() }
         "home" -> { big("How much fits on a page?"); for ((n, s, g) in listOf(Triple("Roomy", "4 across, large icons", listOf(4, 5, 64)), Triple("Balanced", "4 across", listOf(4, 6, 56)), Triple("Dense", "5 across, small icons", listOf(5, 7, 48)))) row(n, s, if (P.i("cols") == g[0] && P.i("rows") == g[1]) R.drawable.ic_check else 0) { P.set("cols", g[0]); P.set("rows", g[1]); P.set("icon_size", g[2]); refresh() }; head("What should we call you?"); field("Your name, if you like", P.s("glance_name")).addTextChangedListener(After { t -> P.set("glance_name", t.trim()); P.set("glance_greet", t.isNotBlank()) }); foot() }
-        "apps" -> { big("Get your apps"); text("Browser, mail, maps, video, chats and more. Tick what you want and they install by themselves while you go on here."); val shop = Intent().setClassName("com.expstudio.atlarilic.reef", "com.expstudio.atlarilic.reef.Starter").putExtra("setup", true); space(8)
+        "google" -> { big("Google services?"); text(Google.WHAT); space(8); switch("Google services", "You can change this later in Control", Google.state(this@Setup) ?: false) { v -> Native.run({ Grip.ask("google", "on" to v) }, ::note) { refresh() } }; foot() }
+        "apps" -> { big("Get your apps"); text("Browser, mail, maps, video, chats and more. Tick what you want and they install by themselves while you go on here."); val shop = Intent().setClassName("com.expstudio.atlarilic.reef", "com.expstudio.atlarilic.reef.Picks").putExtra("setup", true); space(8)
             button("Open the checklist", icon = R.drawable.ic_check) { @Suppress("DEPRECATION") runCatching { startActivityForResult(shop, 4) }.onFailure { note("This needs the app Antivirus") } }; button("Go on without apps", false) { next() } }
         "sites" -> { big("Websites as apps"); text("Google, Meta and others do not let new systems include their apps. Their websites do nearly the same. Tick some to put them between your apps."); for (s in Sites.known) switch(s.name, android.net.Uri.parse(s.url).host.orEmpty(), Sites.has(s)) { v -> if (v) Sites.add(this@Setup, s) else Sites.remove(this@Setup, s.url) }; foot() }
         "safe" -> { big("Keep others out"); val locked = getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure; text(if (locked) "Your screen lock is on. It also scrambles everything on the phone." else "Without a screen lock, whoever finds this phone can read all of it."); row(if (locked) "Screen lock is on" else "Set a PIN, pattern or password", icon = if (locked) R.drawable.ic_check else R.drawable.ic_lock, tint = if (locked) Pearl.look.good else Pearl.look.accent) { page("android.app.action.SET_NEW_PASSWORD") }
@@ -131,3 +138,8 @@ class Setup : Screen() {
     private fun done() { P.save("step", null); P.save("ready", "${System.currentTimeMillis()}"); finish() }
     override fun back() { if (step > 0) to(step - 1) }
 }
+
+/** microG, the free rebuild of Google's services that comes with the system. Null where it is missing. */
+object Google { const val GMS = "com.google.android.gms"
+    const val WHAT = "Many apps need Google for push messages, maps and sign in. Atlarilic has a free rebuild of those services, called microG, that tells Google much less. Google still gets a number for this phone and sees which apps get push messages."
+    fun state(c: android.content.Context): Boolean? = runCatching { c.packageManager.getApplicationInfo(GMS, 0) }.getOrNull()?.enabled?.takeIf { java.io.File("/system/etc/microg.xml").exists() } }

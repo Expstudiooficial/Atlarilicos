@@ -18,6 +18,7 @@ pub fn call(q: &[u8]) -> Vec<u8> {
             #[cfg(feature = "shore")] ("shore", f) => shore_(f, &a),
             #[cfg(feature = "harbor")] ("harbor", f) => harbor_(f, &a),
             #[cfg(feature = "reef")] ("reef", f) => reef_(f, &a),
+            #[cfg(feature = "reef")] ("market", f) => market_(f, &a),
             #[cfg(feature = "tide")] ("tide", f) => tide_(f, &a),
             #[cfg(feature = "fathom")] ("fathom", f) => fathom_(f, &a),
             #[cfg(feature = "beacon")] ("beacon", f) => beacon_(f, &a),
@@ -182,6 +183,25 @@ fn spawn<P: Default + Send + Sync + 'static, T: Send + 'static>(f: impl FnOnce(&
     Slot { p, out }
 }
 
+#[cfg(feature = "reef")]
+fn market_(f: &str, a: &Value) -> R {
+    use market::*; use std::collections::HashMap;
+    static M: Mutex<Option<Arc<Market>>> = Mutex::new(None);
+    let m = || M.lock().map_err(e)?.clone().ok_or_else(|| "The list of apps is not here yet".to_string());
+    Ok(match f {
+        "shops" => json!(SHOPS.iter().map(|s| json!({ "id": s.0, "name": s.1, "url": s.2, "key": s.3 })).collect::<Vec<_>>()),
+        "open" => { let n = Arc::new(Market::open(&arg::<PathBuf>(a, "dir")?).map_err(e)?); let c = n.list.len(); *M.lock().map_err(e)? = Some(n); json!(c) }
+        "make" => json!(make(&arg::<PathBuf>(a, "dir")?, &arg::<Vec<(String, PathBuf)>>(a, "from")?, &Phone { abi: &arg::<String>(a, "abi")?, sdk: arg(a, "sdk")?, lang: &arg::<String>(a, "lang")? }).map_err(e)?),
+        "sum" => json!(sum(&arg::<PathBuf>(a, "path")?).map_err(e)?),
+        "search" => json!(m()?.search(&arg::<String>(a, "q")?, or(a, "limit", 60))),
+        "kinds" => json!(m()?.kinds()),
+        "kind" => json!(m()?.kind(&arg::<String>(a, "kind")?, or(a, "newest", false), or(a, "limit", 300))),
+        "app" => { let m = m()?; match m.get(&arg::<String>(a, "id")?) { Some(x) => json!(x), None => Value::Null } }
+        "long" => { let m = m()?; let x = m.get(&arg::<String>(a, "id")?).ok_or("This app is not in the list")?; json!(m.long(x).map_err(e)?) }
+        "newer" => json!(m()?.newer(&arg::<HashMap<String, (i64, Vec<String>)>>(a, "have")?)),
+        _ => return Err(format!("unknown: {f}")),
+    })
+}
 #[cfg(feature = "reef")]
 fn reef_(f: &str, a: &Value) -> R {
     use reef::{vault::Vault, *};

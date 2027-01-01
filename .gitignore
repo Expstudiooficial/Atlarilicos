@@ -9,3 +9,4 @@ local.properties
 android/**/jniLibs/
 __pycache__/
 android/trial/src/main/assets/
+android/reef/src/main/assets/market/

@@ -22,7 +22,7 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
-class Pick(l: List<String>) { val group = l[0]; val pkg = l[1]; val name = l[2]; val what = l[3]; val ticked = l[4] == "yes"; val from = l[5]; val rule = l[6]; val mb = l[7].toInt(); val keys = l[8].split(',').toSet() }
+class Pick(l: List<String>) { val group = l[0]; val pkg = l[1]; val name = l[2]; val what = l[3]; val ticked = l[4] == "yes"; val from = l[5]; val rule = l[6]; val mb = l[7].toInt(); val keys = l[8].split(',').toSet(); var sum = "" }
 
 /** Gets the apps people tick on first start, straight from where their makers publish them, and keeps them new.
  *  Every app is pinned to its maker's key: a file signed by anyone else is thrown away, wherever it came from. */
@@ -32,6 +32,8 @@ object Shop {
     private var all: List<Pick>? = null
     private val arm = Build.SUPPORTED_ABIS.firstOrNull()?.startsWith("arm64") == true
     fun list(c: Context) = all ?: c.assets.open("apps.tsv").use { String(it.readBytes()) }.lines().filter { it.isNotBlank() && it[0] != '#' }.map { Pick(it.split('\t')) }.filter { it.rule != "arm" || arm }.also { all = it }
+    /** From the checklist, or else from the big catalogue. */
+    fun find(c: Context, p: String): Pick? = list(c).firstOrNull { it.pkg == p } ?: Market.pick(c, p)
     fun info(c: Context, p: String): PackageInfo? = runCatching { c.packageManager.getPackageInfo(p, 0) }.getOrNull()
     val wanted: Set<String> get() = P.data("wanted")?.split(' ')?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
     @Synchronized private fun want(f: (Set<String>) -> Set<String>) = P.save("wanted", f(wanted).joinToString(" ").ifEmpty { null })
@@ -51,6 +53,7 @@ object Shop {
         "fdroid" -> { val o = json("https://f-droid.org/api/v1/packages/${p.pkg}"); val top = o.getLong("suggestedVersionCode"); val v = if (p.rule.isEmpty() || p.rule == "arm") top else { val (m, a, x) = p.rule.split(':').map { it.toLong() }; val rest = if (arm) a else x
                 o.getJSONArray("packages").objects().map { it.getLong("versionCode") }.filter { it % m == rest && it / m <= top / m }.maxOrNull() ?: throw EngineError("There is no version for this phone") }
             v to "https://f-droid.org/repo/${p.pkg}_$v.apk" }
+        "market" -> Market.app(p.pkg)?.let { p.sum = it.getString("sha"); it.getLong("code") to Market.url(it) } ?: throw EngineError("It is not in the list any more")
         "signal" -> json("https://updates.signal.org/android/latest.json").let { it.getLong("versionCode") to it.getString("url") }
         else -> 0L to p.from
     }
@@ -58,8 +61,9 @@ object Shop {
 
     private fun get(c: Context, p: Pick, at: String): File {
         val f = File(c.cacheDir, "shop/${p.pkg}.apk"); f.parentFile!!.mkdirs(); val n = open(at); val total = n.contentLengthLong
-        if (total > 400_000_000) throw EngineError("The file is far larger than it should be"); if (c.cacheDir.usableSpace < maxOf(total, p.mb * 1_000_000L) * 3) throw EngineError("There is not enough free space")
-        n.inputStream.use { i -> f.outputStream().use { o -> val b = ByteArray(1 shl 16); var done = 0L; var k = i.read(b); while (k >= 0) { o.write(b, 0, k); done += k; if (done > 400_000_000) throw EngineError("The file is far larger than it should be"); if (total > 0) state[p.pkg] = "Loading ${done * 100 / total}%"; k = i.read(b) }; if (total > 0 && done != total) throw java.io.IOException("cut off") } }
+        val most = maxOf(400_000_000L, p.mb * 1_050_000L); if (total > most) throw EngineError("The file is far larger than it should be"); if (c.cacheDir.usableSpace < maxOf(total, p.mb * 1_000_000L) * 3) throw EngineError("There is not enough free space")
+        n.inputStream.use { i -> f.outputStream().use { o -> val b = ByteArray(1 shl 16); var done = 0L; var k = i.read(b); while (k >= 0) { o.write(b, 0, k); done += k; if (done > most) throw EngineError("The file is far larger than it should be"); if (total > 0) state[p.pkg] = "Loading ${done * 100 / total}%"; k = i.read(b) }; if (total > 0 && done != total) throw java.io.IOException("cut off") } }
+        if (p.sum.isNotEmpty() && Native.ask("market.sum", "path" to f.path) != p.sum) { f.delete(); throw EngineError("The file is not the one the catalogue promised, so it was thrown away") }
         return f
     }
     @Suppress("DEPRECATION") private fun check(c: Context, p: Pick, f: File): PackageInfo {
@@ -76,9 +80,9 @@ object Shop {
     /** Gets everything that is wanted. Returns how many arrived, and what is still missing if it has to wait. */
     fun work(c: Context, say: (String) -> Unit, go: () -> Boolean = { true }): Pair<Int, String?> {
         synchronized(this) { if (busy) return 0 to null; busy = true }
-        val known = list(c).map { it.pkg }.toSet(); want { it intersect known }; var n = 0
+        want { l -> l.filter { find(c, it) != null }.toSet() }; var n = 0
         try { while (go()) {
-            val p = list(c).firstOrNull { it.pkg in wanted } ?: return n to null; missing(c)?.let { return n to it }
+            val p = wanted.firstOrNull()?.let { find(c, it) } ?: return n to null; missing(c)?.let { return n to it }
             say(p.name)
             try { one(c, p, false); n++; state[p.pkg] = "Installed"; want { it - p.pkg } }
             catch (e: java.io.IOException) { state[p.pkg] = "Waiting"; val m = missing(c); val k = (tries[p.pkg] ?: 0) + 1; tries[p.pkg] = k; if (m != null) return n to m; if (k >= 3) { state[p.pkg] = "The download stopped. Try again later"; want { it - p.pkg } } else Thread.sleep(3000L * k) }
@@ -93,6 +97,7 @@ object Shop {
     fun fresh(c: Context, go: () -> Boolean) {
         if (!P.b("apps_auto") || !PyCmd.can(c) || missing(c) != null || System.currentTimeMillis() - (P.data("freshAt")?.toLongOrNull() ?: 0) < 20 * 3_600_000L) return
         for (p in list(c)) { if (!go()) return; if (info(c, p.pkg) == null || p.from.startsWith("https") || !ours(c, p.pkg)) continue; runCatching { one(c, p, true) }; state.remove(p.pkg) }
+        runCatching { Market.renew(c); for (a in Market.newer(c)) { val id = a.getString("id"); if (!go()) return; if ((ours(c, id) || id in Market.GOOGLE) && list(c).none { it.pkg == id }) runCatching { one(c, find(c, id)!!, true) }; state.remove(id) } }
         P.save("freshAt", "${System.currentTimeMillis()}")
     }
     private fun ours(c: Context, p: String) = runCatching { if (Build.VERSION.SDK_INT >= 30) c.packageManager.getInstallSourceInfo(p).installingPackageName else @Suppress("DEPRECATION") c.packageManager.getInstallerPackageName(p) }.getOrNull() == c.packageName
@@ -117,34 +122,37 @@ class Resume : JobService() {
     override fun onStopJob(j: JobParameters): Boolean { on = false; return true }
 }
 
-/** The Store. First start opens it, it has its own icon between the apps, and Control and Antivirus open it too. */
-class Starter : Screen() {
+/** The checklist of the first start. */
+class Picks : Screen() {
     private val on by lazy { HashSet(P.data("ticks")?.split(' ') ?: Shop.list(this).filter { it.ticked }.map { it.pkg }) }
     private val lines = HashMap<String, TextView>(); private var open = false
     private fun left() = Shop.list(this).filter { it.pkg in on && Shop.info(this, it.pkg) == null && it.pkg !in Shop.wanted }
-    override fun home() = Page("Store") {
-        lines.clear(); val able = PyCmd.can(this@Starter)
+    override fun home() = Page("Good to have") {
+        lines.clear(); val able = PyCmd.can(this@Picks)
         text(if (able) "Tick what you want. They come straight from their makers or from F-Droid, are checked, and install by themselves." else "Tick what you want. They come straight from their makers or from F-Droid, and are checked. Android asks you before each one.")
         lateinit var sum: TextView; fun count() { val l = left(); sum.text = when { Shop.wanted.isNotEmpty() && l.isEmpty() -> "They arrive one after another. You can leave this page."; l.isEmpty() -> "Nothing ticked"; else -> "${count(l.size, "app")}, about ${l.sumOf { it.mb }} MB" } }
-        for ((g, l) in Shop.list(this@Starter).groupBy { it.group }) { head(g); for (p in l) {
-            val s = Shop.state[p.pkg]; if (Shop.info(this@Starter, p.pkg) != null) row(p.name, "Installed", R.drawable.ic_check, tint = Pearl.look.good) { packageManager.getLaunchIntentForPackage(p.pkg)?.let { startActivity(it) } }
+        for ((g, l) in Shop.list(this@Picks).groupBy { it.group }) { head(g); for (p in l) {
+            val s = Shop.state[p.pkg]; if (Shop.info(this@Picks, p.pkg) != null) row(p.name, "Installed", R.drawable.ic_check, tint = Pearl.look.good) { packageManager.getLaunchIntentForPackage(p.pkg)?.let { startActivity(it) } }
             else if (p.pkg in Shop.wanted) { val t = context.label(Shop.state[p.pkg] ?: "Waiting", 13.5f, Pearl.look.accent); lines[p.pkg] = t; row(p.name, p.what, R.drawable.ic_download, end = t, f = null) }
             else switch(p.name, (if (s != null && s != "Installed") "$s. " else "") + p.what + ", ${p.mb} MB", p.pkg in on) { v -> if (v) on += p.pkg else on -= p.pkg; P.save("ticks", on.joinToString(" ")); count() }
         } }
         head("Where is Google Play?"); text("Google allows its Play Store only on phones it has approved. Aurora Store, at the top, gets the same free apps straight from Google Play. Some bank apps, and apps that need Google's own services, may still not work.")
         text("For Gmail, YouTube and WhatsApp there is a second way: Control, Websites as apps.")
-        sum = text(""); count(); if (P.b("apps_wifi") && Shop.missing(this@Starter) == "Waiting for Wi-Fi") switch("Use mobile data for this", "You are not on Wi-Fi", false) { P.set("apps_wifi", !it) }
-        if (Shop.missing(this@Starter) == "Waiting for internet") text("There is no internet right now. They install as soon as there is.")
-        button("Install what I ticked", icon = R.drawable.ic_download) { val l = left().map { it.pkg }.toSet(); if (l.isEmpty()) note("Tick an app first") else if (!able && !packageManager.canRequestPackageInstalls()) { note("Allow it here once, then come back"); runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName"))) } } else if (Shop.missing(this@Starter) == "Waiting for Wi-Fi") costs(l) else start(l) }
+        sum = text(""); count(); if (P.b("apps_wifi") && Shop.missing(this@Picks) == "Waiting for Wi-Fi") switch("Use mobile data for this", "You are not on Wi-Fi", false) { P.set("apps_wifi", !it) }
+        if (Shop.missing(this@Picks) == "Waiting for internet") text("There is no internet right now. They install as soon as there is.")
+        button("Install what I ticked", icon = R.drawable.ic_download) { val l = left().map { it.pkg }.toSet(); if (l.isEmpty()) note("Tick an app first") else if (!able && !packageManager.canRequestPackageInstalls()) allow() else costs(l.toSet()) { start(l) } }
         if (intent.getBooleanExtra("setup", false)) button("Not now", false) { finish() }
     }
     private fun start(l: Set<String>) { Shop.add(this, l); if (intent.getBooleanExtra("setup", false)) { setResult(RESULT_OK); finish() } else refresh() }
-    /** Without Wi-Fi the download can cost money, so the user decides, and nobody waits without knowing for what. */
-    private fun costs(l: Set<String>) { sheet("You are not on Wi-Fi") { d -> text("Your apps are about ${Shop.list(this@Starter).filter { it.pkg in l }.sumOf { it.mb }} MB. Download them now, or as soon as there is Wi-Fi?")
-        button("Download now") { P.set("apps_wifi", false); d.dismiss(); start(l) }; button("Wait for Wi-Fi", false) { d.dismiss(); start(l) } } }
-    private val tick = object : Runnable { override fun run() { if (!open) return; val m = Shop.missing(this@Starter); for ((p, t) in lines) t.text = Shop.state[p]?.takeIf { it != "Waiting" } ?: m ?: "Waiting"; val now = Shop.wanted.hashCode(); if (now != seen) { seen = now; refresh() }; Native.ui.postDelayed(this, 600) } }
+    private val tick = object : Runnable { override fun run() { if (!open) return; val m = Shop.missing(this@Picks); for ((p, t) in lines) t.text = Shop.state[p]?.takeIf { it != "Waiting" } ?: m ?: "Waiting"; val now = Shop.wanted.hashCode(); if (now != seen) { seen = now; refresh() }; Native.ui.postDelayed(this, 600) } }
     private var seen = 0
     override fun onCreate(b: Bundle?) { super.onCreate(b); seen = Shop.wanted.hashCode(); if (Shop.wanted.isNotEmpty() && !Shop.busy) runCatching { startForegroundService(Intent(this, Shopping::class.java)) } }
     override fun onResume() { super.onResume(); open = true; tick.run() }
     override fun onPause() { open = false; super.onPause() }
 }
+
+/** Outside Atlarilic OS, Android wants to hear once that this app may install others. */
+fun Screen.allow() { note("Allow it here once, then come back"); runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName"))) } }
+/** Without Wi-Fi the download can cost money, so the user decides, and nobody waits without knowing for what. */
+fun Screen.costs(l: Set<String>, go: () -> Unit) { if (Shop.missing(this) != "Waiting for Wi-Fi") return go()
+    sheet("You are not on Wi-Fi") { d -> text("This is about ${l.sumOf { Shop.find(context, it)?.mb ?: 0 }} MB. Download it now, or as soon as there is Wi-Fi?"); button("Download now") { P.set("apps_wifi", false); d.dismiss(); go() }; button("Wait for Wi-Fi", false) { d.dismiss(); go() } } }

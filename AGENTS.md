@@ -24,10 +24,10 @@ Things that lose users' trust and that Antivirus or the sandbox will stop: readi
 | `android/` | Screens, in Kotlin, without outside libraries. `kit` holds what they share |
 | `features/features.tsv` | Every option and action. A test fails if one has no code |
 | `features/android.tsv` | Android's own settings that Control shows |
-| `image/` | Turns Google's Android image into Atlarilic OS. `image/files/*.cil` are the security rules |
+| `image/` | Turns Google's Android image into Atlarilic OS. `image/files/*.cil` are the security rules, `image/google/` adds microG |
 | `examples/` | Small apps that show how to use the system |
 
-Internal names are older than the names people see: `shore` is Home and Control, `harbor` Files, `reef` Antivirus, `tide` Cleaner, `fathom` AI Chat, `beacon` Server, `forge` Code. `aluminium` is the browser, `shutter` the camera, `porthole` is PC Apps (Windows programs), and `strand` the engine that `calls`, `texts`, `planner` and `people` share.
+Internal names are older than the names people see: `shore` is Home and Control, `harbor` Files, `reef` Antivirus, `tide` Cleaner, `fathom` AI Chat, `beacon` Server, `forge` Code. `aluminium` is the browser, `shutter` the camera, `porthole` is PC Apps (Windows programs), `market` the engine of Atlarium, the store (inside `reef`), and `strand` the engine that `calls`, `texts`, `planner` and `people` share.
 
 ```bash
 cargo test

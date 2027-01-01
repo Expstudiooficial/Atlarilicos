@@ -9,7 +9,7 @@ license.workspace = true
 default = ["shore", "harbor", "reef", "tide", "fathom", "beacon", "macros", "forge", "aluminium", "calls", "texts", "planner", "people", "shutter", "porthole"]
 shore = ["dep:shore"]
 harbor = ["dep:harbor", "dep:zipkit"]
-reef = ["dep:reef"]
+reef = ["dep:reef", "dep:market"]
 tide = ["dep:tide", "dep:harbor"]
 fathom = ["dep:fathom", "dep:beacon"]
 beacon = ["dep:beacon"]
@@ -34,6 +34,7 @@ shore = { path = "../shore", optional = true }
 harbor = { path = "../harbor", optional = true }
 zipkit = { path = "../zipkit", optional = true }
 reef = { path = "../reef", optional = true }
+market = { path = "../market", optional = true }
 forge = { path = "../forge", optional = true }
 tide = { path = "../tide", optional = true }
 fathom = { path = "../fathom", optional = true }

@@ -18,7 +18,12 @@
     <application android:label="Antivirus" android:icon="@mipmap/icon_reef" android:theme="@style/Screen" android:requestLegacyExternalStorage="true" android:enableOnBackInvokedCallback="true">
         <activity android:name=".Main" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
         <!-- Only shows a list and waits for a tap, so anyone may open it. -->
-        <activity android:name=".Starter" android:exported="true" android:label="Store" android:icon="@mipmap/icon_store" android:launchMode="singleTop"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+        <activity android:name=".Starter" android:exported="true" android:label="Atlarium" android:icon="@mipmap/icon_store" android:launchMode="singleTop">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <!-- Links to apps in Google Play. What they ask for is only shown, never installed by itself. -->
+            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="market" android:host="details"/><data android:scheme="market" android:host="search"/></intent-filter>
+        </activity>
+        <activity android:name=".Picks" android:exported="true" android:label="Good to have" android:launchMode="singleTop"/>
         <service android:name=".Shopping" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".Resume" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <receiver android:name="com.expstudio.atlarilic.kit.Added" android:exported="false"/>

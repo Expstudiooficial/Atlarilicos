@@ -130,6 +130,8 @@ object Crew {
         "app.remove", "app.back" -> { val p = word(q, "app"); require(p.startsWith("com.expstudio.pycmd") || p == "com.expstudio.maker") { "This app is part of the system and stays" }; 
             // Android 17 lets only root uninstall an app that came with the system. Emptied and switched off it is just as gone: no icon, no data, never runs.
             if (m == "app.remove") { run("cmd", "package", "clear", "--user", "0", p); run("cmd", "package", "disable-user", "--user", "0", p) } else run("cmd", "package", "enable", "--user", "0", p) }
+        // Google's services, both parts at once. Nothing else is switched here.
+        "google" -> { val on = q.getBoolean("on"); for (p in listOf("com.google.android.gms", "com.android.vending")) if (on) run("cmd", "package", "enable", "--user", "0", p) else run("cmd", "package", "disable-user", "--user", "0", p); null }
         "power.off" -> { run("svc", "power", "shutdown"); null }
         "power.restart" -> { run("svc", "power", "reboot"); null }
         else -> error("Crew does not know $m")

@@ -51,7 +51,8 @@ wait("Go online"); need(find("You are online"), "first start sees the internet")
 wait("Choose a look"); shot("look"); tap("Next", True)
 wait("Easy to read"); tap("Large text", True); time.sleep(4); need(sh("settings get system font_scale").startswith("1.15"), "text size changes"); need(find("Easy to read"), "first start stays where it was after a change"); shot("read"); tap("Normal text", True); time.sleep(3); tap("Next", True)
 wait("How much fits"); shot("home"); tap("Next", True)
-wait("Get your apps"); shot("apps"); tap("Open the checklist"); wait("Store"); time.sleep(1); shot("checklist")
+wait("Google services?"); shot("google"); tap("Next", True)
+wait("Get your apps"); shot("apps"); tap("Open the checklist"); wait("Good to have"); time.sleep(1); shot("checklist")
 # Only the wanted ones: the list remembers what was ticked, so the ticks are read from the switches.
 names = {l.split("\t")[1]: l.rstrip("\n").split("\t") for l in open(os.path.join(os.path.dirname(__file__), "../android/reef/src/main/assets/apps.tsv")) if l[0] != "#"}
 want = WANT + ([SPOILED] if SPOILED else [])
@@ -69,7 +70,7 @@ wait("You're set"); shot("end"); tap("Go to my home screen"); time.sleep(4); sho
 last = time.time(); left = set(WANT)
 while left and time.time() < last + 240:  # Stops when nothing new came for four minutes.
     now = {p for p in WANT if not sh(f"pm path {p}")}; last = time.time() if now != left else last; left = now; time.sleep(3)
-sh(f"am start -n {REEF}/.Starter"); time.sleep(4); shot("arrived")
+sh(f"am start -n {REEF}/.Picks"); time.sleep(4); shot("arrived")
 if left: print("The list says:", [x[0] for x in screen()], "\nNetwork:", sh("dumpsys connectivity | grep -m2 'NetworkAgentInfo{'")[:900])
 need(not left, "all wanted apps arrived: " + ", ".join(names[p][2] for p in WANT) + (f". Missing: {left}" if left else ""))
 for p in WANT: need(f"installerPackageName={REEF}" in sh(f"dumpsys package {p}"), f"{names[p][2]} came through Antivirus")
@@ -79,12 +80,26 @@ if SPOILED:
         swipe()
     shot("refused"); need(not sh(f"pm path {SPOILED}") and "signature does not match" in str(screen()), "an app with a wrong signature is refused")
 need(not sh("run-as nobody true 2>/dev/null; ls /data/data/%s/cache/shop 2>/dev/null" % REEF), "nothing is left over")
+# The store itself: search, a page with pictures, and an app from the big list.
+sh("input keyevent HOME"); sh(f"am start -n {REEF}/.Starter"); wait("apps", 20); time.sleep(4); shot("atlarium"); tap("Search "); sh("input text antimine"); wait("Minesweeper", 15); need(find("Google Play"), "the search offers Google Play too"); shot("search"); sh("input keyevent BACK"); tap("Minesweeper"); wait("Install", 15); time.sleep(5); shot("app-page"); tap("Install", True); time.sleep(2)
+if find("You are not on Wi-Fi"): tap("Download now", True)
+for _ in range(40):
+    if find("Uninstall", True): break
+    time.sleep(3)
+need(sh("pm list packages dev.lucasnlm.antimine"), "an app from the big list installs"); shot("installed")
+sh("am start -a android.intent.action.VIEW -d 'market://details?id=com.whatsapp' com.expstudio.atlarilic.reef"); time.sleep(8); shot("play-link"); need("com.aurora.store" in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "links to Google Play open in Aurora Store")
+# Google's services: there, running, and accepted by apps. Their own page says so.
+need("com.google.android.gms" in sh("pm list packages -s") and "com.android.vending" in sh("pm list packages -s"), "Google services are part of the system")
+sh("am start -n com.google.android.gms/org.microg.gms.ui.SettingsActivity"); time.sleep(6); shot("microg"); tap("Self-Check"); time.sleep(4); shot("self-check")
+ui = adb("exec-out", "uiautomator", "dump", "/dev/tty").decode(errors="replace"); marks = []
+for m in re.finditer(r'<node [^>]*?text="([^"]*)"[^>]*?checkable="(true|false)" checked="(true|false)"', ui): marks.append((html.unescape(m[1]), m[2], m[3]))
+print("microG says:", [x for x in marks if x[0] or x[1] == "true"]); print("its services:", sh("dumpsys package com.google.android.gms | grep -c 'granted=true'"), "permissions granted")
 def steady(t): need(sh("pidof system_server") == alive, "Android kept running while " + t)
 steady("the apps came in")
 for k in range(3):
     for a in ("reef/.Starter", "harbor/.Main", "shore/.Helm", "tide/.Main"): sh(f"am start -n com.expstudio.atlarilic.{a}"); time.sleep(1.5); sh("input keyevent HOME"); time.sleep(1)
 steady("apps were opened and closed twelve times")
 sh("input keyevent HOME"); time.sleep(2); tap("YouTube", True); time.sleep(9); shot("website"); need("atlarilic.shore" not in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "a website opens in the browser")
-if "org.mozilla.fennec_fdroid" in WANT: need("fennec" in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "it opens in the browser that was installed, not in the bare one")
+need("aluminium" in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "websites from the home screen get a window of their own in Aluminium")
 steady("a website was open"); crash = adb("logcat", "-d", "-b", "crash").decode(errors="replace"); need("com.expstudio" not in crash, "no crash of our apps" + ("" if "com.expstudio" not in crash else ":\n" + crash[-3000:]))
 print("All good.")
