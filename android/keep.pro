@@ -1,4 +1,5 @@
 -keep class com.expstudio.atlarilic.kit.Native { native <methods>; }
+-keep class com.expstudio.atlarilic.kit.Water { native <methods>; }
 -keep class com.expstudio.atlarilic.porthole.Glass { native <methods>; }
 -dontwarn kotlin.**
 -keep class com.expstudio.atlarilic.macros.Crew { public static void main(java.lang.String[]); }

@@ -20,10 +20,10 @@ class Rows<T>(c: Context, private val fill: Line.(T) -> Unit) : ListView(c) {
 class Line(c: Context) : LinearLayout(c) {
     val top = c.label("", 13.5f, Pearl.look.muted, true).apply { setPadding(c.dp(12), c.dp(14), 0, c.dp(4)); if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }
     val row = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = c.dp(64); setPadding(c.dp(12), c.dp(8), c.dp(6), c.dp(8)) }
-    val face = Face(c); val icon = c.iconView(R.drawable.ic_info, Pearl.look.accent); val title = c.label("", 16f); val sub = c.label("", 13.5f, Pearl.look.muted); val side = c.label("", 12.5f, Pearl.look.muted).apply { gravity = Gravity.END }; val end = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL }
+    val face = Face(c); val icon = c.iconView(R.drawable.ic_info, Pearl.look.accent).bead(); val title = c.label("", 16f); val sub = c.label("", 13.5f, Pearl.look.muted); val side = c.label("", 12.5f, Pearl.look.muted).apply { gravity = Gravity.END }; val end = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL }
     init {
-        orientation = VERTICAL; addView(top); addView(row, LayoutParams(-1, -2)); row.background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Pearl.look.line), null, c.pearl(Pearl.look.surface, 18, false))
-        row.addView(face, LayoutParams(c.dp(44), c.dp(44)).apply { marginEnd = c.dp(14) }); row.addView(icon, LayoutParams(c.dp(24), c.dp(24)).apply { marginEnd = c.dp(16); marginStart = c.dp(6) })
+        orientation = VERTICAL; addView(top); addView(row, LayoutParams(-1, -2)); row.background = if (Pearl.look.water) c.pearl(Pearl.look.surface, 24) else android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Pearl.look.line), null, c.pearl(Pearl.look.surface, 18, false))
+        row.addView(face, LayoutParams(c.dp(44), c.dp(44)).apply { marginEnd = c.dp(14) }); row.addView(icon, LayoutParams(c.dp(beadSize), c.dp(beadSize)).apply { marginEnd = c.dp(14); marginStart = c.dp(if (Pearl.look.water) 2 else 6) })
         row.addView(LinearLayout(c).apply { orientation = VERTICAL; addView(title); addView(sub) }, LayoutParams(0, -2, 1f)); row.addView(side, LayoutParams(-2, -2).apply { marginStart = c.dp(8); marginEnd = c.dp(6) }); row.addView(end)
         title.maxLines = 1; title.ellipsize = TextUtils.TruncateAt.END; sub.maxLines = 2; sub.ellipsize = TextUtils.TruncateAt.END
     }

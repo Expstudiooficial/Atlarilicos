@@ -84,11 +84,11 @@ fun Context.label(t: CharSequence, sp: Float = 15f, color: Int = Pearl.look.ink,
     typeface = if (bold) weight(Pearl.look.font) else Pearl.look.font
 }
 private fun weight(f: Typeface): Typeface = if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(f, 600, false) else Typeface.create(f, Typeface.BOLD)
-fun Context.pearl(fill: Int = Pearl.look.surface, radius: Number = Pearl.look.radius, rim: Boolean = true) = PearlDrawable(resources.displayMetrics.density, fill, dpf(radius), rim)
+fun Context.pearl(fill: Int = Pearl.look.surface, radius: Number = Pearl.look.radius, rim: Boolean = true): android.graphics.drawable.Drawable = if (Pearl.look.water) WaterDrawable(resources.displayMetrics.density, fill, dpf(radius)) else PearlDrawable(resources.displayMetrics.density, fill, dpf(radius), rim)
 fun Context.iconView(res: Int, color: Int = Pearl.look.ink) = ImageView(this).apply { setImageResource(res); setColorFilter(color); scaleType = ImageView.ScaleType.CENTER_INSIDE }
 fun Context.iconButton(res: Int, about: String, f: () -> Unit) = ImageButton(this).apply {
     setImageResource(res); setColorFilter(Pearl.look.ink); contentDescription = about; if (android.os.Build.VERSION.SDK_INT >= 26) tooltipText = about
-    background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Pearl.look.line), null, android.graphics.drawable.ShapeDrawable(android.graphics.drawable.shapes.OvalShape()))
+    background = drop(); jelly(.16f); if (Pearl.look.water) { scaleType = ImageView.ScaleType.CENTER_INSIDE; dp(13).let { setPadding(it, it, it, it) } }
     setOnClickListener { Pearl.tick(it); f() }
 }
 
@@ -103,20 +103,20 @@ class Col(c: Context) : LinearLayout(c) {
 
     fun row(title: String, sub: String = "", icon: Int = 0, end: View? = null, tint: Int = l.accent, hold: (() -> Unit)? = null, f: (() -> Unit)?): View {
         val r = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; background = context.pearl(); minimumHeight = context.dp(60); setPadding(context.dp(16), context.dp(11), context.dp(14), context.dp(11)) }
-        if (icon != 0) r.addView(context.iconView(icon, tint), LayoutParams(context.dp(24), context.dp(24)).apply { marginEnd = context.dp(14) })
+        if (icon != 0) r.addView(context.iconView(icon, tint).bead(), LayoutParams(context.dp(beadSize), context.dp(beadSize)).apply { marginEnd = context.dp(14) })
         val t = LinearLayout(context).apply { orientation = VERTICAL }
         t.addView(context.label(title, 16f, l.ink))
         if (sub.isNotEmpty()) t.addView(context.label(sub, 13.5f, l.muted))
         r.addView(t, LayoutParams(0, -2, 1f))
         end?.let { r.addView(it, LayoutParams(-2, -2).apply { marginStart = context.dp(12) }) }
-        if (f != null) r.setOnClickListener { Pearl.tick(it); f() }
+        if (f != null) { r.setOnClickListener { Pearl.tick(it); f() }; r.jelly(.022f) }
         if (hold != null) r.setOnLongClickListener { Pearl.tick(it, true); hold(); true }
         Tilt.watch(r)
         return put(r, 4)
     }
     fun button(t: String, main: Boolean = true, icon: Int = 0, f: () -> Unit) = put(LinearLayout(context), 6) {
         gravity = Gravity.CENTER; minimumHeight = context.dp(54); isFocusable = true
-        background = context.pearl(if (main) l.accent else l.raised, 27)
+        background = context.pearl(if (main) l.accent else l.raised, 27); jelly()
         val c = if (main) l.onAccent else l.ink
         if (icon != 0) addView(context.iconView(icon, c), LayoutParams(context.dp(20), context.dp(20)).apply { marginEnd = context.dp(10) })
         addView(context.label(t, 16f, c, true)); contentDescription = t
@@ -126,7 +126,7 @@ class Col(c: Context) : LinearLayout(c) {
     fun slider(title: String, v: Int, range: IntRange, f: (Int) -> Unit) = card {
         val n = context.label("$v", 15f, l.accent, true)
         addView(LinearLayout(context).apply { addView(context.label(title, 16f), LayoutParams(0, -2, 1f)); addView(n) })
-        addView(SeekBar(context).apply {
+        if (l.water) addView(River(context, range, v) { x, done -> n.text = "$x"; if (done) f(x) }.apply { contentDescription = title }, LayoutParams(-1, context.dp(46))) else addView(SeekBar(context).apply {
             max = range.last - range.first; progress = v - range.first; contentDescription = title
             progressTintList = android.content.res.ColorStateList.valueOf(l.accent); thumbTintList = progressTintList; progressBackgroundTintList = android.content.res.ColorStateList.valueOf(l.line)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar, p: Int, u: Boolean) { n.text = "${p + range.first}" }; override fun onStartTrackingTouch(s: SeekBar) {}; override fun onStopTrackingTouch(s: SeekBar) = f(s.progress + range.first) })
@@ -147,33 +147,45 @@ fun View.stateDescriptionCompat(on: Boolean) { if (android.os.Build.VERSION.SDK_
 /** On/off switch. */
 class Knob(c: Context, start: Boolean) : View(c) {
     private var at = if (start) 1f else 0f
-    var on = start; set(v) { field = v; android.animation.ValueAnimator.ofFloat(at, if (v) 1f else 0f).apply { duration = Pearl.ms(180); addUpdateListener { at = it.animatedValue as Float; invalidate() }; start() } }
+    private val pool = Pool(at); private val head = Pull(at, 420f, 24f); private val tail = Pull(at, 190f, 21f); private val r = RectF(); private val blob = FloatArray(4)
+    var on = start; set(v) { field = v; if (Pearl.look.water) { head.to = if (v) 1f else 0f; tail.to = head.to; pool.level = head.to; pool.splash(.5f, if (v) 2.2f else -2.2f); invalidate(); return }; android.animation.ValueAnimator.ofFloat(at, if (v) 1f else 0f).apply { duration = Pearl.ms(180); addUpdateListener { at = it.animatedValue as Float; invalidate() }; start() } }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(context.dp(50), context.dp(30))
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(context.dp(if (Pearl.look.water) 58 else 50), context.dp(if (Pearl.look.water) 36 else 30))
+    private fun water(c: Canvas) {
+        val l = Pearl.look; val d = context.dpf(1); val a = head.step(); val b = tail.step(); val w = pool.step(); r.set(2 * d, 2 * d, width - 2 * d, height - 3 * d)
+        Water.draw(c, r, d, r.height(), l.line, 1, pool.h, Water.mix(l.accent, 0xFF2BA4F0.toInt(), .25f))
+        val k = r.height() / 2; val run = r.width() - 2 * k; val gap = kotlin.math.abs(head.at - tail.at); blob[0] = r.left + k + head.at * run; blob[1] = k - 2.5f * d - gap * 2 * d; blob[2] = r.left + k + tail.at * run; blob[3] = (k - 2.5f * d - gap * 7 * d).coerceAtLeast(3 * d)
+        Water.draw(c, r, d, k, 0xF7FFFFFF.toInt(), blob = blob); if (a || b || w) postInvalidateOnAnimation()
+    }
     override fun onDraw(c: Canvas) {
+        if (Pearl.look.water) return water(c)
         val l = Pearl.look; val h = height.toFloat(); val r = h / 2
         p.color = android.animation.ArgbEvaluator().evaluate(at, l.line, l.accent) as Int; c.drawRoundRect(0f, 0f, width.toFloat(), h, r, r, p)
         p.color = if (at > .5f) l.onAccent else l.raised; c.drawCircle(r + (width - h) * at, r, r - context.dpf(3.5), p)
     }
 }
 class Bar(c: Context, private val parts: FloatArray, private val colors: IntArray) : View(c) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val clip = Path()
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val clip = Path(); private val pool = if (Pearl.look.water && parts.size == 1) Pool(parts[0].coerceIn(0f, 1f)).also { it.splash(.5f, .8f) } else null; private val r = RectF()
     override fun onDraw(c: Canvas) {
+        if (pool != null) { val d = context.dpf(1); r.set(d, 0f, width - d, height - d); val w = pool.step(); Water.draw(c, r, d, r.height(), Pearl.look.line, 1, pool.h, colors[0]); if (w) postInvalidateOnAnimation(); return }
         val h = height.toFloat(); clip.rewind(); clip.addRoundRect(0f, 0f, width.toFloat(), h, h / 2, h / 2, Path.Direction.CW); c.clipPath(clip); c.drawColor(Pearl.look.line)
         var x = 0f; parts.forEachIndexed { i, v -> p.color = colors[i % colors.size]; val w = v.coerceIn(0f, 1f) * width; c.drawRect(x, 0f, x + w, h, p); x += w }
     }
 }
 class Ring(c: Context, var big: String, var small: String, var part: Float, private val color: Int) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pool = if (Pearl.look.water) Pool(part.coerceIn(0f, 1f)).also { it.splash(.2f, .9f); Tilt.watch(this, true) } else null; private val drops = Drops(); private val r = RectF()
     init { contentDescription = "$big $small" }
-    fun set(b: String, s: String, v: Float) { big = b; small = s; part = v; contentDescription = "$b $s"; invalidate() }
+    @android.annotation.SuppressLint("ClickableViewAccessibility") override fun onTouchEvent(e: MotionEvent): Boolean { if (pool != null && e.actionMasked == 0) { drops.hit(e.x, e.y); pool.splash((e.x - r.left) / r.width().coerceAtLeast(1f), -1.6f); invalidate() }; return super.onTouchEvent(e) }
+    fun set(b: String, s: String, v: Float) { big = b; small = s; part = v; pool?.run { val n = v.coerceIn(0f, 1f); if (kotlin.math.abs(n - level) > .004f) splash(.4f, (n - level) * 2); level = n }; contentDescription = "$b $s"; invalidate() }
     override fun onDraw(c: Canvas) {
         val l = Pearl.look; val w = context.dpf(14); val r = minOf(width, height) / 2f - w; val (x, y) = width / 2f to height / 2f
+        if (pool != null) { val d = context.dpf(1); val k = r + w * .6f; this.r.set(x - k, y - k, x + k, y + k); val live = drops.step(); val m = pool.step(); Water.draw(c, this.r, d, k, l.surface, 0, pool.h, Water.mix(color, if (l.dark) l.ground else Color.WHITE, if (l.dark) .52f else .60f), drops = if (live) drops.now else null); if (live || m) postInvalidateOnAnimation() } else {
         p.style = Paint.Style.STROKE; p.strokeWidth = w; p.strokeCap = Paint.Cap.ROUND; p.color = l.line; c.drawCircle(x, y, r, p)
-        p.color = color; c.drawArc(x - r, y - r, x + r, y + r, -90f, 360 * part.coerceIn(0f, 1f), false, p)
+        p.color = color; c.drawArc(x - r, y - r, x + r, y + r, -90f, 360 * part.coerceIn(0f, 1f), false, p) }
         p.style = Paint.Style.FILL; p.textAlign = Paint.Align.CENTER; p.typeface = Typeface.create(l.font, Typeface.BOLD); p.color = l.ink; p.textSize = context.dpf(30)
         val k = (r * 1.6f / p.measureText(big)).coerceAtMost(1f); p.textSize *= k; c.drawText(big, x, y + context.dpf(6), p)
-        p.typeface = l.font; p.color = l.muted; p.textSize = context.dpf(14); c.drawText(small, x, y + context.dpf(30), p)
+        p.typeface = l.font; p.color = if (pool != null) l.ink else l.muted; p.textSize = context.dpf(14); c.drawText(small, x, y + context.dpf(30), p)
     }
 }
 
@@ -184,7 +196,7 @@ fun Activity.sheet(title: String, f: Col.(Dialog) -> Unit): Dialog {
     col.addView(label(title, 20f, Pearl.look.ink, true).apply { setPadding(dp(6), dp(6), 0, dp(6)) })
     col.f(d)
     val sv = object : ScrollView(this) { override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(resources.displayMetrics.heightPixels * 4 / 5, MeasureSpec.AT_MOST)) }
-    sv.addView(col); sv.background = pearl(Pearl.look.ground, 30); sv.setPadding(0, dp(18), 0, dp(24)); sv.isVerticalScrollBarEnabled = false; sv.isClickable = true
+    sv.addView(col); sv.background = pearl(Pearl.look.ground, 34); sv.setPadding(0, dp(18), 0, dp(24)); sv.isVerticalScrollBarEnabled = false; sv.isClickable = true
     d.setContentView(FrameLayout(this).apply { setPadding(dp(8), 0, dp(8), dp(8)); setOnClickListener { d.dismiss() }; fitsSystemWindows = true; addView(sv, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)) })
     d.window?.apply { @Suppress("DEPRECATION") run { statusBarColor = 0; navigationBarColor = 0 }; if (android.os.Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false; if (android.os.Build.VERSION.SDK_INT >= 30) setDecorFitsSystemWindows(false); setLayout(-1, -1); setDimAmount(.35f); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); @Suppress("DEPRECATION") setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
     d.show()

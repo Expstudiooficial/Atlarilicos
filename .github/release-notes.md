@@ -1,10 +1,60 @@
 **On a Windows PC:** download `AtlarilicOS.exe` and open it. It gets the rest by itself. If you have an older version, it offers the update by itself; or close the phone and open the new program. Your apps and files stay.
 
-**On a phone:** `atlarilic-1.4.2-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
+**On a phone:** `atlarilic-1.5.0-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
 
-**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.4.2.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
+**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.5.0.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
 
 **Only the apps:** the `.apk` files install on any Android 8 or newer phone. If one does not go over the older version, remove that first.
+
+### New in 1.5: everything is water
+Every button is a round drop. Switches are drops that stretch and let go, sliders are little rivers, progress is a bowl that fills. Touch something and rings run out from your finger; lean the phone and the water leans too. The motion is real water maths, drawn on the graphics chip, and it stops when nothing moves, so it is easy on the battery. Prefer the old look? Control, *Looks and home screen*, *Ready-made looks*, *Pearl*.
+
+**The water itself** (Control, *Looks and home screen*, *Water*)
+1. Strength of the waves
+2. Thickness, from water to honey
+3. Shine
+4. Rings where you touch, on or off
+5. Water that leans with the phone, on or off
+6. The sound of a drop on every touch
+7. Still water while the phone saves power
+
+**Wallpaper**
+8. A water wallpaper with light that plays on it
+9. Rings where you touch it
+10. It can stand as high as the battery is full
+11. Rain
+
+**Water panel** (swipe down with two fingers on the home screen, or open the side panel in any app and tap the drop)
+12. Brightness, volume and switches as glasses of water, over every app
+13. Real switches for Wi-Fi, mobile data, Bluetooth and airplane mode, without a detour through settings
+14. Music: what plays, and its buttons
+15. A slider for the flashlight, on phones whose lamp can be dimmed
+16. You choose the buttons, and how many stand in a row
+
+**New things the phone can do** (in the panel, and for any gesture)
+17. Quiet: no calls or messages
+18. Keep the screen on
+19. Darker than dark, for the night
+20. Warm light for the evening
+21. Grey screen, against scrolling too long
+22. Sleep timer: the sound fades out and the phone locks
+23. Water timer: a bowl that runs dry, and rings
+24. Spirit level, made of water
+25. Sticky notes on the home screen
+26. Undo the last change to the home screen
+27. Shake the phone to do any of this
+
+**Clock, battery and icons**
+28. A clock with digits full of water, as high as the battery
+29. Count the days to a date
+30. Reminders to drink water, and how many glasses you had today
+31. A bowl fills up when the charger goes in
+32. Tell me when charging reaches a number you choose
+33. Icons as drops of water
+34. Icons that wobble under your finger
+35. Dock icons that rise like a wave
+
+Android's own quick settings belong to Android and only take over our colour. The water panel is our answer to them.
 
 ### New in 1.4.2
 **Atlarium, our own store.** It opens full: more than 6,000 free apps from F-Droid and IzzyOnDroid, with pictures, kinds of apps, search that forgives a wrong letter, updates, and a list of all you have.

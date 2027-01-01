@@ -2,29 +2,40 @@
 shore	Colour and surface	theme	pick	auto	auto|light|dark|timed	Light or dark
 shore	Colour and surface	night_from	int	21	0..23	Dark from this hour
 shore	Colour and surface	night_to	int	7	0..23	Light from this hour
-shore	Colour and surface	accent	color	#0B6E78		Accent colour
+shore	Colour and surface	accent	color	#0F74BD		Accent colour
 shore	Colour and surface	accent_all	bool	true		Use this colour across Android
 shore	Colour and surface	accent_wall	bool	false		Take the accent from the wallpaper
-shore	Colour and surface	tint	int	0	0..100	Tint surfaces with the accent
+shore	Colour and surface	tint	int	40	0..100	Tint surfaces with the accent
 shore	Colour and surface	contrast	int	0	0..100	Extra contrast
-shore	Colour and surface	radius	int	22	0..36	Corner roundness
+shore	Colour and surface	radius	int	28	0..36	Corner roundness
 shore	Colour and surface	shimmer	int	60	0..100	Pearl edge strength
 shore	Colour and surface	shimmer_width	int	2	1..5	Pearl edge width
 shore	Colour and surface	tilt	bool	true		Edge moves as the phone tilts
 shore	Colour and surface	press	int	6	0..14	How far things press in
+shore	Water	water	bool	true		Water look on everything you touch
+shore	Water	water_waves	int	60	0..100	Strength of the waves
+shore	Water	water_thick	int	20	0..100	Thickness, from water to honey
+shore	Water	water_shine	int	75	0..130	Shine
+shore	Water	water_ripple	bool	true		Rings where you touch
+shore	Water	water_lean	bool	true		Water leans with the phone
+shore	Water	water_sound	bool	false		Sound of a drop on every touch
+shore	Water	water_calm	bool	true		Still water while the phone saves power
 shore	Text and motion	font	pick	plain	plain|rounded|serif|mono|condensed	Typeface
 shore	Text and motion	bold	bool	false		Bold text everywhere
 shore	Text and motion	text_scale	int	100	80..150	Text size
 shore	Text and motion	motion	int	100	0..200	Animation speed
 shore	Text and motion	bounce	int	40	0..100	Springiness
 shore	Text and motion	haptics	pick	light	off|light|strong	Touch feedback
-shore	Wallpaper	wall	pick	pearl	pearl|tide|stars|gradient|solid|photo|system	Wallpaper
-shore	Wallpaper	wall_color	color	#EAF3F2		First colour
-shore	Wallpaper	wall_color2	color	#BFDDD9		Second colour
+shore	Wallpaper	wall	pick	water	water|pearl|tide|stars|gradient|solid|photo|system	Wallpaper
+shore	Wallpaper	wall_color	color	#E6F4FC		First colour
+shore	Wallpaper	wall_color2	color	#8CC6EC		Second colour
 shore	Wallpaper	wall_speed	int	40	0..100	Movement speed
 shore	Wallpaper	wall_move	bool	true		Shift with the pages
 shore	Wallpaper	wall_dim	int	0	0..70	Dim the wallpaper
 shore	Wallpaper	wall_daily	bool	false		New colours every day
+shore	Wallpaper	wall_touch	bool	true		Rings on the water wallpaper where you touch
+shore	Wallpaper	wall_level	bool	false		Water wallpaper stands as high as the battery
+shore	Wallpaper	wall_rain	bool	false		Rain on the water wallpaper
 shore	Home screen grid	cols	int	4	3..8	Columns
 shore	Home screen grid	rows	int	6	4..10	Rows
 shore	Home screen grid	pad_x	int	8	0..40	Side margins
@@ -41,7 +52,7 @@ shore	Home screen grid	hide_status	bool	false		Hide the status bar
 shore	Home screen grid	hide_nav	bool	false		Hide the navigation bar
 shore	Icons	icon_shape	pick	pebble	circle|pebble|squircle|rounded|square|shell|flower|hexagon|octagon|diamond|drop|shield|leaf|gem	Shape
 shore	Icons	icon_corner	int	40	0..100	Corner of the rounded shape
-shore	Icons	icon_skin	pick	original	original|pearl|tinted|mono|outline	Style
+shore	Icons	icon_skin	pick	original	original|water|pearl|tinted|mono|outline	Style
 shore	Icons	icon_system	bool	true		New logos for Phone, Camera and others
 shore	Icons	icon_size	int	56	36..88	Size
 shore	Icons	icon_inset	int	0	0..20	Shrink the picture
@@ -49,6 +60,7 @@ shore	Icons	icon_shadow	int	25	0..100	Shadow
 shore	Icons	icon_rim	bool	true		Pearl edge on icons
 shore	Icons	icon_fade	bool	false		Fade apps unused for a month
 shore	Icons	icon_new	bool	true		Mark new apps
+shore	Icons	icon_jelly	bool	true		Icons wobble when you touch them
 shore	Names and badges	label	bool	true		Show names
 shore	Names and badges	label_size	int	12	8..18	Name size
 shore	Names and badges	label_lines	int	1	1..2	Lines per name
@@ -58,7 +70,7 @@ shore	Names and badges	badge	pick	number	none|dot|number	Notification badge
 shore	Names and badges	badge_side	pick	right	left|right	Badge side
 shore	Names and badges	badge_color	color	#D9573B		Badge colour
 shore	Clock and facts	glance	bool	true		Show the clock area
-shore	Clock and facts	glance_style	pick	big	big|minimal|stack|words|analog	Clock style
+shore	Clock and facts	glance_style	pick	big	big|minimal|stack|words|analog|water	Clock style
 shore	Clock and facts	glance_size	int	72	36..120	Clock size
 shore	Clock and facts	glance_align	pick	left	left|centre|right	Alignment
 shore	Clock and facts	glance_24	pick	auto	auto|12|24	Hours
@@ -70,6 +82,9 @@ shore	Clock and facts	glance_alarm	bool	true		Next alarm
 shore	Clock and facts	glance_greet	bool	false		Greeting
 shore	Clock and facts	glance_name	text			Your name
 shore	Clock and facts	glance_zone	text			Second time zone, like Asia/Tokyo
+shore	Clock and facts	glance_until	text			Count the days to a date, like 2027-06-30 Holiday
+shore	Clock and facts	drink	bool	false		Remind me to drink water
+shore	Clock and facts	drink_goal	int	8	2..20	Glasses of water a day
 shore	Dock	dock	bool	true		Show the dock
 shore	Dock	dock_slots	int	5	3..8	Places
 shore	Dock	dock_icon	int	52	36..80	Icon size
@@ -79,6 +94,7 @@ shore	Dock	dock_margin	int	14	0..40	Space around it
 shore	Dock	dock_label	bool	false		Names in the dock
 shore	Dock	dock_guess	bool	true		Fill empty places with apps you use most
 shore	Dock	dock_search	bool	false		Search bar above the dock
+shore	Dock	dock_wave	bool	true		Dock icons rise like a wave under your finger
 shore	Folders	folder_look	pick	grid	grid|stack|fan	Folder icon
 shore	Folders	folder_cols	int	4	2..5	Columns inside
 shore	Folders	folder_open	pick	spring	spring|fade	Opening motion
@@ -93,7 +109,7 @@ shore	App drawer	drawer_sort	pick	name	name|most used|recent|newest|colour|rever
 shore	App drawer	drawer_letters	bool	false		Letter headings
 shore	App drawer	drawer_index	bool	true		Letter strip at the side
 shore	App drawer	drawer_often	bool	false		Row of apps you use most
-shore	App drawer	drawer_solid	int	100	60..100	Background solidity
+shore	App drawer	drawer_solid	int	88	60..100	Background solidity
 shore	App drawer	drawer_top	bool	true		Search box at the top
 shore	App drawer	drawer_keys	bool	false		Open the keyboard straight away
 shore	App drawer	drawer_pull	bool	true		Pull down to close
@@ -109,7 +125,7 @@ shore	Search	find_history	bool	false		Remember searches
 shore	Gestures	g_up	pick	a_drawer	@	Swipe up
 shore	Gestures	g_down	pick	a_notifications	@	Swipe down
 shore	Gestures	g_up2	pick	a_recents	@	Swipe up with two fingers
-shore	Gestures	g_down2	pick	a_quick	@	Swipe down with two fingers
+shore	Gestures	g_down2	pick	a_flow	@	Swipe down with two fingers
 shore	Gestures	g_double	pick	a_lock	@	Double tap
 shore	Gestures	g_long	pick	a_menu	a_menu|@	Press and hold empty space
 shore	Gestures	g_pinch	pick	a_next_look	@	Pinch in
@@ -118,6 +134,7 @@ shore	Gestures	g_dock_up	pick	a_search	@	Swipe up on the dock
 shore	Gestures	g_home	pick	a_search	@	Home button when already home
 shore	Gestures	g_clock	pick	a_none	@	Tap the clock
 shore	Gestures	g_first	pick	a_fathom	@	Swipe past the first page
+shore	Gestures	g_shake	pick	a_none	@	Shake the phone
 shore	Multitasking	float_on	bool	false		Open every app in a floating window
 shore	Multitasking	float_w	int	86	40..100	Floating window width
 shore	Multitasking	float_h	int	62	30..95	Floating window height
@@ -137,6 +154,14 @@ shore	Multitasking	panel_y	int	30	5..80	Panel height on screen
 shore	Multitasking	panel_size	int	110	50..260	Handle length
 shore	Multitasking	panel_alpha	int	45	10..100	Handle visibility
 shore	Multitasking	panel_apps	pick	recent	recent|often|dock	Apps in the panel
+shore	Water panel	flow	bool	true		Button for the water panel in the side panel
+shore	Water panel	flow_cols	int	4	3..6	Buttons in a row
+shore	Water panel	flow_media	bool	true		Music in the panel
+shore	Water panel	flow_torch	bool	true		Slider for the flashlight
+shore	Water panel	sleep_min	int	30	5..180	Minutes until the sleep timer fades the sound
+shore	Water panel	flow_tiles	act			Buttons in the water panel
+shore	Battery	charge_show	bool	true		Show a bowl that fills when the charger goes in
+shore	Battery	charge_tell	int	0	0..100	Tell me when charging reaches this (0 is never)
 shore	Focus and safety	focus	bool	false		Focus hours: only chosen apps open
 shore	Focus and safety	focus_from	int	22	0..23	Focus from this hour
 shore	Focus and safety	focus_to	int	7	0..23	Focus until this hour
@@ -165,6 +190,23 @@ shore	Gesture action	a_fathom	act			Ask the AI
 shore	Gesture action	a_console	act			Open PyCmd
 shore	Gesture action	a_lock_board	act			Lock the layout
 shore	Gesture action	a_wifi	act			Internet panel
+shore	Gesture action	a_flow	act			Water panel
+shore	Gesture action	a_data	act			Mobile data on or off
+shore	Gesture action	a_bt	act			Bluetooth on or off
+shore	Gesture action	a_plane	act			Airplane mode on or off
+shore	Gesture action	a_dnd	act			Quiet: no calls or messages
+shore	Gesture action	a_turn	act			Turn the picture with the phone
+shore	Gesture action	a_warm	act			Warm light for the evening
+shore	Gesture action	a_dim	act			Darker than dark
+shore	Gesture action	a_grey	act			Grey screen
+shore	Gesture action	a_saver	act			Save power
+shore	Gesture action	a_keep	act			Keep the screen on
+shore	Gesture action	a_sleep	act			Fade the sound out and lock
+shore	Gesture action	a_timer	act			Water timer
+shore	Gesture action	a_level	act			Spirit level
+shore	Gesture action	a_glass	act			Count a glass of water
+shore	Gesture action	a_note	act			Sticky note on the home screen
+shore	Gesture action	a_undo	act			Undo the last change to the home screen
 shore	Gesture action	a_menu	act			Home screen menu
 shore	App menu	x_float	act			Open in a floating window
 shore	App menu	x_back	act			Keep running on a hidden screen

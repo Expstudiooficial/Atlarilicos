@@ -34,7 +34,11 @@ distribute needs a certification agreement between Exp_Studio and Google.
 
 Engines are Rust. Screens are a thin Kotlin layer, because Android only lets apps draw through it.
 
-## The look: Pearl
+## The look: water
+
+Since 1.5 every surface is a body of pearly, bluish water: a rim that bends light, a glint at the top, light gathering at the bottom. `crates/water` moves it (one strip of 12 columns for each glass, and drops on rubber strings), and two small shaders in `kit/Water.kt` draw it on the graphics chip. Androids before 13 get the same shapes with plain paint. Nothing is drawn while nothing moves. The older look below is still there as a choice.
+
+## The look before: Pearl
 
 Solid white surfaces, never see-through. A thin mother-of-pearl edge that shifts as the phone tilts.
 Controls press in like soft ceramic and move on springs. No live blur, so it stays readable and runs
@@ -59,6 +63,8 @@ Android's own app runtime stays, because Play Store and every APK need it.
 5. 1.3: a longer first start with an app checklist, Maker for 3D printing (branch [`maker`](https://github.com/Expstudiooficial/Atlarilicos/tree/maker), releases of its own), the phone as a computer, our own browser, a Files app that works like a computer's, and a test on GitHub that uses the whole system like a person (`tests/os.py`)
 6. 1.3.1: phone, messages, calendar, contacts and camera apps of our own
 7. 1.4: Windows programs on the phone (experimental), with touch buttons you can move and resize
+8. 1.4.2: Atlarium, our own store, and Google services through microG
+9. 1.5: the water look and more than 30 new options and tools
 
 ## Next
 

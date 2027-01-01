@@ -81,19 +81,28 @@ class Dots(c: Context, private val ink: Int) : View(c) {
     }
 }
 
+/** The dock. What lies under the finger rises, what lies beside it a little less. */
+class Swell(c: Context) : android.widget.LinearLayout(c) {
+    private var x = 0f; private var high = 0f; private var anim: ValueAnimator? = null
+    private fun lift() { for (i in 0 until childCount) getChildAt(i).run { val k = (x - (left + right) / 2f) / maxOf(1, width) ; val s = high * kotlin.math.exp(-k * k * 1.6f); scaleX = 1 + .16f * s; scaleY = scaleX; translationY = -context.dpf(7) * s } }
+    private fun to(v: Float) { anim?.cancel(); anim = ValueAnimator.ofFloat(high, v).apply { duration = Pearl.ms(if (v > 0) 130 else 380); if (v == 0f) interpolator = android.view.animation.OvershootInterpolator(2.2f); addUpdateListener { high = it.animatedValue as Float; lift() }; start() } }
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean { when (e.actionMasked) { 0 -> { x = e.x; to(1f) }; 2 -> { x = e.x; lift() }; 1, 3 -> to(0f) }; return super.dispatchTouchEvent(e) }
+    init { clipChildren = false; clipToPadding = false }
+}
+
 /** One app, folder or app group on the board. */
 class Cell(c: Context, val item: Item, private val px: Int, private val ink: Int, private val caption: Boolean, private val lines: Int = 1) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val apps = item.ids.mapNotNull { Apps[it] }
     private val title = when { item.name.isNotEmpty() -> item.name; item.type == "app" -> apps.firstOrNull()?.name ?: ""; else -> "Folder" }
-    private var down = 0f
+    private var down = 0f; private val jelly = P.b("icon_jelly") && !Water.still
     init { contentDescription = title + when (item.type) { "folder" -> ", folder with ${count(apps.size, "app")}"; "group" -> ", opens ${count(apps.size, "app")} together"; else -> badge().let { if (it > 0) ", ${count(it, "notification")}" else "" } }; isFocusable = true; isClickable = true; isLongClickable = true }
     private fun badge() = if (P.s("badge") == "none") 0 else apps.sumOf { Apps.badges[it.pkg] ?: 0 }
-    override fun setPressed(b: Boolean) { val ch = b != isPressed; super.setPressed(b); if (ch) ValueAnimator.ofFloat(down, if (b) 1f else 0f).apply { duration = Pearl.ms(if (b) 90 else 220); if (!b) interpolator = Pearl.spring(); addUpdateListener { down = it.animatedValue as Float; invalidate() }; start() } }
+    override fun setPressed(b: Boolean) { val ch = b != isPressed; super.setPressed(b); if (ch) ValueAnimator.ofFloat(down, if (b) 1f else 0f).apply { val j = jelly && !b; duration = Pearl.ms(if (b) 90 else if (j) 700 else 220); if (j) interpolator = android.view.animation.Interpolator { t -> 1 - kotlin.math.exp(-5.5f * t) * kotlin.math.cos(15f * t) } else if (!b) interpolator = Pearl.spring(); addUpdateListener { down = it.animatedValue as Float; invalidate() }; start() } }
     fun iconTop(): Float = ((height - px - if (caption) context.dpf(6) + lines * context.dpf(P.i("label_size")) * 1.2f * Pearl.look.textScale else 0f) / 2).coerceAtLeast(0f)
     override fun onDraw(c: Canvas) {
         val l = Pearl.look; val x = (width - px) / 2f; val y = iconTop(); val s = 1 - down * l.press * .012f
-        c.save(); c.scale(s, s, width / 2f, y + px / 2f)
+        c.save(); c.scale(if (jelly) 1 + down * .09f else s, if (jelly) 1 - down * .13f else s, width / 2f, y + px * if (jelly) .75f else .5f)
         if (item.type == "app") apps.firstOrNull()?.let { c.drawBitmap(Apps.icon(context, it, px), x, y, p) } else preview(c, x, y)
         val n = badge()
         if (n > 0) {

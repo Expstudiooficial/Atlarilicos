@@ -28,6 +28,7 @@ pub fn call(q: &[u8]) -> Vec<u8> {
             #[cfg(feature = "shutter")] ("shutter", f) => shutter_(f, &a),
             #[cfg(feature = "porthole")] ("porthole", f) => porthole_(f, &a),
             #[cfg(feature = "people")] ("people", "qr") => Ok(json!(aluminium::qr::make(a["text"].as_str().unwrap_or("")).ok_or("This is too long for a QR code")?)),
+            ("water", "drop") => Ok(json!(water::drop_sound())),
             _ => Err(format!("unknown method {m}")),
         }
     }).unwrap_or_else(|_| Err("something went wrong inside the engine".into()));
@@ -335,6 +336,26 @@ pub unsafe extern "system" fn Java_com_expstudio_atlarilic_kit_Native_call(env: 
     if !o.is_null() { f.SetByteArrayRegion.unwrap()(env, o, 0, r.len() as i32, r.as_ptr() as *const i8); }
     o
 }
+
+/// Lets Rust move the numbers of a Kotlin FloatArray in place. They are few, so they are copied in and out.
+unsafe fn floats<T>(env: *mut jni_sys::JNIEnv, a: jni_sys::jfloatArray, f: impl FnOnce(&mut [f32]) -> T) -> T {
+    let j = unsafe { &**env }; let mut b = [0f32; 64];
+    unsafe { let n = j.GetArrayLength.unwrap()(env, a).clamp(0, 64); j.GetFloatArrayRegion.unwrap()(env, a, 0, n, b.as_mut_ptr()); let r = f(&mut b[..n as usize]); j.SetFloatArrayRegion.unwrap()(env, a, 0, n, b.as_ptr()); r }
+}
+/// The water of com.expstudio.atlarilic.kit.Water. Called for every picture, so without JSON.
+///
+/// # Safety
+/// These three are called by the Java runtime with a valid environment and array.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_expstudio_atlarilic_kit_Water_flow(env: *mut jni_sys::JNIEnv, _: jni_sys::jclass, s: jni_sys::jfloatArray, dt: f32, level: f32, lean: f32, thick: f32) -> f32 { unsafe { floats(env, s, |s| water::flow(s, dt, level, lean, thick)) } }
+/// # Safety
+/// See `flow`.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_expstudio_atlarilic_kit_Water_pull(env: *mut jni_sys::JNIEnv, _: jni_sys::jclass, s: jni_sys::jfloatArray, to: f32, stiff: f32, damp: f32, dt: f32) -> f32 { unsafe { floats(env, s, |s| <&mut [f32; 2]>::try_from(s).map_or(0.0, |s| water::pull(s, to, stiff, damp, dt))) } }
+/// # Safety
+/// See `flow`.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_expstudio_atlarilic_kit_Water_splash(env: *mut jni_sys::JNIEnv, _: jni_sys::jclass, s: jni_sys::jfloatArray, at: f32, force: f32) { unsafe { floats(env, s, |s| water::splash(s, at, force)) } }
 
 #[cfg(test)]
 mod tests {

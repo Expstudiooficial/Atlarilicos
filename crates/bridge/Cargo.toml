@@ -30,6 +30,7 @@ crate-type = ["cdylib", "rlib"]
 jni-sys.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+water = { path = "../water" }
 shore = { path = "../shore", optional = true }
 harbor = { path = "../harbor", optional = true }
 zipkit = { path = "../zipkit", optional = true }

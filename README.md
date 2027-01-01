@@ -22,6 +22,10 @@ A phone system built on Android 17, by Exp_Studio. White, calm, and changeable d
 | **Maker** | Design things in 3D and print them on a Bambu Lab printer. Also [for Windows](https://github.com/Expstudiooficial/Atlarilicos/tree/maker). You can remove it |
 | **PyCmd** | A console with Python. You can remove it |
 
+### New in 1.5
+
+Everything is water: round drops for buttons, switches that stretch and let go, sliders like little rivers, with waves that follow your finger and the way you hold the phone. There is a water panel with brightness, volume, music and real switches over every app, a water wallpaper, and more than 30 new things, from sticky notes to a timer that runs dry. The [release notes](.github/release-notes.md) explain each one.
+
 ### New in 1.4
 
 - **PC Apps** opens Windows programs (`.exe`, `.msi`, or a ZIP with a program in it) on the phone. It is an experiment and off until you switch it on: Control, *Windows programs*. Its touch buttons can be moved, resized, added and removed, for each program on its own
@@ -62,7 +66,7 @@ Windows may warn that the program is from an unknown publisher, because it is no
 
 ## Look at it without changing your phone
 
-`Try-Atlarilic-1.4.2.apk` puts Atlarilic's home screen, Atlarium, Files, browser and more on any Android 8 or newer, also inside an app that runs a second Android such as Virtual Master. It has everything inside and every app can be uninstalled again. This is the look and the apps, not the whole system: such apps cannot start another system's image. Code, PC Apps, Macros and the desktop need the real Atlarilic OS.
+`Try-Atlarilic-1.5.0.apk` puts Atlarilic's home screen, Atlarium, Files, browser and more on any Android 8 or newer, also inside an app that runs a second Android such as Virtual Master. It has everything inside and every app can be uninstalled again. This is the look and the apps, not the whole system: such apps cannot start another system's image. Code, PC Apps, Macros and the desktop need the real Atlarilic OS.
 
 ## Put it on a phone
 

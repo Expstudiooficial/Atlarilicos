@@ -132,6 +132,9 @@ object Crew {
             if (m == "app.remove") { run("cmd", "package", "clear", "--user", "0", p); run("cmd", "package", "disable-user", "--user", "0", p) } else run("cmd", "package", "enable", "--user", "0", p) }
         // Google's services, both parts at once. Nothing else is switched here.
         "google" -> { val on = q.getBoolean("on"); for (p in listOf("com.google.android.gms", "com.android.vending")) if (on) run("cmd", "package", "enable", "--user", "0", p) else run("cmd", "package", "disable-user", "--user", "0", p); null }
+        // The phone's own switches, by name.
+        "radio" -> { val on = q.getBoolean("on"); val s = if (on) "enable" else "disable"
+            when (q.getString("what")) { "wifi" -> run("svc", "wifi", s); "data" -> run("svc", "data", s); "bluetooth" -> run("cmd", "bluetooth_manager", s); "plane" -> run("cmd", "connectivity", "airplane-mode", s); "quiet" -> run("cmd", "notification", "set_dnd", if (on) "priority" else "off"); "saver" -> run("cmd", "power", "set-mode", if (on) "1" else "0"); else -> error("No such switch") }; null }
         "power.off" -> { run("svc", "power", "shutdown"); null }
         "power.restart" -> { run("svc", "power", "reboot"); null }
         else -> error("Crew does not know $m")

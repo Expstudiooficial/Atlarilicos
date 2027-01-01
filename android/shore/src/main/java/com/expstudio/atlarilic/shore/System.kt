@@ -24,7 +24,8 @@ class Theme : ContentProvider() {
     override fun update(u: Uri, v: ContentValues?, a: String?, b: Array<String>?) = 0
     companion object {
         fun night(c: Context): Boolean = if (P.s("theme") == "timed") { val h = LocalTime.now().hour; val (a, b) = P.i("night_from") to P.i("night_to"); if (a <= b) h in a until b else h >= a || h < b } else c.resources.configuration.uiMode and 0x30 == 0x20
-        fun map(c: Context) = mapOf("theme" to P.s("theme"), "night" to "${night(c)}", "accent" to P.s("accent"), "tint" to "${P.i("tint")}", "contrast" to "${P.i("contrast")}", "radius" to "${P.i("radius")}", "shimmer" to "${P.i("shimmer")}", "shimmer_width" to "${P.i("shimmer_width")}", "tilt" to "${P.b("tilt")}", "press" to "${P.i("press")}", "text_scale" to "${P.i("text_scale")}", "font" to P.s("font"), "bold" to "${P.b("bold")}", "motion" to "${P.i("motion")}", "bounce" to "${P.i("bounce")}", "haptics" to P.s("haptics"))
+        fun map(c: Context) = mapOf("theme" to P.s("theme"), "night" to "${night(c)}", "accent" to P.s("accent"), "tint" to "${P.i("tint")}", "contrast" to "${P.i("contrast")}", "radius" to "${P.i("radius")}", "shimmer" to "${P.i("shimmer")}", "shimmer_width" to "${P.i("shimmer_width")}", "tilt" to "${P.b("tilt")}", "press" to "${P.i("press")}", "text_scale" to "${P.i("text_scale")}", "font" to P.s("font"), "bold" to "${P.b("bold")}", "motion" to "${P.i("motion")}", "bounce" to "${P.i("bounce")}", "haptics" to P.s("haptics"),
+            "water" to "${P.b("water")}", "water_waves" to "${P.i("water_waves")}", "water_thick" to "${P.i("water_thick")}", "water_shine" to "${P.i("water_shine")}", "water_ripple" to "${P.b("water_ripple")}", "water_lean" to "${P.b("water_lean")}", "water_sound" to "${P.b("water_sound")}", "water_calm" to "${P.b("water_calm")}")
         /** Hands the accent to Android's own colour engine, so quick settings, dialogs and other apps match. */
         private fun system(c: Context) {
             if (!P.b("accent_all") || c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != 0) return
@@ -55,12 +56,34 @@ class Badges : NotificationListenerService() {
 class Hands : AccessibilityService() {
     private var handle: View? = null; private var open: View? = null; private val wm by lazy { getSystemService(WindowManager::class.java) }
     val mouse by lazy { Mouse(this) }
-    override fun onServiceConnected() { now = this; P.init(this); Theme.apply(this); Apps.load(this); panel(); mouse.listen(); PcMode.mend(); PcMode.listen(applicationContext) }
-    override fun onUnbind(i: Intent?): Boolean { now = null; runCatching { mouse.stop() }; Arrow.hide(); shut(); handle?.let { wm.removeView(it) }; handle = null; return false }
+    override fun onServiceConnected() { now = this; P.init(this); Theme.apply(this); Apps.load(this); panel(); mouse.listen(); PcMode.mend(); PcMode.listen(applicationContext); registerReceiver(power, IntentFilter(Intent.ACTION_POWER_CONNECTED).apply { addAction(Intent.ACTION_BATTERY_CHANGED) }) }
+    override fun onUnbind(i: Intent?): Boolean { now = null; runCatching { unregisterReceiver(power) }; stay(false); flow?.let { runCatching { wm.removeView(it) } }; flow = null; runCatching { mouse.stop() }; Arrow.hide(); shut(); handle?.let { wm.removeView(it) }; handle = null; return false }
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
     override fun onInterrupt() {}
     private fun shut() { open?.let { runCatching { wm.removeView(it) } }; open = null }
     private fun lp(w: Int, h: Int, g: Int, y: Int, flags: Int) = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply { gravity = g; this.y = y }
+    private var flow: View? = null; private var lamp: View? = null; val awake get() = lamp != null
+    /** The water panel over whatever is open. */
+    fun flow() {
+        shut(); if (flow != null) return; val v = Flow(this) { flow?.let { runCatching { wm.removeView(it) } }; flow = null }
+        val p = lp(-1, -1, Gravity.TOP, 0, if (android.os.Build.VERSION.SDK_INT >= 31) WindowManager.LayoutParams.FLAG_BLUR_BEHIND else 0).apply { flags = flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv(); if (android.os.Build.VERSION.SDK_INT >= 31) blurBehindRadius = dp(22); title = "Water panel" }
+        if (runCatching { wm.addView(v, p) }.isSuccess) flow = v
+    }
+    /** A window of one dot that keeps the screen on. */
+    fun stay(on: Boolean) { lamp?.let { runCatching { wm.removeView(it) } }; lamp = null; if (on) { val v = View(this); if (runCatching { wm.addView(v, lp(1, 1, Gravity.TOP or Gravity.LEFT, 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) }.isSuccess) lamp = v } }
+    private var told = false
+    private val power = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) {
+        if (i.action == Intent.ACTION_POWER_CONNECTED) { if (P.b("charge_show")) fill(); return }
+        val n = i.getIntExtra("level", 0) * 100 / maxOf(1, i.getIntExtra("scale", 100)); val want = P.i("charge_tell"); if (i.getIntExtra("plugged", 0) == 0) told = false
+        else if (want > 0 && n >= want && !told) { told = true; notify(c, 64, "The battery is at $n%", "You wanted to know. Taking the charger out now keeps the battery young.", R.drawable.ic_battery, Helm::class.java) }
+    } }
+    /** The charger went in: a bowl fills up to where the battery is. Touches go through it. */
+    private fun fill() {
+        if (getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(0)?.state != Display.STATE_ON) return
+        val n = getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY); val r = Ring(this, "$n%", "charging", 0f, Pearl.look.good)
+        if (runCatching { wm.addView(r, lp(dp(230), dp(230), Gravity.CENTER, 0, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) }.isFailure) return
+        r.alpha = 0f; r.animate().alpha(1f).setDuration(200).start(); r.postDelayed({ r.set("$n%", "charging", n / 100f) }, 150); r.postDelayed({ r.animate().alpha(0f).setDuration(300).withEndAction { runCatching { wm.removeView(r) } }.start() }, 2600)
+    }
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     fun panel() {
         shut(); handle?.let { runCatching { wm.removeView(it) } }; handle = null
@@ -75,8 +98,9 @@ class Hands : AccessibilityService() {
         val l = Pearl.look; Apps.load(this); val px = dp(48)
         val apps = when (P.s("panel_apps")) { "often" -> Apps.often(8); "dock" -> { Board.load(); Board.dock.flatMap { it.ids }.mapNotNull { Apps[it] } } else -> Apps.recent(8) }.ifEmpty { Apps.visible().take(8) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = pearl(l.surface, 28); setPadding(dp(8), dp(12), dp(8), dp(12)) }
+        if (P.b("flow")) col.addView(iconButton(R.drawable.ic_drop, "Water panel") { flow() }, LinearLayout.LayoutParams(px, px).apply { setMargins(dp(4), dp(2), dp(4), dp(6)) })
         for (a in apps) col.addView(ImageView(this).apply { setImageBitmap(Apps.icon(context, a, px)); contentDescription = a.name; setOnClickListener { shut(); Open.app(this@Hands, a, true) } }, LinearLayout.LayoutParams(px, px).apply { setMargins(dp(4), dp(6), dp(4), dp(6)) })
-        val h = (px + dp(12)) * apps.size + dp(24); val top = y.coerceAtMost(resources.displayMetrics.heightPixels - h - dp(40)).coerceAtLeast(dp(40))
+        val h = (px + dp(12)) * (apps.size + if (P.b("flow")) 1 else 0) + dp(24); val top = y.coerceAtMost(resources.displayMetrics.heightPixels - h - dp(40)).coerceAtLeast(dp(40))
         val v = object : FrameLayout(this) { override fun onTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) shut(); return true } }.apply { addView(col) }
         wm.addView(v, lp(-2, -2, g, top, WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)); open = v
         if (l.motion > 0) { col.translationX = dpf(if (left) -80 else 80); col.animate().translationX(0f).setDuration(Pearl.ms(220)).setInterpolator(Pearl.spring()).start() }

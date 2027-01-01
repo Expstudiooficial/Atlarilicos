@@ -125,19 +125,23 @@ object Forge {
         val out = Path().also { val m = Matrix(); m.setRectToRect(RectF(0f, 0f, 1f, 1f), RectF(pad, pad, px - pad, px - pad), Matrix.ScaleToFit.FILL); shapeNow().transform(m, it) }
         val d: Drawable = (if (P.b("icon_system")) SystemApps.icons[a.pkg]?.let { c.getDrawable(it) } else null) ?: a.web?.let { Sites.icon(it) } ?: a.cut?.let { runCatching { c.getSystemService(LauncherApps::class.java).getShortcutIconDrawable(it, 480) }.getOrNull() } ?: a.info?.getIcon(0) ?: c.packageManager.defaultActivityIcon
         val own = Apps.over(a.id, "color")?.let { runCatching { Color.parseColor(it) }.getOrNull() }
-        val fill = own ?: when (skin) { "pearl" -> l.raised; "tinted" -> l.soft; "mono" -> l.ink; else -> l.raised }
-        val glyph = when (skin) { "tinted", "outline" -> l.accent; "mono" -> l.ground; else -> l.ink }
+        val fill = own ?: when (skin) { "pearl" -> l.raised; "tinted" -> l.soft; "water" -> Water.mix(l.accent, Color.WHITE, .55f); "mono" -> l.ink; else -> l.raised }
+        val glyph = when (skin) { "tinted", "outline" -> l.accent; "water" -> 0xFF06304F.toInt(); "mono" -> l.ground; else -> l.ink }
         if (sh > 0 && skin != "outline") { p.color = fill; p.setShadowLayer(px * sh / 900f, 0f, px * sh / 1800f, 0x55000000); cv.drawPath(out, p); p.clearShadowLayer() }
         cv.save(); cv.clipPath(out)
         if (skin != "outline") cv.drawColor(fill)
+        if (skin == "water") { p.shader = LinearGradient(0f, 0f, px * .2f, px.toFloat(), intArrayOf(Water.mix(fill, Color.WHITE, .55f), fill, Water.mix(fill, l.accent, .45f)), null, Shader.TileMode.CLAMP); cv.drawPaint(p); p.shader = null }
         val inset = P.i("icon_inset") / 100f
         val full = Rect((px * (-0.25f + inset)).toInt(), (px * (-0.25f + inset)).toInt(), (px * (1.25f - inset)).toInt(), (px * (1.25f - inset)).toInt())
         if (d is AdaptiveIconDrawable) {
             val mono = if (Build.VERSION.SDK_INT >= 33) d.monochrome else null
             if (skin == "original" && own == null) { d.background?.run { setBounds(full.left, full.top, full.right, full.bottom); draw(cv) }; d.foreground?.run { bounds = full; draw(cv) } }
             else if (mono != null) { mono.mutate().run { setTint(glyph); bounds = full; draw(cv) } }
-            else flat(cv, d, px, if (skin == "pearl" || skin == "original") null else glyph, 0.14f + inset, p)
-        } else flat(cv, d, px, if (skin == "pearl" || skin == "original") null else glyph, 0.17f + inset, p)
+            else flat(cv, d, px, if (skin == "pearl" || skin == "original" || skin == "water") null else glyph, 0.14f + inset, p)
+        } else flat(cv, d, px, if (skin == "pearl" || skin == "original" || skin == "water") null else glyph, 0.17f + inset, p)
+        if (skin == "water") { // Light falls in at the top and gathers at the bottom, as in a drop.
+            p.shader = RadialGradient(px * .34f, px * .14f, px * .5f, Pearl.alpha(Color.WHITE, .75f), Pearl.alpha(Color.WHITE, 0f), Shader.TileMode.CLAMP); cv.drawPaint(p)
+            p.shader = RadialGradient(px * .62f, px * 1.02f, px * .42f, Pearl.alpha(Color.WHITE, .55f), Pearl.alpha(Color.WHITE, 0f), Shader.TileMode.CLAMP); cv.drawPaint(p); p.shader = null }
         cv.restore()
         if (P.b("icon_rim") || skin == "outline") {
             p.style = Paint.Style.STROKE; p.strokeWidth = px * (0.008f + 0.008f * l.rimWidth); p.shader = SweepGradient(px / 2f, px / 2f, l.rim, null).apply { setLocalMatrix(Matrix().apply { setRotate(30f, px / 2f, px / 2f) }) }
@@ -168,6 +172,8 @@ class Item(val o: JSONObject) {
     val h: Int get() = o.optInt("h", 1)
     val ids: List<String> get() = o.optJSONArray("ids")?.strings() ?: emptyList()
     val name: String get() = o.optString("name")
+    /** Widgets and notes are no apps: they have no icon and cannot join a folder. */
+    val big get() = type == "widget" || type == "note"
     companion object {
         fun app(id: String) = Item(JSONObject().put("t", "app").put("ids", JSONArray(listOf(id))))
         fun of(t: String, name: String, ids: List<String>) = Item(JSONObject().put("t", t).put("name", name).put("ids", JSONArray(ids)))
@@ -183,7 +189,11 @@ object Board {
         if (pages.isEmpty()) { pages.add(ArrayList()); pages.add(ArrayList()) }
     }
     val empty get() = pages.all { it.isEmpty() } && dock.isEmpty()
-    fun save() = P.save("board", JSONObject().put("pages", JSONArray(pages.map { p -> JSONArray(p.map { it.o }) })).put("dock", JSONArray(dock.map { it.o })).toString())
+    private val was = ArrayDeque<String>(); private var at = 0L
+    /** Takes the last change back. Changes within two seconds count as one. */
+    fun undo(): Boolean { val s = was.removeLastOrNull() ?: P.data("board_was") ?: return false; P.save("board_was", null); P.save("board", s); load(); return true }
+    private fun keep(s: String) { val old = P.data("board"); if (old == null || old == s) return; val now = android.os.SystemClock.elapsedRealtime(); if (now - at > 2000) { was.addLast(old); if (was.size > 20) was.removeFirst(); P.save("board_was", old) }; at = now }
+    fun save() = P.save("board", JSONObject().put("pages", JSONArray(pages.map { p -> JSONArray(p.map { it.o }) })).put("dock", JSONArray(dock.map { it.o })).toString().also(::keep))
     fun free(page: List<Item>, x: Int, y: Int, w: Int, h: Int, but: Item? = null): Boolean = x >= 0 && y >= 0 && x + w <= P.i("cols") && y + h <= P.i("rows") && page.none { it !== but && x < it.x + it.w && it.x < x + w && y < it.y + it.h && it.y < y + h }
     fun spot(page: List<Item>, w: Int = 1, h: Int = 1, bottomUp: Boolean = false): Pair<Int, Int>? { val ys = 0..P.i("rows") - h; for (y in if (bottomUp) ys.reversed() else ys) for (x in 0..P.i("cols") - w) if (free(page, x, y, w, h)) return x to y; return null }
     fun add(i: Item, from: Int = 0) {
@@ -194,7 +204,7 @@ object Board {
     /** After an app goes or the grid shrinks, nothing may point at nothing or sit off the edge. */
     fun tidy() {
         for (l in pages + listOf(dock)) l.toList().forEach { i ->
-            if (i.type == "widget") return@forEach
+            if (i.big) return@forEach
             val left = i.ids.filter { Apps[it] != null }
             if (left.isEmpty()) l.remove(i) else if (left.size != i.ids.size) i.o.put("ids", JSONArray(left))
             if (i.type == "folder" && left.size == 1) { i.o.put("t", "app"); i.o.remove("name") }

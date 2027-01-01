@@ -6,7 +6,6 @@ import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
-import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
@@ -49,9 +48,11 @@ object Focus {
 
 /** Everything a gesture can do. */
 object Act {
-    private var torch = false
     fun run(h: Home, k: String) {
         when (k) {
+            "a_flow" -> Hands.now?.flow() ?: h.flow()
+            "a_note" -> h.sticky(null)
+            "a_undo" -> if (Board.undo()) { h.build(); h.note("Undone") } else h.note("There is nothing to undo")
             "a_none" -> {}
             "a_drawer" -> h.drawer(false)
             "a_search" -> h.drawer(true)
@@ -63,8 +64,6 @@ object Act {
             "a_lock" -> hands(h, AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
             "a_screenshot" -> hands(h, AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
             "a_power" -> hands(h, AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
-            "a_flash" -> runCatching { val m = h.getSystemService(CameraManager::class.java); torch = !torch; m.setTorchMode(m.cameraIdList.first(), torch) }.onFailure { h.note("The flashlight is not available") }
-            "a_silent" -> { val a = h.getSystemService(AudioManager::class.java); runCatching { a.ringerMode = if (a.ringerMode == AudioManager.RINGER_MODE_NORMAL) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL }.onFailure { h.note("Allow Home to change Do Not Disturb first") } }
             "a_volume" -> h.getSystemService(AudioManager::class.java).adjustSuggestedStreamVolume(AudioManager.ADJUST_SAME, AudioManager.STREAM_MUSIC, AudioManager.FLAG_SHOW_UI)
             "a_dark" -> { P.set("theme", if (Pearl.look.dark) "light" else "dark"); h.restyle() }
             "a_surprise" -> { Looks.surprise(); h.restyle() }
@@ -75,6 +74,7 @@ object Act {
             "a_float_last" -> Apps.recent(1).firstOrNull()?.let { Open.app(h, it, true) }
             "a_lock_board" -> { P.set("lock_board", !P.b("lock_board")); h.note(if (P.b("lock_board")) "Home screen locked" else "Home screen unlocked") }
             "a_wifi" -> h.startActivity(Intent(if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIFI_SETTINGS))
+            else -> Quick.tap(h, k)
         }
     }
     private fun hands(h: Home, action: Int, other: (() -> Boolean)? = null) {
@@ -89,7 +89,10 @@ object Act {
 object Looks {
     class L(val name: String, vararg val set: Pair<String, Any>)
     val all = listOf(
-        L("Pearl", "theme" to "auto", "accent" to "#0B6E78", "wall" to "pearl", "icon_shape" to "pebble", "icon_skin" to "original", "glance_style" to "big", "tint" to 0),
+        L("Water", "theme" to "auto", "accent" to "#0F74BD", "wall" to "water", "wall_color" to "#E6F4FC", "wall_color2" to "#8CC6EC", "icon_shape" to "pebble", "icon_skin" to "original", "glance_style" to "big", "tint" to 40, "water" to true),
+        L("Water drops", "theme" to "light", "accent" to "#0B7FA8", "wall" to "water", "wall_color" to "#E9F8FA", "wall_color2" to "#7FD0DE", "icon_shape" to "circle", "icon_skin" to "water", "glance_style" to "water", "tint" to 55, "water" to true),
+        L("Midnight sea", "theme" to "dark", "accent" to "#2C8FE0", "wall" to "water", "wall_color" to "#BFE0F5", "wall_color2" to "#2F7FC0", "icon_shape" to "squircle", "icon_skin" to "original", "glance_style" to "water", "tint" to 60, "water" to true),
+        L("Pearl", "water" to false, "theme" to "auto", "accent" to "#0B6E78", "wall" to "pearl", "icon_shape" to "pebble", "icon_skin" to "original", "glance_style" to "big", "tint" to 0),
         L("Paper", "theme" to "light", "accent" to "#10243A", "wall" to "solid", "wall_color" to "#F4F1EA", "icon_shape" to "rounded", "icon_skin" to "pearl", "glance_style" to "words", "tint" to 0),
         L("Deep sea", "theme" to "dark", "accent" to "#1E9AA8", "wall" to "tide", "wall_color" to "#07202E", "wall_color2" to "#1E9AA8", "icon_shape" to "circle", "icon_skin" to "tinted", "glance_style" to "stack", "tint" to 60),
         L("Lagoon", "theme" to "light", "accent" to "#1E8E7A", "wall" to "tide", "wall_color" to "#E8F6F2", "wall_color2" to "#5CC2AE", "icon_shape" to "shell", "icon_skin" to "pearl", "glance_style" to "big", "tint" to 40),

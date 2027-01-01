@@ -118,7 +118,7 @@ open class Main : Activity() {
     private fun stamp() = P.all.filter { it.app == "aluminium" && it.type != "act" }.joinToString { P.s(it.key) } + Pearl.look.dark + Pearl.look.accent + Pearl.look.textScale + (P.data("tiles") ?: "")
     private val ink get() = if (Start.hidden) -1 else Pearl.look.ink
     private val fill get() = if (Start.hidden) 0xFF2A3440.toInt() else Pearl.look.surface
-    private fun btn(i: Int, t: String, f: () -> Unit) = iconButton(i, t, f).apply { setColorFilter(ink) }
+    private fun btn(i: Int, t: String, f: () -> Unit) = iconButton(i, t, f).apply { setColorFilter(ink); if (Start.hidden) background = drop(0x22FFFFFF) }
     @SuppressLint("ClickableViewAccessibility") private fun bar(): View {
         val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(6), dp(4), dp(6)) }; val s = LinearLayout.LayoutParams(dp(44), dp(46))
         if (wide) { r.addView(btn(R.drawable.ic_back, "Back") { back(true) }, s); r.addView(btn(R.drawable.ic_forward, "Forward") { now?.web?.goForward() }, s) }

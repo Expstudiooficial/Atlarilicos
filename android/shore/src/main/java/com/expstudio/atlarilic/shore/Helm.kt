@@ -61,9 +61,11 @@ class Helm : Screen() {
     }
     private fun looks() = open("Looks and home screen") {
         head("Looks"); val now = P.data("look")
-        row("Ready-made looks", now ?: "Eight to start from", R.drawable.ic_image) { choose("Looks", Looks.all.map { it.name }, now) { Looks.use(Looks.all[it]); again() } }
+        row("Ready-made looks", now ?: "${Looks.all.size} to start from", R.drawable.ic_image) { choose("Looks", Looks.all.map { it.name }, now) { Looks.use(Looks.all[it]); again() } }
         row("Surprise me", "A random look that stays readable", R.drawable.ic_star) { Looks.surprise(); again() }
         row("Choose a wallpaper photo", icon = R.drawable.ic_image) { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 5) }
+        row(P.def("flow_tiles").title, count(Quick.chosen().size, "button"), R.drawable.ic_drop) { sheet(P.def("flow_tiles").title) { d -> val on = Quick.chosen().map { it.key }.toMutableSet(); for (t in Quick.all) switch(Quick.name(t.key), "", t.key in on) { if (it) on.add(t.key) else on.remove(t.key); P.save("flow_tiles", on.joinToString(",")) }; button("Done") { d.dismiss(); refresh() } } }
+        row("Timer", "A bowl that runs dry", R.drawable.ic_clock) { Tools.open(this@Helm, "timer") }; row("Spirit level", "Is the shelf straight?", R.drawable.ic_level) { Tools.open(this@Helm, "level") }
         head("Options"); settings(this, ::changed)
         head("Apps")
         row("Websites as apps", count(Sites.mine().size, "website"), R.drawable.ic_globe) { sites() }
@@ -83,8 +85,8 @@ class Helm : Screen() {
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (i.getStringExtra("page") == "updates") updates(); if (i.getStringExtra("page") == "exe") exe() }
     override fun onCreate(b: android.os.Bundle?) { Phone.load(this); super.onCreate(b); Apps.load(this); Board.load(); Updates.plan(this); if (intent.getStringExtra("page") == "updates") updates(); if (intent.getStringExtra("page") == "computer") computer(); if (intent.getStringExtra("page") == "exe") exe(); intent.getStringExtra("find")?.let { k -> Phone.all.find { it.key == k }?.let { phone.group(it.group) } }; intent.getStringExtra("group")?.let { g -> open(g) { P.all.filter { it.app == "shore" && it.group == g && it.type != "act" }.forEach { settingRow(this, it, ::changed) } } } }
-    private val themed = setOf("theme", "night_from", "night_to", "accent", "accent_all", "accent_wall", "tint", "contrast", "radius", "shimmer", "shimmer_width", "tilt", "press", "text_scale", "font", "bold", "motion", "bounce", "haptics")
-    private fun changed(k: String) { if (k == "exe") { val v = if (P.b("exe")) "1" else "0"; Native.run({ Phone.put(this, "global", "atlarilic_exe", v) }, ::note) {}; return }; P.save("look", null); if (k in themed) window.decorView.post { again() } else if (k == "kids" && P.b("kids") && P.s("pin").isEmpty()) ask("Choose a PIN for leaving kid mode", "PIN", secret = true) { P.set("pin", it) } }
+    private val themed = setOf("theme", "night_from", "night_to", "accent", "accent_all", "accent_wall", "tint", "contrast", "radius", "shimmer", "shimmer_width", "tilt", "press", "text_scale", "font", "bold", "motion", "bounce", "haptics", "water", "water_waves", "water_thick", "water_shine", "water_ripple", "water_lean", "water_sound", "water_calm")
+    private fun changed(k: String) { if (k == "drink") Glass.plan(this); if (k == "exe") { val v = if (P.b("exe")) "1" else "0"; Native.run({ Phone.put(this, "global", "atlarilic_exe", v) }, ::note) {}; return }; P.save("look", null); if (k in themed) window.decorView.post { again() } else if (k == "kids" && P.b("kids") && P.s("pin").isEmpty()) ask("Choose a PIN for leaving kid mode", "PIN", secret = true) { P.set("pin", it) } }
     private fun again() { Theme.apply(this); Pearl.window(this); contentResolver.notifyChange(Pearl.THEME, null); refresh() }
     @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: Intent?) {
         val u = d?.data ?: return; if (r != RESULT_OK) return
@@ -125,13 +127,13 @@ class Setup : Screen() {
         "finish" -> { big("Finishing touches"); val home = Build.VERSION.SDK_INT >= 29 && getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME); val badges = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
             fun tick(on: Boolean, i: Int) = if (on) R.drawable.ic_check else i
             row("Use the Atlarilic home screen", if (home) "On" else "", tick(home, R.drawable.ic_grid)) { Helm.homeRole(this@Setup) }; row("Turn on gestures and the side panel", if (Hands.now != null) "On" else "Opens Android's accessibility list. Pick Atlarilic gestures.", tick(Hands.now != null, R.drawable.ic_app)) { page(Settings.ACTION_ACCESSIBILITY_SETTINGS) }; row("Turn on notification badges", if (badges) "On" else "", tick(badges, R.drawable.ic_bell)) { page(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }; foot() }
-        else -> { space(70); mark(); big("You're set"); text("Swipe up for all your apps. Press and hold empty space for widgets, app groups and looks. Hold an app to float it, lock it or restyle it. Apps you ticked appear as they arrive."); space(20); button("Go to my home screen") { done() } }
+        else -> { space(70); mark(); big("You're set"); text("Swipe up for all your apps. Press and hold empty space for widgets, app groups and looks. Hold an app to float it, lock it or restyle it. Swipe down with two fingers for the water panel. Apps you ticked appear as they arrive."); space(20); button("Go to my home screen") { done() } }
     } }
     private fun Col.foot() { space(6); button("Next") { next() } }
     @Deprecated("Deprecated in Java") override fun onActivityResult(q: Int, r: Int, d: Intent?) { if (q == 4 && r == RESULT_OK && steps[step] == "apps") next() }
     private fun Col.space(n: Int) = put(View(context), 0, context.dp(n))
     private fun Col.big(t: String): TextView = put(context.label(t, 34f, Pearl.look.ink, true), 8) { letterSpacing = -.02f; setPadding(context.dp(6), 0, 0, 0) }
-    private fun Col.mark() { addView(android.widget.ImageView(context).apply { setImageResource(R.mipmap.icon_shore); importantForAccessibility = 2 }, android.widget.LinearLayout.LayoutParams(context.dp(92), context.dp(92)).apply { bottomMargin = context.dp(18) }) }
+    private fun Col.mark() { if (Pearl.look.water) return addView(Vessel(context, R.drawable.mark_shore, "", .6f).apply { importantForAccessibility = 2; pool.splash(.2f, 1.6f); jelly() }, android.widget.LinearLayout.LayoutParams(context.dp(116), context.dp(116)).apply { bottomMargin = context.dp(18) }); addView(android.widget.ImageView(context).apply { setImageResource(R.mipmap.icon_shore); importantForAccessibility = 2 }, android.widget.LinearLayout.LayoutParams(context.dp(92), context.dp(92)).apply { bottomMargin = context.dp(18) }) }
     private fun next() = to(step + 1)
     private fun to(n: Int) { step = n; P.save("step", "$n"); stack.last().scroll = 0; render(true) }
     private fun restyle() { Theme.apply(this); Pearl.window(this); refresh() }

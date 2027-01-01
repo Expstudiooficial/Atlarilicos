@@ -103,5 +103,12 @@ for k in range(3):
 steady("apps were opened and closed twelve times")
 sh("input keyevent HOME"); time.sleep(2); tap("YouTube", True); time.sleep(9); shot("website"); need("atlarilic.shore" not in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "a website opens in the browser")
 need("aluminium" in sh("dumpsys activity activities | grep -m1 topResumedActivity"), "websites from the home screen get a window of their own in Aluminium")
-steady("a website was open"); crash = adb("logcat", "-d", "-b", "crash").decode(errors="replace"); need("com.expstudio" not in crash, "no crash of our apps" + ("" if "com.expstudio" not in crash else ":\n" + crash[-3000:]))
+steady("a website was open")
+# The water look: the panel that opens over everything, its switches, and the small tools.
+def panel(): sh("input keyevent HOME"); time.sleep(2); tap("Open the side panel"); tap("Water panel"); wait("Brightness", 10)
+panel(); shot("water-panel"); tap("Dark", True); time.sleep(2); shot("water-dark"); tap("Dark", True); time.sleep(2); tap("Vibrate", True); time.sleep(3); need("VIBRATE" in sh("dumpsys audio | grep -m1 'mode (internal)'").upper(), "a switch in the water panel works"); tap("Vibrate", True)
+tap("Airplane", True); time.sleep(4); need(sh("settings get global airplane_mode_on") == "1", "airplane mode goes on without Android's settings"); tap("Airplane", True); time.sleep(4); need(sh("settings get global airplane_mode_on") == "0", "and off again")
+sh("input swipe 150 800 150 620 250"); time.sleep(1); shot("water-slider"); tap("Timer", True); wait("Minutes", 10); tap("Start", True); time.sleep(2); shot("water-timer"); tap("Stop", True)
+panel(); tap("Level", True); time.sleep(2); shot("water-level"); sh("am start -n com.expstudio.atlarilic.shore/.Helm"); tap("Looks and home screen"); tap("Water", True); time.sleep(1); shot("water-options")
+crash = adb("logcat", "-d", "-b", "crash").decode(errors="replace"); need("com.expstudio" not in crash, "no crash of our apps" + ("" if "com.expstudio" not in crash else ":\n" + crash[-3000:]))
 print("All good.")

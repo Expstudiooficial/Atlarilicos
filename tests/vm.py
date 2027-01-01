@@ -29,4 +29,12 @@ def opened(i, text=None):
     sh("logcat -b crash -c; input keyevent HOME"); sh(f"monkey -p {A}{i} -c android.intent.category.LAUNCHER 1"); time.sleep(5); crash = sh("logcat -d -b crash")
     check("com.expstudio" not in crash, crash[:800]); check(sh(f"pidof {A}{i}"), "it is not running"); check(screen(), "an empty screen")
 for i in ids: step("opens " + i, lambda: opened(i))
+# The water look: the panel with its switches, a slider page, and the small tools.
+def water():
+    sh(f"settings put secure enabled_accessibility_services {A}shore/{A}shore.Hands; settings put secure accessibility_enabled 1; input keyevent HOME"); time.sleep(3); sh("logcat -b crash -c")
+    def panel(): tap("Open the side panel", scroll=False); tap("Water panel", scroll=False); wait("Brightness", 10)
+    panel(); shot("water panel"); tap("Dark", scroll=False); sh("input swipe 120 700 120 520 250"); time.sleep(.3); shot("water moves"); time.sleep(2); sh("input keyevent BACK"); time.sleep(1); shot("home dark")
+    panel(); tap("Dark", scroll=False); tap("Timer", scroll=False); wait("Minutes", 10); shot("timer"); tap("Start"); time.sleep(2); shot("timer runs"); tap("Stop"); sh("input keyevent HOME"); time.sleep(1); panel(); tap("Level", scroll=False); time.sleep(2); shot("level")
+    sh(f"am start -n {A}shore/.Helm"); tap("Looks and home screen"); tap("Water"); time.sleep(1); shot("water options"); crash = sh("logcat -d -b crash"); check("com.expstudio" not in crash, crash[:1500])
+step("the water look", water)
 raise SystemExit(f"{len(bad)} things are wrong: {', '.join(bad)}" if bad else 0)

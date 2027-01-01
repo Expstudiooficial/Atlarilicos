@@ -1,0 +1,140 @@
+package com.expstudio.atlarilic.shore
+
+import android.app.Activity
+import android.bluetooth.BluetoothAdapter
+import android.content.*
+import android.graphics.*
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.net.wifi.WifiManager
+import android.os.*
+import android.provider.Settings
+import android.view.*
+import android.widget.*
+import com.expstudio.atlarilic.kit.*
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import kotlin.concurrent.thread
+
+/** The switches of the phone, for the water panel and for gestures. */
+object Quick {
+    class T(val key: String, val icon: Int, val on: (Context) -> Boolean?)
+    private fun sys(c: Context, k: String, d: Int = 0) = Settings.System.getInt(c.contentResolver, k, d)
+    private fun sec(c: Context, k: String) = Settings.Secure.getInt(c.contentResolver, k, 0) == 1
+    private fun glo(c: Context, k: String) = Settings.Global.getInt(c.contentResolver, k, 0)
+    private const val WARM = "night_display_activated"; private const val DIM = "reduce_bright_colors_activated"; private const val GREY = "accessibility_display_daltonizer_enabled"
+    /** In the order the panel shows them. A tile without a state only does something. */
+    val all = listOf(
+        T("a_wifi", R.drawable.ic_wireless) { c -> c.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled },
+        T("a_data", R.drawable.ic_network) { glo(it, "mobile_data") == 1 }, T("a_bt", R.drawable.ic_bluetooth) { glo(it, "bluetooth_on") == 1 }, T("a_plane", R.drawable.ic_plane) { glo(it, "airplane_mode_on") == 1 },
+        T("a_flash", R.drawable.ic_flash) { torch }, T("a_dnd", R.drawable.ic_block) { glo(it, "zen_mode") != 0 }, T("a_silent", R.drawable.ic_mute) { it.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL }, T("a_turn", R.drawable.ic_repeat) { sys(it, "accelerometer_rotation") == 1 },
+        T("a_dark", R.drawable.ic_moon) { Pearl.look.dark }, T("a_warm", R.drawable.ic_sun) { sec(it, WARM) }, T("a_dim", R.drawable.ic_level) { sec(it, DIM) }, T("a_grey", R.drawable.ic_mask) { sec(it, GREY) },
+        T("a_saver", R.drawable.ic_battery) { it.getSystemService(PowerManager::class.java).isPowerSaveMode }, T("a_keep", R.drawable.ic_eye) { Hands.now?.awake == true }, T("a_sleep", R.drawable.ic_speaker) { Rest.on }, T("a_timer", R.drawable.ic_clock) { Count.on },
+        T("a_level", R.drawable.ic_layout) { null }, T("a_glass", R.drawable.ic_drop) { null }, T("a_screenshot", R.drawable.ic_image) { null }, T("a_lock", R.drawable.ic_lock) { null }, T("a_power", R.drawable.ic_power) { null }, T("a_helm", R.drawable.ic_sliders) { null })
+    /** What the user wants to see. */
+    fun chosen(): List<T> { val s = P.data("flow_tiles")?.split(',') ?: return all; return all.filter { it.key in s } }
+    fun name(k: String) = when (k) { "a_wifi" -> "Wi-Fi"; "a_data" -> "Mobile data"; "a_bt" -> "Bluetooth"; "a_plane" -> "Airplane"; "a_flash" -> "Flashlight"; "a_dnd" -> "Quiet"; "a_silent" -> "Vibrate"; "a_turn" -> "Turning"; "a_dark" -> "Dark"; "a_warm" -> "Warm light"; "a_dim" -> "Extra dim"; "a_grey" -> "Grey"; "a_saver" -> "Save power"; "a_keep" -> "Stay awake"; "a_sleep" -> "Sleep"; "a_timer" -> "Timer"; "a_level" -> "Level"; "a_glass" -> "Drink"; "a_screenshot" -> "Picture"; "a_lock" -> "Lock"; "a_power" -> "Power"; else -> "Control" }
+
+    var torch = false; private set
+    private var lens: String? = null; private var heard = false
+    private fun lamp(c: Context): String? { val m = c.getSystemService(CameraManager::class.java)
+        if (!heard) { heard = true; lens = runCatching { m.cameraIdList.firstOrNull { m.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } }.getOrNull(); m.registerTorchCallback(object : CameraManager.TorchCallback() { override fun onTorchModeChanged(id: String, on: Boolean) { if (id == lens) torch = on } }, Native.ui) }
+        return lens }
+    /** How many steps of brightness the flashlight has. One means it is only on or off. */
+    fun steps(c: Context): Int = if (Build.VERSION.SDK_INT < 33) 1 else lamp(c)?.let { runCatching { c.getSystemService(CameraManager::class.java).getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) }.getOrNull() } ?: 1
+    fun beam(c: Context, part: Float) { val id = lamp(c) ?: return; val m = c.getSystemService(CameraManager::class.java); runCatching { if (part < .03f) m.setTorchMode(id, false) else if (Build.VERSION.SDK_INT >= 33 && steps(c) > 1) m.turnOnTorchWithStrengthLevel(id, (part * steps(c)).toInt().coerceIn(1, steps(c))) else m.setTorchMode(id, true) } }
+
+    private fun say(c: Context, t: String) = Native.ui.post { Toast.makeText(c, t, Toast.LENGTH_LONG).show() }
+    private fun put(c: Context, space: String, k: String, v: Int) = thread { runCatching { if (space == "secure") Settings.Secure.putInt(c.contentResolver, k, v) else error("") }.recoverCatching { Phone.put(c, space, k, "$v") }.onFailure { say(c, it.message ?: "Android did not allow that") } }
+    /** Radios belong to Android. Crew may switch them on Atlarilic OS, elsewhere Android's own page opens. */
+    private fun radio(c: Context, what: String, on: Boolean, page: String) = thread { runCatching { Grip.ask("radio", "what" to what, "on" to on) }.onFailure { Native.ui.post { runCatching { c.startActivity(Intent(page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } } }
+    /** Does what the tile says. True when this was something for here. */
+    fun tap(c: Context, k: String): Boolean {
+        val t = all.firstOrNull { it.key == k } ?: return false; val to = t.on(c) != true
+        when (k) {
+            "a_wifi" -> radio(c, "wifi", to, if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIFI_SETTINGS)
+            "a_data" -> radio(c, "data", to, Settings.ACTION_DATA_ROAMING_SETTINGS); "a_bt" -> radio(c, "bluetooth", to, Settings.ACTION_BLUETOOTH_SETTINGS); "a_plane" -> radio(c, "plane", to, Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+            "a_dnd" -> radio(c, "quiet", to, Settings.ACTION_SOUND_SETTINGS); "a_saver" -> radio(c, "saver", to, Settings.ACTION_BATTERY_SAVER_SETTINGS)
+            "a_flash" -> { val id = lamp(c); if (id == null) say(c, "This phone has no flashlight") else runCatching { c.getSystemService(CameraManager::class.java).setTorchMode(id, to); torch = to }.onFailure { say(c, "The flashlight is not available") } }
+            "a_silent" -> runCatching { c.getSystemService(AudioManager::class.java).ringerMode = if (to) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL }.onFailure { say(c, "Allow Home to change Do Not Disturb first") }
+            "a_turn" -> put(c, "system", "accelerometer_rotation", if (to) 1 else 0)
+            "a_dark" -> { P.set("theme", if (to) "dark" else "light"); Home.shown?.restyle() ?: run { Theme.apply(c); c.contentResolver.notifyChange(Pearl.THEME, null) } }
+            "a_warm" -> put(c, "secure", WARM, if (to) 1 else 0); "a_dim" -> put(c, "secure", DIM, if (to) 1 else 0)
+            "a_grey" -> { put(c, "secure", "accessibility_display_daltonizer", if (to) 0 else -1); put(c, "secure", GREY, if (to) 1 else 0) }
+            "a_keep" -> Hands.now?.stay(to) ?: say(c, "Turn on Atlarilic gestures first")
+            "a_sleep" -> { Rest.set(c, to); say(c, if (to) "Sound fades out in ${P.i("sleep_min")} minutes" else "Sleep timer off") }
+            "a_timer" -> Tools.open(c, "timer"); "a_level" -> Tools.open(c, "level"); "a_helm" -> c.startActivity(Intent(c, Helm::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "a_glass" -> say(c, Glass.more(c))
+            else -> { val g = when (k) { "a_screenshot" -> 9; "a_lock" -> 8; "a_power" -> 6; else -> return false }; if (Hands.now?.performGlobalAction(g) != true) say(c, "Turn on Atlarilic gestures first") }
+        }
+        return true
+    }
+    /** Brightness as the eye sees it: half way is half as bright. */
+    fun light(c: Context) = kotlin.math.sqrt(sys(c, Settings.System.SCREEN_BRIGHTNESS, 120) / 255f).coerceIn(0f, 1f)
+    fun light(c: Context, v: Float, done: Boolean) { val n = (v * v * 255).toInt().coerceIn(2, 255); if (Settings.System.canWrite(c)) runCatching { Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS, n) } else if (done) put(c, "system", Settings.System.SCREEN_BRIGHTNESS, n) }
+    fun sound(c: Context) = c.getSystemService(AudioManager::class.java).run { getStreamVolume(3) / getStreamMaxVolume(3).toFloat() }
+    fun sound(c: Context, v: Float) { c.getSystemService(AudioManager::class.java).run { val n = kotlin.math.round(v * getStreamMaxVolume(3)).toInt(); if (n != getStreamVolume(3)) runCatching { setStreamVolume(3, n, 0) } } }
+}
+
+/** Turns the music down slowly, pauses it, and locks the phone. */
+object Rest {
+    private var at: Runnable? = null; val on get() = at != null
+    fun set(c: Context, v: Boolean) {
+        at?.let { Native.ui.removeCallbacks(it) }; at = null; if (!v) return; val x = c.applicationContext
+        at = Runnable { val m = x.getSystemService(AudioManager::class.java); val was = m.getStreamVolume(3)
+            fun down(n: Int) { if (at == null) { m.setStreamVolume(3, was, 0); return }
+                if (n > 0) { m.setStreamVolume(3, n - 1, 0); Native.ui.postDelayed({ down(n - 1) }, 1500) } else { for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) m.dispatchMediaKeyEvent(KeyEvent(a, KeyEvent.KEYCODE_MEDIA_PAUSE)); at = null; Native.ui.postDelayed({ m.setStreamVolume(3, was, 0) }, 1500); Hands.now?.performGlobalAction(8) } }
+            down(was) }.also { Native.ui.postDelayed(it, P.i("sleep_min") * 60_000L) }
+    }
+}
+
+/** The water panel: brightness, volume, music and the switches, as drops and glasses. It opens over every app. */
+class Flow(c: Context, private val close: () -> Unit) : FrameLayout(c) {
+    private val l = Pearl.look; private val card = LinearLayout(c); private val tiles = ArrayList<Pair<Quick.T, Vessel>>(); private var song: LinearLayout? = null
+    private val poll = object : Runnable { override fun run() { tiles.forEach { (t, v) -> t.on(context)?.let { if (v.on != it) v.on = it } }; music(); postDelayed(this, 900) } }
+    init {
+        setBackgroundColor(if (l.dark) 0x66000C18 else 0x40104A78); setOnClickListener { leave() }; isFocusable = true; isFocusableInTouchMode = true; contentDescription = "Water panel"
+        card.orientation = LinearLayout.VERTICAL; card.isClickable = true; card.background = context.pearl(Pearl.alpha(l.ground, .90f), 38); card.setPadding(dp(18), dp(16), dp(18), dp(20)); Tilt.watch(card)
+        val now = LocalDateTime.now(); val b = context.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        card.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), 0, dp(6), dp(10)); addView(c.label(now.format(DateTimeFormatter.ofPattern(if (android.text.format.DateFormat.is24HourFormat(c)) "HH:mm" else "h:mm")), 26f, l.ink, true)); addView(c.label(now.format(DateTimeFormatter.ofPattern("EEE d MMM")), 14.5f, l.muted).apply { setPadding(dp(10), dp(6), 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f)); addView(c.label("$b%", 15f, l.muted, true)) })
+        val top = LinearLayout(c); card.addView(top, LinearLayout.LayoutParams(-1, dp(172)))
+        fun glass(i: Int, n: String, v: Float, f: (Float, Boolean) -> Unit) = top.addView(Vessel(c, i, n, v, f).also { it.pool.splash(.2f, .8f) }, LinearLayout.LayoutParams(dp(78), -1).apply { marginEnd = dp(8) })
+        glass(R.drawable.ic_sun, "Brightness", Quick.light(c)) { v, done -> Quick.light(c, v, done) }; glass(R.drawable.ic_speaker, "Volume", Quick.sound(c)) { v, _ -> Quick.sound(c, v) }
+        if (P.b("flow_torch") && Quick.steps(c) > 1) glass(R.drawable.ic_flash, "Flashlight brightness", if (Quick.torch) .5f else 0f) { v, _ -> Quick.beam(c, v) }
+        song = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = c.pearl(Pearl.alpha(l.raised, .8f), 30); setPadding(dp(12), dp(10), dp(12), dp(10)) }; top.addView(song, LinearLayout.LayoutParams(0, -1, 1f)); music()
+        val cols = P.i("flow_cols"); var row: LinearLayout? = null; val shown = Quick.chosen()
+        shown.forEachIndexed { i, t ->
+            if (i % cols == 0) { row = LinearLayout(c); card.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }) }
+            val v = Vessel(c, t.icon, Quick.name(t.key), if (t.on(c) == true) 1.08f else 0f); tiles.add(t to v)
+            v.setOnClickListener { Pearl.tick(v); if (t.on(c) != null) v.on = !v.on; val goes = t.key in listOf("a_timer", "a_level", "a_helm", "a_screenshot", "a_lock", "a_power"); if (goes) { leave(); Native.ui.postDelayed({ Quick.tap(c, t.key) }, if (t.key == "a_screenshot") 500 else 120) } else { Quick.tap(c, t.key); removeCallbacks(poll); postDelayed(poll, 1800) } }
+            row!!.addView(LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(v, dp(62), dp(62)); addView(c.label(Quick.name(t.key), 11.5f, l.ink).apply { gravity = Gravity.CENTER; maxLines = 1; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; setPadding(0, dp(3), 0, 0) }) }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        val rest = (cols - shown.size % cols) % cols; if (rest > 0) row?.addView(Space(c), LinearLayout.LayoutParams(0, 1, rest.toFloat()))
+        val sv = ScrollView(c).apply { isVerticalScrollBarEnabled = false; addView(card); setOnClickListener { leave() } }
+        addView(sv, LayoutParams(minOf(c.resources.displayMetrics.widthPixels - dp(16), dp(460)), -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
+        setOnApplyWindowInsetsListener { _, i -> @Suppress("DEPRECATION") setPadding(0, i.systemWindowInsetTop, 0, i.systemWindowInsetBottom); i }
+        if (l.motion > 0) { alpha = 0f; animate().alpha(1f).setDuration(Pearl.ms(150)).start(); card.translationY = -dp(90).toFloat(); card.scaleX = .9f; card.scaleY = .9f; card.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(Pearl.ms(420)).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start() }
+    }
+    private fun dp(v: Number) = context.dp(v)
+    private var shownSong = "-"
+    /** What plays now, and its buttons. */
+    private fun music() {
+        val b = song ?: return
+        val m = if (P.b("flow_media")) runCatching { context.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(context, Badges::class.java)).firstOrNull { it.metadata != null } }.getOrNull() else null
+        val play = m?.playbackState?.state == PlaybackState.STATE_PLAYING; val t = m?.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""; val a = m?.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: ""; val id = "$t$a$play"; if (id == shownSong) return; shownSong = id; b.removeAllViews()
+        if (m == null || t.isEmpty()) { b.addView(context.iconView(R.drawable.ic_wave, l.muted), dp(30), dp(30)); b.addView(context.label("Nothing plays", 13.5f, l.muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0) }); return }
+        b.addView(context.label(t, 15f, l.ink, true).apply { maxLines = 2; gravity = Gravity.CENTER; ellipsize = android.text.TextUtils.TruncateAt.END }); if (a.isNotEmpty()) b.addView(context.label(a, 12.5f, l.muted).apply { maxLines = 1; gravity = Gravity.CENTER; ellipsize = android.text.TextUtils.TruncateAt.END })
+        b.addView(LinearLayout(context).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0); val k = m.transportControls
+            addView(context.iconButton(R.drawable.ic_back, "Back") { k.skipToPrevious() }, dp(44), dp(44)); addView(context.iconButton(if (play) R.drawable.ic_pause else R.drawable.ic_play, if (play) "Pause" else "Play") { if (play) k.pause() else k.play(); postDelayed(::music, 250) }, dp(54), dp(54)); addView(context.iconButton(R.drawable.ic_forward, "Next") { k.skipToNext(); postDelayed(::music, 400) }, dp(44), dp(44)) })
+    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Tilt.start(context); postDelayed(poll, 900); requestFocus(); requestApplyInsets(); if (Build.VERSION.SDK_INT >= 33) findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, back) }
+    override fun onDetachedFromWindow() { if (Build.VERSION.SDK_INT >= 33) findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(back); super.onDetachedFromWindow(); Tilt.stop(context); removeCallbacks(poll) }
+    private val back by lazy { android.window.OnBackInvokedCallback { leave() } }
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean { if (e.keyCode == KeyEvent.KEYCODE_BACK) { if (e.action == KeyEvent.ACTION_UP) leave(); return true }; return super.dispatchKeyEvent(e) }
+    private var gone = false
+    fun leave() { if (gone) return; gone = true; if (l.motion <= 0) return close(); animate().alpha(0f).setDuration(Pearl.ms(160)).withEndAction(close).start(); card.animate().translationY(-dp(50).toFloat()).setDuration(Pearl.ms(160)).start() }
+}

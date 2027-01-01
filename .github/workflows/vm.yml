@@ -1,5 +1,5 @@
 name: Test the apps on ordinary Android
-# Atlarilic's apps on plain Android 9, 11 and 12, as inside a virtual phone app. Nothing is published. Runs for "[vm]" in the message.
+# Atlarilic's apps on plain Android 9, 12 and 14, as inside a virtual phone app. Nothing is published. Runs for "[vm]" in the message.
 on:
   push: { branches: [v1.3] }
   workflow_dispatch:
@@ -22,7 +22,7 @@ jobs:
         with: { name: trial, path: out/apks/trial-x86_64.apk }
   phone:
     needs: build
-    strategy: { fail-fast: false, matrix: { api: [28, 30, 31] } }
+    strategy: { fail-fast: false, matrix: { api: [28, 31, 34] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

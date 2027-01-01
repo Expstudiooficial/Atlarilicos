@@ -17,11 +17,12 @@ import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlin.math.atan2
 
-/** The Pearl look: solid surfaces with a thin mother-of-pearl edge that moves as the phone tilts. */
+/** The look of everything: pearly water, or the older Pearl with solid surfaces and a mother-of-pearl edge. */
 class Look(
     val ground: Int, val surface: Int, val raised: Int, val pressed: Int, val line: Int, val ink: Int, val muted: Int, val accent: Int, val onAccent: Int, val soft: Int,
     val danger: Int, val good: Int, val warn: Int, val rim: IntArray, val dark: Boolean,
     val radius: Int, val shimmer: Int, val rimWidth: Int, val press: Int, val textScale: Float, val font: Typeface, val motion: Float, val bounce: Float, val haptics: String, val tilt: Boolean,
+    val water: Boolean, val waves: Float, val thick: Float, val ripple: Boolean, val lean: Boolean, val shine: Float, val sound: Boolean, val calm: Boolean,
 )
 
 object Pearl {
@@ -36,17 +37,18 @@ object Pearl {
     }
     fun apply(m: Map<String, String>, c: Context) {
         val night = c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        look = build(m, when (m["theme"]) { "light" -> false; "dark" -> true; "auto" -> night; else -> m["night"] == "true" })
+        look = build(m, when (m["theme"]) { "light" -> false; "dark" -> true; "auto" -> night; else -> m["night"] == "true" }); Water.look(c)
     }
     private fun build(m: Map<String, String>, dark: Boolean): Look {
         fun n(k: String, d: Int) = m[k]?.toIntOrNull() ?: d
-        val p = Native.obj("shore.palette", "accent" to (m["accent"] ?: "#0B6E78"), "dark" to dark, "tint" to n("tint", 0) / 100.0, "boost" to n("contrast", 0) / 100.0)
+        val p = Native.obj("shore.palette", "accent" to (m["accent"] ?: "#0F74BD"), "dark" to dark, "tint" to n("tint", 40) / 100.0, "boost" to n("contrast", 0) / 100.0)
         fun c(k: String) = Color.parseColor(p.getString(k))
         val base = when (m["font"]) { "serif" -> "serif"; "mono" -> "monospace"; "rounded" -> "sans-serif-rounded"; "condensed" -> "sans-serif-condensed"; else -> "sans-serif" }
         val face = Typeface.create(base, if (m["bold"] == "true") Typeface.BOLD else Typeface.NORMAL)
         return Look(c("ground"), c("surface"), c("raised"), c("pressed"), c("line"), c("ink"), c("muted"), c("accent"), c("on_accent"), c("soft"), c("danger"), c("good"), c("warn"),
             p.getJSONArray("rim").strings().map(Color::parseColor).let { it + it[0] }.toIntArray(), dark,
-            n("radius", 22), n("shimmer", 60), n("shimmer_width", 2), n("press", 6), n("text_scale", 100) / 100f, face, n("motion", 100) / 100f, n("bounce", 40) / 100f, m["haptics"] ?: "light", m["tilt"] != "false")
+            n("radius", 28), n("shimmer", 60), n("shimmer_width", 2), n("press", 6), n("text_scale", 100) / 100f, face, n("motion", 100) / 100f, n("bounce", 40) / 100f, m["haptics"] ?: "light", m["tilt"] != "false",
+            m["water"] != "false", n("water_waves", 60) / 100f, n("water_thick", 20) / 100f, m["water_ripple"] != "false", m["water_lean"] != "false", n("water_shine", 75) / 100f, m["water_sound"] == "true", m["water_calm"] != "false")
     }
     /** How long an animation should take. Zero when motion is off. */
     fun ms(base: Int): Long = if (look.motion <= 0f) 0 else (base / look.motion).toLong()
@@ -59,8 +61,7 @@ object Pearl {
     /** Edge to edge, with status bar icons that suit the background. */
     fun window(a: Activity) {
         val w = a.window
-        w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(look.ground))
-        w.decorView.setBackgroundColor(look.ground)
+        w.setBackgroundDrawable(if (look.water) Ground() else android.graphics.drawable.ColorDrawable(look.ground))
         @Suppress("DEPRECATION") run { w.statusBarColor = 0; w.navigationBarColor = 0 }
         if (android.os.Build.VERSION.SDK_INT >= 29) { w.isNavigationBarContrastEnforced = false; w.isStatusBarContrastEnforced = false }
         if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -77,17 +78,23 @@ object Pearl {
 /** Turns the edge shimmer as the phone tilts. Runs only while a screen is showing. */
 object Tilt : SensorEventListener {
     var angle = 30f; private set
+    /** How far the phone leans to a side, -1 to 1. Water runs to where this points. */
+    var lean = 0f; private set
+    private var shown = 0f
     private val views = WeakHashMap<View, Boolean>()
     private var users = 0
-    fun watch(v: View) { views[v] = true }
-    fun start(c: Context) { if (!Pearl.look.tilt || Pearl.look.shimmer == 0 || users++ > 0) return; val m = c.getSystemService(SensorManager::class.java); m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { m.registerListener(this, it, 66_000) } }
+    /** [deep] is for what holds water: it moves with every small lean. The rest waits for a bigger turn, which costs less. */
+    fun watch(v: View, deep: Boolean = false) { views[v] = deep }
+    fun start(c: Context) { if (!(Pearl.look.tilt && Pearl.look.shimmer > 0 || Pearl.look.water && Pearl.look.lean) || users++ > 0) return; val m = c.getSystemService(SensorManager::class.java); m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { m.registerListener(this, it, 66_000) } }
     fun stop(c: Context) { if (users > 0 && --users == 0) c.getSystemService(SensorManager::class.java).unregisterListener(this) }
     override fun onSensorChanged(e: SensorEvent) {
         val a = Math.toDegrees(atan2(e.values[0].toDouble(), abs(e.values[1]).toDouble() + 2.0)).toFloat() * 2 + 30
+        lean += ((-e.values[0] / 9.81f).coerceIn(-1f, 1f) - lean) * .4f
         // Ignore hand tremor: redrawing costs battery.
-        if (abs(a - angle) < 4) return
-        angle += (a - angle) * 0.5f
-        views.keys.forEach { if (it.isShown) it.invalidate() }
+        val far = abs(a - angle) >= 4; val runs = Pearl.look.water && Pearl.look.lean && !Water.still && abs(lean - shown) >= .04f
+        if (!far && !runs) return
+        if (runs) shown = lean; if (far) angle += (a - angle) * 0.5f
+        views.forEach { (v, deep) -> if ((far || deep) && v.isShown) v.invalidate() }
     }
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 }

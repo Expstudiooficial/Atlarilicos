@@ -13,7 +13,19 @@ class Wall(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); private val path = Path()
     private var photo: Bitmap? = null
     var shift = 0f; set(v) { field = v; if (P.b("wall_move")) invalidate() }
-    private val start = System.nanoTime()
+    private val start = System.nanoTime(); private val drops = Drops(6, 2.6f); private val sea by lazy { if (android.os.Build.VERSION.SDK_INT >= 33) RuntimeShader(Water.SEA) else null }; private var rain = 0L
+    /** A finger on the water. */
+    fun touch(x: Float, y: Float, force: Float) { if (P.s("wall") == "water" && P.b("wall_touch")) { drops.hit(x, y, force); invalidate() } }
+    /** The water wallpaper. True when it was drawn, so that older Androids get the tide instead. */
+    private fun water(c: Canvas, w: Float, h: Float, a: Int, b: Int, t: Float): Boolean {
+        val s = sea ?: return false; if (android.os.Build.VERSION.SDK_INT < 33 || !c.isHardwareAccelerated) return false; val l = Pearl.look
+        val now = android.os.SystemClock.uptimeMillis(); if (P.b("wall_rain") && hasWindowFocus() && now > rain) { rain = now + 250 + (Math.random() * 900).toLong(); drops.hit((Math.random() * w).toFloat(), (Math.random() * h).toFloat(), .3f + Math.random().toFloat() * .4f) }
+        val live = drops.step(); val (p1, p2) = if (l.dark) Water.mix(a, 0xFF06182A.toInt(), .88f) to Water.mix(b, 0xFF020C16.toInt(), .86f) else a to b
+        fun col(n: String, k: Int) = s.setFloatUniform(n, Color.red(k) / 255f, Color.green(k) / 255f, Color.blue(k) / 255f, 1f)
+        s.setFloatUniform("size", w, h); s.setFloatUniform("d", context.dpf(1)); s.setFloatUniform("time", 12f + t % 600f); s.setFloatUniform("lean", if (l.lean) Tilt.lean else 0f, 0f); s.setFloatUniform("shift", if (P.b("wall_move")) shift else 0f); s.setFloatUniform("night", if (l.dark) 1f else 0f)
+        s.setFloatUniform("fullness", if (P.b("wall_level")) (.06f + .94f * context.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) / 100f).coerceAtMost(.985f) else 1f); col("high", p1); col("low", p2); s.setFloatUniform("drop", drops.now)
+        p.shader = s; c.drawRect(0f, 0f, w, h, p); p.shader = null; if (live) postInvalidateOnAnimation(); return true
+    }
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     fun reload() {
         photo = null; val f = File(context.filesDir, "wall")
@@ -22,14 +34,15 @@ class Wall(c: Context) : View(c) {
     }
     private fun hue(c: Int, by: Float): Int { val h = FloatArray(3); Color.colorToHSV(c, h); h[0] = (h[0] + by + 360) % 360; return Color.HSVToColor(h) }
     override fun onDraw(c: Canvas) {
-        val l = Pearl.look; val (w, h) = width.toFloat() to height.toFloat(); val kind = P.s("wall")
+        val l = Pearl.look; val (w, h) = width.toFloat() to height.toFloat(); var kind = P.s("wall")
         val day = if (P.b("wall_daily")) LocalDate.now().dayOfYear * 47f else 0f
         val a = hue(Color.parseColor(P.s("wall_color")), day); val b = hue(Color.parseColor(P.s("wall_color2")), day)
         val dx = if (P.b("wall_move")) -shift * w * 0.08f else 0f
         val t = (System.nanoTime() - start) / 1e9f * P.i("wall_speed") / 50f
         p.shader = null; p.style = Paint.Style.FILL
+        if (kind == "water") { if (water(c, w, h, a, b, t)) kind = "drawn" else { kind = "tide" } }
         when (kind) {
-            "system" -> {}
+            "system", "drawn" -> {}
             "solid" -> c.drawColor(a)
             "gradient" -> { p.shader = LinearGradient(0f, 0f, w * .3f, h, a, b, Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, h, p) }
             "photo" -> { c.drawColor(l.ground); photo?.let { val s = maxOf(w * 1.16f / it.width, h / it.height); c.save(); c.translate((w - it.width * s) / 2 + dx, (h - it.height * s) / 2); c.scale(s, s); c.drawBitmap(it, 0f, 0f, p); c.restore() } }
@@ -48,9 +61,9 @@ class Wall(c: Context) : View(c) {
         }
         val dim = P.i("wall_dim"); if (dim > 0) c.drawColor(Color.argb(dim * 255 / 100, 0, 0, 0))
         // Moving wallpapers redraw about 12 times a second, and only while Shore is on screen.
-        if ((kind == "tide" || kind == "stars") && P.i("wall_speed") > 0 && l.motion > 0 && hasWindowFocus()) postInvalidateDelayed(80)
+        if ((kind == "tide" || kind == "stars" || kind == "drawn" && !Water.still) && P.i("wall_speed") > 0 && l.motion > 0 && hasWindowFocus()) postInvalidateDelayed(80)
     }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) invalidate() }
     /** Whether text on the wallpaper should be dark. */
-    fun light(): Boolean = when (P.s("wall")) { "pearl" -> !Pearl.look.dark; "solid", "gradient", "tide" -> Color.luminance(Color.parseColor(P.s("wall_color"))) > .4f && P.i("wall_dim") < 35; else -> false }
+    fun light(): Boolean = when (P.s("wall")) { "pearl" -> !Pearl.look.dark; "water" -> !(Pearl.look.dark && sea != null); "solid", "gradient", "tide" -> Color.luminance(Color.parseColor(P.s("wall_color"))) > .4f && P.i("wall_dim") < 35; else -> false }
 }

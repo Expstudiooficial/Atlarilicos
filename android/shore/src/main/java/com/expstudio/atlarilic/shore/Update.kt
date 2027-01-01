@@ -87,7 +87,7 @@ class Watch : JobService() {
     }
     override fun onStopJob(p: JobParameters) = true
 }
-class Tap : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { P.init(c); c.getSystemService(NotificationManager::class.java).cancel(4); if (i.action == "later") P.save("later", "${System.currentTimeMillis() + 86_400_000L}") else if (i.action == "get") Updates.start(c) else if (i.action == Intent.ACTION_BOOT_COMPLETED) { P.save("ready_v", null); Updates.plan(c) } } }
+class Tap : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { P.init(c); c.getSystemService(NotificationManager::class.java).cancel(4); if (i.action == "timer") Count.done(c) else if (i.action == "drink") Glass.remind(c) else if (i.action == "glass") Glass.more(c) else if (i.action == "later") P.save("later", "${System.currentTimeMillis() + 86_400_000L}") else if (i.action == "get") Updates.start(c) else if (i.action == Intent.ACTION_BOOT_COMPLETED) { P.save("ready_v", null); Updates.plan(c); Glass.plan(c); if (Count.on) Count.start(c, Count.end - System.currentTimeMillis(), Count.full) } } }
 
 /** Gets the new version while the phone goes on as usual. */
 class Getting : Service() {

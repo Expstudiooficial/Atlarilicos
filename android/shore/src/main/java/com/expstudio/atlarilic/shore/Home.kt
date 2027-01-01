@@ -35,7 +35,7 @@ class Home : Activity() {
         super.onCreate(b)
         P.init(this); Theme.apply(this); Apps.load(this); Board.load()
         getSystemService(android.content.pm.LauncherApps::class.java).registerCallback(changed)
-        root = object : FrameLayout(this) { override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (drawer == null && folder == null) gestures(e); return super.dispatchTouchEvent(e) } }
+        root = object : FrameLayout(this) { override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (drawer == null && folder == null) { gestures(e); if (e.actionMasked == 0) wall.touch(e.x, e.y, 1f) else if (e.actionMasked == 2 && e.eventTime - ring > 130) { ring = e.eventTime; wall.touch(e.x, e.y, .35f) } }; return super.dispatchTouchEvent(e) } }
         setContentView(root)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { back() }
         build()
@@ -46,12 +46,19 @@ class Home : Activity() {
     override fun onResume() {
         // In computer mode the desktop is the home screen.
         window.decorView.post(desk)
-        super.onResume(); Tilt.start(this)
+        super.onResume(); Tilt.start(this); shake(true)
         // Pressing Home must not leave a half set up phone behind.
         if (P.data("ready") == null) { startActivity(Intent(this, Setup::class.java)); return }
         val s = P.sp.all.filterKeys { !it.startsWith("data.uses") && !it.startsWith("data.last") && !it.startsWith("data.opens") }.hashCode().toString() + Theme.night(this); if (s != stamp) { stamp = s; Apps.load(this); restyle() }
     }
-    override fun onPause() { super.onPause(); Tilt.stop(this); window.decorView.removeCallbacks(desk) }
+    private var ring = 0L
+    /** The water panel inside the home screen, where the gestures service is off. */
+    fun flow() { if (root.findViewWithTag<View>("flow") != null) return; lateinit var v: Flow; v = Flow(this) { root.removeView(v) }; v.tag = "flow"; root.addView(v, FrameLayout.LayoutParams(-1, -1)) }
+    private val shaken = object : android.hardware.SensorEventListener { private var hits = 0; private var t = 0L
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+        override fun onSensorChanged(e: android.hardware.SensorEvent) { val (x, y, z) = e.values; val n = e.timestamp / 1_000_000; if (kotlin.math.sqrt(x * x + y * y + z * z) > 24) { if (n - t > 900) hits = 0; if (n - t > 90) { t = n; if (++hits == 3) { hits = -6; Pearl.tick(root, true); Act.run(this@Home, P.s("g_shake")) } } } } }
+    private fun shake(on: Boolean) { val m = getSystemService(android.hardware.SensorManager::class.java); m.unregisterListener(shaken); if (on && P.s("g_shake") != "a_none") m.getDefaultSensor(1)?.let { m.registerListener(shaken, it, 50_000) } }
+    override fun onPause() { super.onPause(); Tilt.stop(this); shake(false); window.decorView.removeCallbacks(desk) }
     /** Closing windows can bring this screen back over the desktop, so it asks again until the desktop is there. */
     private val desk = object : Runnable { override fun run() { if (!PcMode.on || P.data("ready") == null) return; PcMode.front(this@Home); window.decorView.postDelayed(this, 700) } }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); restyle() }
@@ -93,9 +100,9 @@ class Home : Activity() {
         pager.moved = { dots.at = it; wall.shift = it / maxOf(1, Board.pages.size - 1) }
         pager.go(keep.coerceAtMost(Board.pages.size - 1), false)
         if (P.b("dock_search")) body.addView(LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), 0, dp(18), 0); background = pearl(l.surface, 26); addView(iconView(R.drawable.ic_search, l.muted), dp(20), dp(20)); addView(label("Search apps, sums, the web", 15f, l.muted).apply { setPadding(dp(12), 0, 0, 0) }); contentDescription = "Search"; setOnClickListener { drawer(true) }; Tilt.watch(this) }, LinearLayout.LayoutParams(-1, dp(52)).apply { setMargins(dp(20), dp(4), dp(20), dp(8)) })
-        dockBox = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        dockBox = (if (P.b("dock_wave") && l.motion > 0) Swell(this) else LinearLayout(this)).apply { gravity = Gravity.CENTER }
         if (P.b("dock")) {
-            val m = dp(P.i("dock_margin")); when (P.s("dock_style")) { "pearl" -> { dockBox.background = pearl(l.surface, P.i("dock_radius")); Tilt.watch(dockBox) }; "line" -> dockBox.background = android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(Pearl.alpha(ink, .4f)))).apply { setLayerHeight(0, dp(1)); setLayerGravity(0, Gravity.TOP) } }
+            val m = dp(P.i("dock_margin")); when (P.s("dock_style")) { "pearl" -> { dockBox.background = pearl(if (l.water) Pearl.alpha(l.surface, .62f) else l.surface, P.i("dock_radius")); Tilt.watch(dockBox) }; "line" -> dockBox.background = android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(Pearl.alpha(ink, .4f)))).apply { setLayerHeight(0, dp(1)); setLayerGravity(0, Gravity.TOP) } }
             val taken = Board.dock.flatMap { it.ids }; val extra = if (P.b("dock_guess")) Apps.often(20).filter { it.id !in taken }.take(P.i("dock_slots") - Board.dock.size).map { Item.app(it.id).also { i -> i.o.put("guess", true) } } else emptyList()
             for (i in Board.dock + extra) view(i, dp(P.i("dock_icon")), P.b("dock_label"), if (P.s("dock_style") == "pearl") l.ink else ink)?.let { it.tag = i; if (i.o.has("guess")) it.alpha = .75f; dockBox.addView(it, LinearLayout.LayoutParams(0, -1, 1f)) }
             dockBox.setOnDragListener(::drop)
@@ -107,11 +114,17 @@ class Home : Activity() {
     private var insets = 0 to 0
     private fun view(i: Item, px: Int, cap: Boolean = P.b("label"), col: Int = ink): View? {
         if (i.type == "widget") { val id = i.o.getInt("wid"); val info = widgets.getAppWidgetInfo(id) ?: return null; return host.createView(applicationContext, id, info).apply { setPadding(dp(6), dp(6), dp(6), dp(6)); val hold = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() { override fun onLongPress(e: MotionEvent) { Act2.widget(this@Home, i) } }); setOnLongClickListener { Act2.widget(this@Home, i); true }; setOnTouchListener { _, e -> hold.onTouchEvent(e); false } } }
+        if (i.type == "note") return label(i.name, 14.5f).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(10), dp(18), dp(10)); background = android.graphics.drawable.InsetDrawable(pearl(if (Pearl.look.water) Pearl.alpha(Pearl.look.surface, .78f) else Pearl.look.surface, 26), dp(4)); ellipsize = android.text.TextUtils.TruncateAt.END; maxLines = i.h * 4; contentDescription = "Note: ${i.name}"
+            setOnClickListener { Pearl.tick(it); sticky(i) }; setOnLongClickListener { Pearl.tick(it, true); if (P.b("lock_board")) Act2.item(this@Home, i) else grab(it, i); true }; jelly(.04f); Tilt.watch(this) }
         return Cell(this, i, px, col, cap, P.i("label_lines")).apply {
             setOnClickListener { Pearl.tick(it); tap(i) }
             setOnLongClickListener { Pearl.tick(it, true); if (P.b("lock_board") || i.o.has("guess")) Act2.item(this@Home, i) else grab(it, i); true }
         }
     }
+    /** Writes a note, or changes one. Without words it goes. */
+    fun sticky(i: Item?) = sheet(if (i == null) "New note" else "Note") { d -> val t = field("What should it say?", i?.name ?: "", lines = 3)
+        button("Save") { d.dismiss(); val w = t.text.toString().trim(); if (w.isEmpty()) { if (i != null) Board.remove(i) } else if (i == null) Board.add(Item.of("note", w, emptyList()).apply { o.put("w", 2).put("h", 1) }, at) else { i.o.put("name", w); Board.save() }; build() }
+        if (i != null) button("Remove", false, R.drawable.ic_trash) { d.dismiss(); Board.remove(i); build() } }
     private fun tap(i: Item) { val a = i.ids.mapNotNull { Apps[it] }; when { i.type == "group" -> Open.group(this, a); i.type == "folder" && P.b("folder_first") -> a.firstOrNull()?.let { Open.app(this, it) }; i.type == "folder" -> openFolder(i); else -> a.firstOrNull()?.let { Open.app(this, it) } } }
 
     // --- moving things ---
@@ -133,10 +146,10 @@ class Home : Activity() {
                 if (v is Grid) {
                     val (x, y) = v.cell(e.x, e.y); val page = Board.pages[v.n]; val on = page.firstOrNull { it !== i && x in it.x until it.x + it.w && y in it.y until it.y + it.h }
                     if (i in page && on == null && x in i.x until i.x + i.w && y in i.y until i.y + i.h && hypot(e.x - from.first, e.y - from.second) < dp(24)) { Act2.item(this, i); return true }
-                    if (on != null && i.type != "widget" && on.type != "widget") { join(on, i); build(); return true }
+                    if (on != null && !i.big && !on.big) { join(on, i); build(); return true }
                     val nx = x.coerceAtMost(P.i("cols") - i.w); val ny = y.coerceAtMost(P.i("rows") - i.h)
                     if (Board.free(page, nx, ny, i.w, i.h, i)) { Board.pages.forEach { it.remove(i) }; Board.dock.remove(i); i.x = nx; i.y = ny; page.add(i); Board.save(); build() }
-                } else if (v === dockBox && i.type != "widget") {
+                } else if (v === dockBox && !i.big) {
                     val at = (e.x / maxOf(1, v.width) * maxOf(1, dockBox.childCount)).toInt(); val was = Board.dock.indexOf(i)
                     if (was >= 0 && was == at) { Act2.item(this, i); return true }
                     if (was < 0 && Board.dock.size >= P.i("dock_slots")) { note("The dock is full"); return true }
@@ -221,17 +234,20 @@ object Act2 {
     fun long(h: Home) { val a = P.s("g_long"); if (a != "a_menu") return Act.run(h, a); h.sheet("Home screen") { d ->
         row("Add a widget", icon = R.drawable.ic_window) { d.dismiss(); h.addWidget() }
         row("Make an app group", "Opens several apps together", R.drawable.ic_split) { d.dismiss(); pick(h, "Apps to open together", emptySet()) { ids -> if (ids.size > 1) { Board.add(Item.of("group", ids.mapNotNull { Apps[it]?.name }.take(2).joinToString(" + "), ids.toList())); h.build() } } }
+        row("Write a note", "It sticks to the home screen", R.drawable.ic_edit) { d.dismiss(); h.sticky(null) }
+        row("Undo the last change", icon = R.drawable.ic_undo) { d.dismiss(); Act.run(h, "a_undo") }
         row("Add a page", icon = R.drawable.ic_plus) { d.dismiss(); Board.pages.add(ArrayList()); Board.save(); h.build() }
         row("Change the look", icon = R.drawable.ic_image) { d.dismiss(); h.choose("Looks", Looks.all.map { it.name }, P.data("look")) { Looks.use(Looks.all[it]); h.restyle() } }
         row("Surprise me", "A random look", R.drawable.ic_star) { d.dismiss(); Act.run(h, "a_surprise") }
         row("Control", "Every option", R.drawable.ic_sliders) { d.dismiss(); Act.run(h, "a_helm") }
     } }
-    fun widget(h: Home, i: Item) = h.sheet("Widget") { d ->
+    fun widget(h: Home, i: Item): Unit { h.sheet(if (i.type == "note") "Note" else "Widget") { d ->
         fun size(w: Int, hh: Int) { val p = Board.pages.first { i in it }; if (Board.free(p, i.x, i.y, w, hh, i)) { i.o.put("w", w); i.o.put("h", hh); Board.save(); d.dismiss(); h.build() } else h.note("There is no room for that") }
         row("Wider") { size(i.w + 1, i.h) }; if (i.w > 1) row("Narrower") { size(i.w - 1, i.h) }; row("Taller") { size(i.w, i.h + 1) }; if (i.h > 1) row("Shorter") { size(i.w, i.h - 1) }
         row("Remove", icon = R.drawable.ic_trash, tint = Pearl.look.danger) { d.dismiss(); Board.remove(i); h.build() }
-    }
+    } }
     fun item(h: Home, i: Item) {
+        if (i.type == "note") return widget(h, i)
         if (i.type != "app") { h.sheet(i.name.ifEmpty { "Folder" }) { d ->
             row("Rename", icon = R.drawable.ic_edit) { d.dismiss(); h.ask("Name", "Name", i.name) { i.o.put("name", it); Board.save(); h.build() } }
             row("Open all together", icon = R.drawable.ic_split) { d.dismiss(); Open.group(h, i.ids.mapNotNull { Apps[it] }.take(4)) }

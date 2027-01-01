@@ -22,6 +22,7 @@ Things that lose users' trust and that Antivirus or the sandbox will stop: readi
 |---|---|
 | `crates/` | Engines, in Rust. One crate for each app, plus `bridge` (JNI), `forge` and `keel` (system services), `pc` (Windows program), `disk` (images) |
 | `android/` | Screens, in Kotlin, without outside libraries. `kit` holds what they share |
+| `android/kit/.../Water.kt` | The water look. Use `pearl()`, `drop()`, `bead()` and the blocks in `Ui.kt`, and a screen gets it by itself. Its motion is in `crates/water` |
 | `features/features.tsv` | Every option and action. A test fails if one has no code |
 | `features/android.tsv` | Android's own settings that Control shows |
 | `image/` | Turns Google's Android image into Atlarilic OS. `image/files/*.cil` are the security rules, `image/google/` adds microG |

@@ -66,7 +66,7 @@ class Main : Activity() {
     }
     private fun mode(v: Boolean) { if (v == video || on || busy) return; video = v; start(); controls() }
 
-    private fun round(res: Int, about: String, lit: Boolean = false, f: () -> Unit) = iconButton(res, about, f).apply { setColorFilter(if (lit) LIT else Color.WHITE) }
+    private fun round(res: Int, about: String, lit: Boolean = false, f: () -> Unit) = iconButton(res, about, f).apply { setColorFilter(if (lit) LIT else Color.WHITE); background = drop(0x40000000) }
     private fun controls() {
         top?.let(root::removeView); low?.let(root::removeView); val wide = resources.configuration.orientation == 2; val i = eye.info; val lamp = i?.get(Of.FLASH_INFO_AVAILABLE) == true
         val t = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(edge.left + dp(8), edge.top + dp(4), edge.right + dp(8), dp(4)) }; top = t
