@@ -1,0 +1,45 @@
+name: ARM64 disk for VM apps
+# Turns a published system into one disk that a virtual machine on a phone can start. Runs only when someone presses "Run workflow".
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "The version to make it from", default: "v1.5", required: true }
+      publish: { description: "Put it on the releases page", type: boolean, default: true }
+permissions:
+  contents: write
+jobs:
+  disk:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 75
+    env: { TAG: "${{ inputs.tag }}", GH_TOKEN: "${{ github.token }}", DEBIAN_FRONTEND: noninteractive }
+    steps:
+      - uses: actions/checkout@v4
+      - name: System tools
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update -q < /dev/null
+          sudo -E apt-get install -y -q --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils ipxe-qemu grub-common grub-efi-arm64-bin mtools gdisk dosfstools e2fsprogs erofs-utils android-sdk-libsparse-utils lz4 cpio attr xz-utils < /dev/null
+      - name: The published system
+        timeout-minutes: 15
+        run: |
+          gh release download "$TAG" -p '*-arm64.img.xz' -p SHA256SUMS; grep -- '-arm64.img.xz' SHA256SUMS | sha256sum -c
+          xz -T0 -dc *-arm64.img.xz > system.img; rm *-arm64.img.xz; df -h .
+      - name: Disk
+        timeout-minutes: 20
+        run: |
+          v=${TAG#v}; mkdir -p out; sudo image/vm/disk.sh system.img "out/Atlarilic-$v-ARM64-disk.qcow2"; sudo chown -R "$USER" out; rm system.img; sudo rm -r vm-work
+          python3 image/vm/pack.py "out/Atlarilic-$v-ARM64-disk.qcow2" image/vm/icon.png "$v" "out/Atlarilic-$v-Vectras.cvbi"; (cd out; sha256sum -- * > SHA256SUMS; ls -la)
+      - name: Does it start?
+        timeout-minutes: 25
+        run: |
+          mkdir try; cd try; qemu-img create -q -f qcow2 -b "$(ls "$PWD"/../out/*.qcow2)" -F qcow2 live.qcow2
+          cp /usr/share/AAVMF/AAVMF_VARS.fd vars.fd; (../image/vm/start.sh live.qcow2 /usr/share/AAVMF/AAVMF_CODE.fd > qemu.log 2>&1 &); sleep 3; cat qemu.log
+          python3 ../image/vm/look.py 20 "$PWD/screen.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screen, path: try/screen.png }
+      - name: Publish
+        if: inputs.publish
+        run: |
+          for try in 1 2 3; do gh release create "vm-$TAG" out/* --target "$GITHUB_SHA" --title "Atlarilic OS ${TAG#v} for VM apps (ARM64, experiment)" --latest=false --notes-file .github/vm-notes.md && exit 0
+            sleep $((try * 30)); [ "$(gh release view "vm-$TAG" --json isDraft --jq .isDraft)" != true ] || gh release delete "vm-$TAG" --yes; done; exit 1

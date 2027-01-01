@@ -18,7 +18,7 @@ Tap *Replace quick settings and more* in Try Atlarilic, then *Switch on everythi
 For the panel Android wants an accessibility service. Ours cannot read your screen: that right is left out of the app, and Android shows it on the page where you switch it on. While the phone is locked, the lock screen and its quick settings stay Android's. Camera and Files are offered where Android lets you choose.
 
 ### More works on your own Android
-Tap *Brightness, gestures and more* in Try Atlarilic, or *Make everything work here* in Control, and switch on what you like:
+The same page is in Control, as *Make everything work here*:
 - **Brightness**, screen time, text size, turning, ringtones and all volumes
 - **Home screen**: one button asks Android, and Atlarilic is there when you press home. Another button takes you back to your old one
 - **Warm light, extra dim, stay awake, screenshots, lock** and the water panel over every app

@@ -1,0 +1,1 @@
+-M virt,acpi=off,gic-version=3 -cpu cortex-a76 -smp 4 -device virtio-gpu-pci,xres=540,yres=1200 -device qemu-xhci -device usb-tablet -device usb-kbd
