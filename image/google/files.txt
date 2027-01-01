@@ -1,7 +1,7 @@
 68bf9f5a33dfcb34033495c587e6236bef4e37aa6612919f5b1e843b90669fb9 https://maven-central.storage-download.googleapis.com/maven2/org/antlr/antlr-runtime/3.5.3/antlr-runtime-3.5.3.jar
 8a8f81cf9b359e3f6dfa691a1e776985c061ef2f223c9b2c80753e1b458e8064 https://maven-central.storage-download.googleapis.com/maven2/com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar
 452b2d9787b7d366fa8cf5ed9a1c40404542d05effa7a598da03bbbbb76d9f31 https://maven-central.storage-download.googleapis.com/maven2/com/google/guava/guava/33.2.1-jre/guava-33.2.1-jre.jar
-156be736199c990321d9ff77090b199629cfc9865e2d6c13f7cd291bb1641817 https://maven-central.storage-download.googleapis.com/maven2/com/beust/jcommander/1.64/jcommander-1.64.jar
+fa7552d2831a2b20778d86851d093edca68fbc0a77f792b6223110e4fae67a70 https://maven-central.storage-download.googleapis.com/maven2/org/jcommander/jcommander/1.85/jcommander-1.85.jar
 b54c34f7a1b769b1e637f8a26909c68f399c273f3e5cde3e308e91107c135305 https://dl.google.com/android/maven2/com/android/tools/smali/smali/3.0.10/smali-3.0.10.jar
 7d6578dfe5c44f1984b64268e91834432b0942d49e08186a501039dd92b58213 https://dl.google.com/android/maven2/com/android/tools/smali/smali-baksmali/3.0.10/smali-baksmali-3.0.10.jar
 688dee6a46962a4dd1774b64be926534b0b6504bfd5d5c9f89c0f5af284f50c1 https://dl.google.com/android/maven2/com/android/tools/smali/smali-dexlib2/3.0.10/smali-dexlib2-3.0.10.jar
