@@ -23,15 +23,16 @@ import kotlin.concurrent.thread
 /** The switches of the phone, for the water panel and for gestures. */
 object Quick {
     class T(val key: String, val icon: Int, val on: (Context) -> Boolean?)
-    private fun sys(c: Context, k: String, d: Int = 0) = Settings.System.getInt(c.contentResolver, k, d)
-    private fun sec(c: Context, k: String) = Settings.Secure.getInt(c.contentResolver, k, 0) == 1
-    private fun glo(c: Context, k: String) = Settings.Global.getInt(c.contentResolver, k, 0)
+    // Newer Androids stop an app that reads some of these without being part of the system. Then the value is the usual one.
+    private fun sys(c: Context, k: String, d: Int = 0) = runCatching { Settings.System.getInt(c.contentResolver, k, d) }.getOrDefault(d)
+    private fun sec(c: Context, k: String) = runCatching { Settings.Secure.getInt(c.contentResolver, k, 0) }.getOrDefault(0) == 1
+    private fun glo(c: Context, k: String, other: () -> Int = { 0 }) = runCatching { Settings.Global.getInt(c.contentResolver, k, 0) }.getOrElse { runCatching(other).getOrDefault(0) }
     private const val WARM = "night_display_activated"; private const val DIM = "reduce_bright_colors_activated"; private const val GREY = "accessibility_display_daltonizer_enabled"
     /** In the order the panel shows them. A tile without a state only does something. */
     val all = listOf(
         T("a_wifi", R.drawable.ic_wifi) { c -> c.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled },
-        T("a_data", R.drawable.ic_network) { glo(it, "mobile_data") == 1 }, T("a_bt", R.drawable.ic_bluetooth) { glo(it, "bluetooth_on") == 1 }, T("a_plane", R.drawable.ic_plane) { glo(it, "airplane_mode_on") == 1 },
-        T("a_flash", R.drawable.ic_flash) { torch }, T("a_dnd", R.drawable.ic_block) { glo(it, "zen_mode") != 0 }, T("a_silent", R.drawable.ic_mute) { it.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL }, T("a_turn", R.drawable.ic_repeat) { sys(it, "accelerometer_rotation") == 1 },
+        T("a_data", R.drawable.ic_network) { c -> glo(c, "mobile_data") { if (c.getSystemService(android.telephony.TelephonyManager::class.java).isDataEnabled) 1 else 0 } == 1 }, T("a_bt", R.drawable.ic_bluetooth) { glo(it, "bluetooth_on") == 1 }, T("a_plane", R.drawable.ic_plane) { glo(it, "airplane_mode_on") == 1 },
+        T("a_flash", R.drawable.ic_flash) { torch }, T("a_dnd", R.drawable.ic_block) { c -> glo(c, "zen_mode") { if (c.getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter > 1) 1 else 0 } != 0 }, T("a_silent", R.drawable.ic_mute) { it.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL }, T("a_turn", R.drawable.ic_repeat) { sys(it, "accelerometer_rotation") == 1 },
         T("a_dark", R.drawable.ic_moon) { Pearl.look.dark }, T("a_warm", R.drawable.ic_sun) { sec(it, WARM) || Allow.has("warm") }, T("a_dim", R.drawable.ic_dim) { sec(it, DIM) || Allow.has("dim") }, T("a_grey", R.drawable.ic_mask) { sec(it, GREY) },
         T("a_saver", R.drawable.ic_battery) { it.getSystemService(PowerManager::class.java).isPowerSaveMode }, T("a_keep", R.drawable.ic_eye) { Hands.now?.awake == true }, T("a_sleep", R.drawable.ic_speaker) { Rest.on }, T("a_timer", R.drawable.ic_clock) { Count.on },
         T("a_level", R.drawable.ic_level) { null }, T("a_glass", R.drawable.ic_drop) { null }, T("a_screenshot", R.drawable.ic_image) { null }, T("a_lock", R.drawable.ic_lock) { null }, T("a_power", R.drawable.ic_power) { null }, T("a_helm", R.drawable.ic_sliders) { null })

@@ -35,16 +35,19 @@ def opened(i, text=None):
 for i in ids: step("opens " + i, lambda: opened(i))
 # The water look: the panel with its switches, a slider page, and the small tools.
 # uiautomator cuts off accessibility services, so the panel is opened from Control here.
-def panel(): sh(f"am start -n {A}shore/.Helm"); time.sleep(1); tap("Water panel"); wait("Brightness", 10)
+def panel():
+    sh(f"am start -f 0x14008000 -n {A}shore/.Helm"); time.sleep(2); tap("Water panel")
+    try: wait("Brightness", 10)
+    except RuntimeError as e: raise RuntimeError(str(e)[:200] + "\n" + sh("logcat -d -b crash")[:2500])
 def water():
     sh("logcat -b crash -c")
     panel(); shot("water panel"); tap("Dark", scroll=False); sh("input swipe 120 700 120 520 250"); time.sleep(.3); shot("water moves"); time.sleep(2); sh("input keyevent BACK"); time.sleep(1); shot("home dark")
     panel(); tap("Dark", scroll=False); tap("Timer", scroll=False); wait("Minutes", 10); shot("timer"); tap("Start"); time.sleep(2); shot("timer runs"); tap("Stop"); sh("input keyevent HOME"); time.sleep(1); panel(); tap("Level", scroll=False); time.sleep(2); shot("level")
-    sh(f"am start -n {A}shore/.Helm"); tap("Looks and home screen"); tap("Water"); time.sleep(1); shot("water options"); crash = sh("logcat -d -b crash"); check("com.expstudio" not in crash, crash[:1500])
+    sh(f"am start -f 0x14008000 -n {A}shore/.Helm"); time.sleep(2); tap("Looks and home screen"); tap("Water"); time.sleep(1); shot("water options"); crash = sh("logcat -d -b crash"); check("com.expstudio" not in crash, crash[:1500])
 step("the water look", water)
 # What needs our system elsewhere works here too, after one yes each.
 def here():
-    sh("logcat -b crash -c"); sh(f"appops set {A}shore WRITE_SETTINGS allow; settings put system screen_brightness_mode 1; settings put system screen_brightness 200"); sh(f"am start -n {A}shore/.Helm --es page allow"); wait("Brightness and screen", 10); shot("allowed"); panel(); b = find("Brightness"); sh(f"input swipe {b[1]} {b[2]} {b[1]} {b[2] + 170} 400"); time.sleep(1); now = sh("settings get system screen_brightness"); check(now.strip() not in ("200", "null"), "the brightness stayed at " + now); print("     brightness", now, sh("settings get system screen_brightness_mode"))
+    sh("logcat -b crash -c"); sh(f"appops set {A}shore WRITE_SETTINGS allow; settings put system screen_brightness_mode 1; settings put system screen_brightness 200"); sh(f"am start -f 0x14008000 -n {A}shore/.Helm --es page allow"); wait("Brightness and screen", 10); shot("allowed"); panel(); b = find("Brightness"); sh(f"input swipe {b[1]} {b[2]} {b[1]} {b[2] + 170} 400"); time.sleep(1); now = sh("settings get system screen_brightness"); check(now.strip() not in ("200", "null"), "the brightness stayed at " + now); print("     brightness", now, sh("settings get system screen_brightness_mode"))
     tap("Turning", scroll=False); time.sleep(1); sh("input keyevent BACK")
     sh(f"settings put secure enabled_accessibility_services {A}shore/{A}shore.Hands; settings put secure accessibility_enabled 1"); time.sleep(4); shot("side handle"); check("Atlarilic" in sh("dumpsys accessibility") or "Hands" in sh("dumpsys accessibility"), "gestures did not start")
     check("com.expstudio" not in sh("logcat -d -b crash"), sh("logcat -d -b crash")[:1500])
