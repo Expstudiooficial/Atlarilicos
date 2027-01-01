@@ -46,7 +46,9 @@ def need(c, t):
     ok(t)
 
 alive = sh("pidof system_server")
-wait("Get started", 120); shot("hello"); tap("Get started")
+wait("Get started", 120); shot("hello"); time.sleep(6)
+for k in range(4):  # Right after the start, while every app wakes up, a touch can get lost.
+    if find("Get started", True): tap("Get started", True); time.sleep(2)
 wait("Go online"); need(find("You are online"), "first start sees the internet"); shot("internet"); tap("Next", True)
 wait("Choose a look"); shot("look"); tap("Next", True)
 wait("Easy to read"); tap("Large text", True); time.sleep(4); need(sh("settings get system font_scale").startswith("1.15"), "text size changes"); need(find("Easy to read"), "first start stays where it was after a change"); shot("read"); tap("Normal text", True); time.sleep(3); tap("Next", True)
