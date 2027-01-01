@@ -21,15 +21,32 @@ def ring(size, turn, grow):
 if len(sys.argv) > 2:  # art.py OUT_DIR icon: the Windows program's icon only
     big = ring(1024, 0.05, 1.33); mask = Image.new("L", (1024, 1024), 0); r = 1024 * .36 * 1.33; ImageDraw.Draw(mask).ellipse((512 - r, 512 - r, 512 + r, 512 + r), fill=255); big = big.convert("RGBA"); big.putalpha(mask)
     big.resize((256, 256), Image.Resampling.LANCZOS).save(f"{out}/app.ico", sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)]); sys.exit()
+def bowl(size, turn, grow, full):
+    """A bowl of water whose waves come back to where they started after one turn."""
+    k = 2; n = size * k; c = n / 2; r = n * .30 * grow; im = Image.new("RGB", (n, n), "white"); sh = Image.new("RGB", (n, n), "white")
+    ImageDraw.Draw(sh).ellipse((c - r, c - r + n * .035, c + r, c + r + n * .035), fill=(206, 222, 238)); im.paste(sh.filter(ImageFilter.GaussianBlur(n * .035))); w = n * .016
+    d = ImageDraw.Draw(im)
+    for i in range(180): a = i * 2; d.pieslice((c - r, c - r, c + r, c + r), a, a + 3, fill=pearl(i / 180 + turn, .88, .55))
+    pane = Image.new("RGB", (n, n), (246, 251, 255)); top = c + r - 2 * r * full; T = math.tau * turn; calm = n * .011 * grow
+    def line(x, back): u = (x - c) / max(r, 1); return top + calm * ((math.sin(u * 3.1 - T + 1.2) * 1.1 + math.sin(u * 5.3 - 2 * T) * .5 - 1.1) if back else (math.sin(u * 3.4 + T) + math.sin(u * 6.1 + 2 * T + .6) * .55))
+    xs = range(0, n + 1, 6); ImageDraw.Draw(pane).polygon([(x, line(x, True)) for x in xs] + [(n, n), (0, n)], fill=(173, 220, 247))
+    deep = Image.new("RGB", (1, 64)); [deep.putpixel((0, i), tuple(int(p + (q - p) * i / 63) for p, q in zip((66, 172, 236), (13, 100, 172)))) for i in range(64)]
+    m = Image.new("L", (n, n), 0); ImageDraw.Draw(m).polygon([(x, line(x, False)) for x in xs] + [(n, n), (0, n)], fill=255); high = top - 3 * calm; tall = max(1, int(c + r - high)); body = Image.new("RGB", (n, n), (13, 100, 172)); body.paste(deep.resize((n, tall), Image.Resampling.BICUBIC), (0, int(high))); pane.paste(body, (0, 0), m)
+    ImageDraw.Draw(pane).line([(x, line(x, False)) for x in xs], fill=(214, 240, 255), width=max(1, int(n * .004)))
+    light = Image.new("L", (n, n), 0); q = ImageDraw.Draw(light); q.ellipse((c - r * .66, c - r * .78, c - r * .06, c - r * .42), fill=170); q.ellipse((c - r * .1, c + r * .56, c + r * .62, c + r * .86), fill=70); pane.paste((255, 255, 255), (0, 0), light.filter(ImageFilter.GaussianBlur(n * .02)))
+    hole = Image.new("L", (n, n), 0); ImageDraw.Draw(hole).ellipse((c - r + w, c - r + w, c + r - w, c + r - w), fill=255); im.paste(pane, (0, 0), hole)
+    return im.resize((size, size), Image.Resampling.LANCZOS)
+
 S = 480
 with zipfile.ZipFile(f"{out}/bootanimation.zip", "w", zipfile.ZIP_STORED) as z:
-    # "c" lets the part play out fully, so the ring never jumps when the system is ready.
+    # "c" lets the part play out fully, so the water never jumps when the system is ready.
     # Android stretches the picture over the whole screen, so it has a phone's shape.
     T = S * 13 // 6
     z.writestr("desc.txt", f"{S} {T} 30\nc 1 0 part0 #FFFFFF\nc 0 0 part1 #FFFFFF\n")
-    def add(part, i, im): b = io.BytesIO(); tall = Image.new("RGB", (S, T), "white"); tall.paste(im, (0, (T - S) // 2)); tall.quantize(200, dither=Image.Dither.NONE).save(b, "PNG", optimize=True); z.writestr(f"{part}/{i:03}.png", b.getvalue())
-    for i in range(16): t = i / 15; add("part0", i, ring(S, 0, .12 + .88 * (1 - (1 - t) ** 3)))
-    for i in range(60): add("part1", i, ring(S, i / 60, 1))
+    def add(part, i, im): b = io.BytesIO(); tall = Image.new("RGB", (S, T), "white"); tall.paste(im, (0, (T - S) // 2)); tall.quantize(255, dither=Image.Dither.NONE).save(b, "PNG", optimize=True); z.writestr(f"{part}/{i:03}.png", b.getvalue())
+    # First the bowl comes up and fills, then it rolls for as long as the start takes.
+    for i in range(36): t = i / 36; add("part0", i, bowl(S, i * 60 / 36 / 60, 1 - .9 * (1 - min(1, t * 2.2)) ** 3, .04 + .5 * (t * t * (3 - 2 * t))))
+    for i in range(60): add("part1", i, bowl(S, i / 60, 1, .54))
 
 W, H = 1440, 3120
 im = Image.new("RGB", (W // 8, H // 8), (244, 246, 249)); d = ImageDraw.Draw(im)

@@ -94,7 +94,7 @@ unsafe extern "system" fn handle(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRE
         WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
         WM_PAINT => {
             let mut ps: PAINTSTRUCT = std::mem::zeroed(); let dc = BeginPaint(h, &mut ps); let mut r: RECT = std::mem::zeroed(); GetClientRect(h, &mut r); let on = HOST.get().is_some_and(|x| x.desk.on());
-            let c = if HOVER.load(Relaxed) { 0x008b810d } else { 0x00786f0b }; let b = CreateSolidBrush(c); FillRect(dc, &r, b); DeleteObject(b as _);
+            let c = if HOVER.load(Relaxed) { 0x00a8620a } else { 0x00bd740f }; let b = CreateSolidBrush(c); FillRect(dc, &r, b); DeleteObject(b as _);
             let k = GetDpiForSystem() as f32 / 96.0; let f = CreateFontW(-(14.0 * k) as i32, 0, 0, 0, FW_SEMIBOLD as i32, 0, 0, 0, DEFAULT_CHARSET as _, OUT_DEFAULT_PRECIS as _, CLIP_DEFAULT_PRECIS as _, CLEARTYPE_QUALITY as _, 0, w!("Segoe UI")); let old = SelectObject(dc, f as _);
             let mut t = wide(if on { "Back to phone   F11" } else { "Computer mode   F11" }); SetTextColor(dc, 0x00ffffff); SetBkMode(dc, TRANSPARENT as _); DrawTextW(dc, t.as_mut_ptr(), -1, &mut r, DT_CENTER | DT_VCENTER | DT_SINGLELINE); SelectObject(dc, old); DeleteObject(f as _); EndPaint(h, &ps); 0
         }

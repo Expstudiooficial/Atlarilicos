@@ -1,10 +1,10 @@
 //! The program's one window. Shapes are drawn here with smooth edges; Windows draws the text.
-use crate::{engine::{Home, Ui, VERSION}, host};
+use crate::{draw::Canvas, engine::{Home, Ui, VERSION}, host};
 use std::{cell::RefCell, ptr::{null, null_mut}, sync::{Arc, Mutex}, time::{Duration, Instant}};
 use windows_sys::{core::w, Win32::{Foundation::*, Graphics::Gdi::*, System::LibraryLoader::GetModuleHandleW, UI::{HiDpi::*, Input::KeyboardAndMouse::*, Shell::ShellExecuteW, WindowsAndMessaging::*}}};
 
 const W: f32 = 460.0; const H: f32 = 560.0;
-const INK: u32 = 0x182634; const SOFT: u32 = 0x5a6878; const SEA: u32 = 0x0b6f78;
+const INK: u32 = 0x12263a; const SOFT: u32 = 0x566879; const SEA: u32 = 0x0f74bd;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Go { Install, Licence, Stop, TurnOn, Anyway, Start, Quit }
@@ -18,24 +18,6 @@ struct App { page: Arc<Mutex<Page>>, ui: Ui, hover: Option<usize>, focus: usize,
 thread_local! { static APP: RefCell<Option<App>> = const { RefCell::new(None) }; }
 
 fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
-fn mix(a: u32, b: u32, t: f32) -> u32 { let t = t.clamp(0.0, 1.0); [16, 8, 0].iter().fold(0, |o, s| { let (x, y) = ((a >> s & 255) as f32, (b >> s & 255) as f32); o | ((x + (y - x) * t) as u32) << s }) }
-/// The colours of mother-of-pearl, going round.
-fn pearl(t: f32) -> u32 { const C: [u32; 6] = [0xf3c9d6, 0xf6dfc0, 0xd6eac9, 0xb9e4e0, 0xc3d3f3, 0xdcc9ef]; let x = t.rem_euclid(1.0) * 6.0; mix(C[x as usize % 6], C[(x as usize + 1) % 6], x.fract()) }
-
-struct Canvas<'a> { px: &'a mut [u32], w: i32, h: i32, s: f32 }
-impl Canvas<'_> {
-    /// A rounded box, with `line` as the width of a pearl edge (0 for none).
-    fn boxed(&mut self, (x, y, w, h): (f32, f32, f32, f32), r: f32, fill: u32, line: f32, turn: f32) {
-        let s = self.s; let (cx, cy, hw, hh, r, line) = ((x + w / 2.0) * s, (y + h / 2.0) * s, w * s / 2.0, h * s / 2.0, r * s, line * s);
-        for py in ((cy - hh) as i32 - 1).max(0)..((cy + hh) as i32 + 2).min(self.h) { for px in ((cx - hw) as i32 - 1).max(0)..((cx + hw) as i32 + 2).min(self.w) {
-            let (dx, dy) = (px as f32 + 0.5 - cx, py as f32 + 0.5 - cy); let (qx, qy) = (dx.abs() - hw + r, dy.abs() - hh + r);
-            let d = qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - r; let a = (0.5 - d).clamp(0.0, 1.0); if a == 0.0 { continue; }
-            let c = if line > 0.0 { mix(fill, pearl(dy.atan2(dx) / std::f32::consts::TAU + turn), (d + line + 0.5).clamp(0.0, 1.0)) } else { fill };
-            let i = (py * self.w + px) as usize; self.px[i] = mix(self.px[i], c, a);
-        } }
-    }
-    fn wave(&mut self, cx: f32, y: f32, half: f32, c: u32, turn: f32) { let n = (half * 2.0) as i32; for i in 0..=n { let x = i as f32 - half; self.boxed((cx + x - 2.6, y + (x / 11.0 + turn).sin() * 3.2 - 2.6, 5.2, 5.2), 2.6, c, 0.0, 0.0); } }
-}
 fn spots(n: usize) -> Vec<(f32, f32, f32, f32)> { (0..n).map(|i| (40.0, H - 44.0 - 60.0 * (n - i) as f32, W - 80.0, 50.0)).collect() }
 
 unsafe fn text(dc: HDC, f: HFONT, c: u32, t: &str, r: (f32, f32, f32, f32), s: f32, flags: u32) {
@@ -50,15 +32,11 @@ unsafe fn paint(h: HWND, a: &App) { unsafe {
     let page = a.page.lock().unwrap().clone(); let v = a.ui.view.lock().unwrap().clone(); let t = a.born.elapsed().as_secs_f32();
     {
         let mut c = Canvas { px: std::slice::from_raw_parts_mut(bits as *mut u32, (w * hh) as usize), w, h: hh, s };
-        for y in 0..hh { for x in 0..w { let (u, q) = (x as f32 / w as f32, y as f32 / hh as f32); let g = |cx: f32, cy: f32| (1.0 - ((u - cx) * 1.1).hypot(q - cy) * 1.5).max(0.0) * 0.30; c.px[(y * w + x) as usize] = mix(mix(mix(0xf6f8fa, 0xb9e4e0, g(0.0, 0.05)), 0xf3c9d6, g(1.0, 0.45)), 0xf6dfc0, g(0.35, 1.0)); } }
-        let turn = t * 0.12; c.boxed((W / 2.0 - 56.0, 47.0, 112.0, 112.0), 56.0, 0xe6eaef, 0.0, 0.0); c.boxed((W / 2.0 - 56.0, 44.0, 112.0, 112.0), 56.0, 0xffffff, 6.0, turn);
-        for (i, (half, col)) in [(26.0, INK), (32.0, SEA), (20.0, INK)].into_iter().enumerate() { c.wave(W / 2.0, 86.0 + i as f32 * 14.0, half, col, t * 2.0 + i as f32 * 0.5); }
-        if matches!(page, Page::Work | Page::Starting) {
-            c.boxed((40.0, 330.0, W - 80.0, 14.0), 7.0, 0xe3e8ee, 0.0, 0.0);
-            if matches!(page, Page::Work) && v.part > 0.0 { c.boxed((40.0, 330.0, ((W - 80.0) * v.part.min(1.0)).max(14.0), 14.0), 7.0, SEA, 0.0, 0.0); } else { let x = (t * 1.6).sin() * 0.5 + 0.5; c.boxed((40.0 + x * (W - 80.0 - 90.0), 330.0, 90.0, 14.0), 7.0, SEA, 0.0, 0.0); }
-        }
-        let b = page.buttons(); for (i, r) in spots(b.len()).into_iter().enumerate() { if b[i].0.is_empty() { continue; } let on = a.hover == Some(i); let main = i == 0;
-            c.boxed((r.0, r.1 + 2.0, r.2, r.3), 25.0, 0xdfe5eb, 0.0, 0.0); c.boxed(r, 25.0, match (main, on) { (true, false) => SEA, (true, true) => 0x0d818b, (false, false) => 0xffffff, _ => 0xf0f6f7 }, if a.focus == i { 3.0 } else { 1.6 }, turn); }
+        c.sky(); let busy = matches!(page, Page::Work | Page::Starting); let known = matches!(page, Page::Work) && v.part > 0.0;
+        // The big drop fills up with the download. Without a number it just rolls.
+        c.bowl((W / 2.0, 100.0), 58.0, if known { v.part.clamp(0.0, 1.0) } else { 0.46 + 0.05 * (t * 0.9).sin() }, t, if busy { 1.0 } else { 0.55 });
+        if busy { let (x, n) = (40.0, W - 80.0); c.river((x, 326.0, n, 22.0), if known { (0.0, v.part.clamp(0.06, 1.0)) } else { let m = (t * 1.6).sin() * 0.5 + 0.5; (m * 0.76, m * 0.76 + 0.24) }, t); }
+        let b = page.buttons(); for (i, r) in spots(b.len()).into_iter().enumerate() { if b[i].0.is_empty() { continue; } c.drop(r, if i == 0 { SEA } else { 0xfafdff }, a.hover == Some(i), a.focus == i, t * 0.12); }
     }
     let mid = DT_CENTER | DT_WORDBREAK; let one = DT_CENTER | DT_SINGLELINE | DT_VCENTER;
     text(mem, a.fonts[0], INK, "Atlarilic OS", (0.0, 172.0, W, 44.0), s, one);
@@ -68,8 +46,8 @@ unsafe fn paint(h: HWND, a: &App) { unsafe {
         Page::Starting => ("Starting your phone".into(), String::new()), Page::Restart => ("Restart Windows".into(), "The feature is on. Restart Windows, then open Atlarilic OS again.".into()), Page::Failed(e) => ("That did not work".into(), e.clone()) };
     let l = if matches!(page, Page::Work | Page::Starting) { 288.0 } else { 224.0 }; text(mem, a.fonts[1], INK, &head, (30.0, l, W - 60.0, 32.0), s, one);
     text(mem, a.fonts[2], SOFT, &body, (40.0, l + 40.0, W - 80.0, 170.0), s, mid);
-    if matches!(page, Page::Work) { text(mem, a.fonts[2], SOFT, &v.detail, (30.0, 354.0, W - 60.0, 26.0), s, one); }
-    if matches!(page, Page::Starting) { text(mem, a.fonts[2], SOFT, "The first start takes a few minutes. This window closes by itself.", (40.0, 354.0, W - 80.0, 60.0), s, mid); }
+    if matches!(page, Page::Work) { text(mem, a.fonts[2], SOFT, &v.detail, (30.0, 358.0, W - 60.0, 26.0), s, one); }
+    if matches!(page, Page::Starting) { text(mem, a.fonts[2], SOFT, "The first start takes a few minutes. This window closes by itself.", (40.0, 358.0, W - 80.0, 60.0), s, mid); }
     let b = page.buttons(); for (i, r) in spots(b.len()).into_iter().enumerate() { text(mem, a.fonts[3], if i == 0 { 0xffffff } else { INK }, b[i].0, r, s, one); }
     text(mem, a.fonts[2], 0x8894a0, &format!("Version {VERSION} by Exp_Studio"), (0.0, H - 36.0, W, 24.0), s, one);
     BitBlt(dc, 0, 0, w, hh, mem, 0, 0, SRCCOPY); SelectObject(mem, old); DeleteObject(bmp as _); DeleteDC(mem); EndPaint(h, &ps);

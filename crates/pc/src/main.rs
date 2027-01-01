@@ -3,6 +3,8 @@
 #[cfg(windows)]
 mod button;
 mod desk;
+#[cfg(windows)]
+mod draw;
 mod engine;
 mod host;
 #[cfg(windows)]
