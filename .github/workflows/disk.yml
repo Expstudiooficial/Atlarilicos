@@ -3,7 +3,7 @@ name: ARM64 disk for VM apps
 on:
   workflow_dispatch:
     inputs:
-      tag: { description: "The version to make it from", default: "v1.5", required: true }
+      tag: { description: "The version to make it from", default: "v1.5.1", required: true }
       publish: { description: "Put it on the releases page", type: boolean, default: true }
 permissions:
   contents: write
@@ -13,6 +13,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # GitHub refuses a release from a commit whose workflows are not those on main. Better to hear it now than after the build.
+      - run: git fetch -q --depth 1 origin main && git diff --exit-code --stat FETCH_HEAD HEAD -- .github/workflows
       - run: |
           image/vm/overlay.sh vm.apk; rustup target add aarch64-unknown-linux-musl
           rustc --edition 2024 -O -C panic=abort -C strip=symbols -C linker=rust-lld --target aarch64-unknown-linux-musl image/vm/first.rs -o vm-first

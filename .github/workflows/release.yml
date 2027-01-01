@@ -13,6 +13,8 @@ jobs:
     env: { TAG: "${{ inputs.tag }}", GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
+      # GitHub refuses a release from a commit whose workflows are not those on main. Better to hear it now than after the build.
+      - run: git fetch -q --depth 1 origin main && git diff --exit-code --stat FETCH_HEAD HEAD -- .github/workflows
       - name: System tools
         timeout-minutes: 10
         env: { DEBIAN_FRONTEND: noninteractive }

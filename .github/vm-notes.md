@@ -1,11 +1,11 @@
 **The whole Atlarilic OS inside an app on your phone.** Your phone stays as it is. This is an experiment, and it is slow: there is no graphics chip and no help from the processor in there. For a quick look take *Try Atlarilic*, for the full speed of the whole system take `AtlarilicOS.exe` on a Windows PC.
 
 ### With Vectras VM
-1. Download `Atlarilic-1.5-Vectras.cvbi` (about 1.3 GB). Have 10 GB free and close your other apps.
+1. Download `Atlarilic-1.5.1-Vectras.cvbi` (about 1.3 GB). Have 10 GB free and close your other apps.
 2. In Vectras VM choose import, or tap the file and open it with Vectras VM. Every setting is filled in.
 3. Save it and press start. Your finger is the finger in there. Then **leave it alone**: the first start takes a long time, and the screen stays black for the first minutes. Later starts take about half as long.
 
-Is the import not there? Make a new one by hand: architecture **ARM64**, take `Atlarilic-1.5-ARM64-disk.qcow2` as the hard disk, memory **2560 MB**, network card *virtio-net*, sound *none*, mouse and keyboard *PS/2*, and put this into the QEMU parameters:
+Is the import not there? Make a new one by hand: architecture **ARM64**, take `Atlarilic-1.5.1-ARM64-disk.qcow2` as the hard disk, memory **2560 MB**, network card *virtio-net*, sound *none*, mouse and keyboard *PS/2*, and put this into the QEMU parameters:
 
 ```
 -M virt,acpi=off,gic-version=3 -cpu max,pauth=off,sve=off,sme=off -smp 4 -device virtio-gpu-pci,xres=540,yres=1200 -device qemu-xhci -device usb-tablet -device usb-kbd

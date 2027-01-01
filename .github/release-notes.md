@@ -1,12 +1,14 @@
 **On a Windows PC:** download `AtlarilicOS.exe` and open it. It gets the rest by itself. If you have an older version, it offers the update by itself; or close the phone and open the new program. Your apps and files stay.
 
-**On a phone:** `atlarilic-1.5.0-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
+**On a phone:** `atlarilic-1.5.1-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
 
-**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.5.0.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
+**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.5.1.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
 
 **Only the apps:** the `.apk` files install on any Android 8 or newer phone. If one does not go over the older version, remove that first.
 
 ### New in 1.5: everything is water
+The water panel can also take the place of Android's quick settings: Control, *Water panel*, pull down from the right half or the whole width. Messages from your apps show in it, one to open, one or all to clear. The water wallpaper can be on the lock screen too.
+
 Every button is a round drop. Switches are drops that stretch and let go, sliders are little rivers, progress is a bowl that fills. Touch something and rings run out from your finger; lean the phone and the water leans too. The motion is real water maths, drawn on the graphics chip, and it stops when nothing moves, so it is easy on the battery. Bored? Shake the phone. Really shake it. Prefer the old look? Control, *Looks and home screen*, *Ready-made looks*, *Pearl*.
 
 The start-up picture, the window on a Windows PC and Maker, the 3D printing app, are made of water now too.
