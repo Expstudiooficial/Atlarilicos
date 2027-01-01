@@ -1,1 +1,1 @@
--M virt,acpi=off,gic-version=3 -cpu max,pauth=off,sve=off,sme=off -smp 4 -device virtio-gpu-pci,xres=540,yres=1200 -device qemu-xhci -device usb-tablet -device usb-kbd
+-M virt,acpi=off,gic-version=3 -cpu max,pauth=off,sve=off,sme=off -smp 4 -device virtio-gpu-pci,xres=640,yres=1280 -device qemu-xhci -device usb-tablet -device usb-kbd

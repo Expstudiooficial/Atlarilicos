@@ -8,10 +8,10 @@
 Is the import not there? Make a new one by hand: architecture **ARM64**, take `Atlarilic-1.5.1-ARM64-disk.qcow2` as the hard disk, memory **2560 MB**, network card *virtio-net*, sound *none*, mouse and keyboard *PS/2*, and put this into the QEMU parameters:
 
 ```
--M virt,acpi=off,gic-version=3 -cpu max,pauth=off,sve=off,sme=off -smp 4 -device virtio-gpu-pci,xres=540,yres=1200 -device qemu-xhci -device usb-tablet -device usb-kbd
+-M virt,acpi=off,gic-version=3 -cpu max,pauth=off,sve=off,sme=off -smp 4 -device virtio-gpu-pci,xres=640,yres=1280 -device qemu-xhci -device usb-tablet -device usb-kbd
 ```
 
-Other apps with QEMU for ARM64 and UEFI can start the same disk with the same line.
+Other apps with QEMU for ARM64 and UEFI can start the same disk with the same line. Keep the picture at least 640 wide: the start program of some of them breaks with a narrower one.
 
 ### What is different in there
 - Internet works through the phone, shown as a cable. No calls, camera, sound, Bluetooth or sensors
