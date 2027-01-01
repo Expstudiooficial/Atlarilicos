@@ -166,5 +166,5 @@ object Near {
     val brain get() = Models.offers.first { it.file.startsWith("gemma-4") }
     fun model(c: Context) = java.io.File(Models.dir(c), brain.file).takeIf { it.exists() }
     fun eyes(c: Context) = java.io.File(Models.dir(c), Models.EYES).takeIf { it.exists() }?.path ?: ""
-    fun ready(c: Context, say: (String) -> Unit) { val f = model(c) ?: throw EngineError("Get Gemma 4 in AI Chat first, or choose another AI for Atla"); if (Models.now == f.name) return; say("Waking up the AI on this phone"); Models.load(c, f, 8192); P.save("model", f.name) }
+    fun ready(c: Context, say: (String) -> Unit) { val f = model(c) ?: throw EngineError("Get Gemma 4 in AI Chat first, or choose another AI for Atla"); if (Models.now == f.name && Models.ctx >= 8192) return; say("Waking up the AI on this phone"); Models.load(c, f, 8192); P.save("model", f.name) }
 }

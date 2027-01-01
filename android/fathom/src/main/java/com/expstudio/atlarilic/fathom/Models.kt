@@ -20,7 +20,7 @@ object Models {
     const val EYES = "gemma-4-E4B.eyes"
     private val eyes = Offer("Gemma's eyes", "", "$U/$G/mmproj-F16.gguf", 370320064, "8d280c60c68c3f41de53cc3cd9983eeb15a16e575e84d68198054dd9da67ae10")
     private val seen = listOf(0L to 84672L, 620137280L to 990372672L)
-    @Volatile var now: String? = null; @Volatile var info: org.json.JSONObject? = null
+    @Volatile var now: String? = null; @Volatile var ctx = 0; @Volatile var info: org.json.JSONObject? = null
     /** All Apache 2.0. Size and checksum are fixed here, so a changed file is refused. */
     val offers = listOf(
         Offer("Qwen3 0.6B", "Quick on any phone. Also the helper for the bigger ones.", "$U/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf", 396705472, "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"),
@@ -59,7 +59,7 @@ object Models {
     /** Full speed when the whole model fits in free memory with room to spare, streaming otherwise. */
     fun fits(c: Context, f: File) = f.length() * 5 / 4 < ram(c).availMem - ram(c).threshold
     @Synchronized fun load(c: Context, f: File, ctx: Int = 0): org.json.JSONObject { now = null; info = null; return Native.obj("fathom.load", "path" to f.path, "full" to when (P.s("mode")) { "fast" -> true; "stream" -> false; else -> fits(c, f) }, "ram_mb" to P.i("ram_mb"), "ctx" to maxOf(P.i("ctx"), ctx), "threads" to P.i("threads"), "drop_cache" to P.b("drop_cache"),
-        "helper" to P.s("helper").let { h -> if (h.isEmpty()) (if (P.s("mode") != "fast" && !fits(c, f)) have(c).firstOrNull { it != f && it.length() < 700_000_000 && it.length() * 6 < f.length() }?.path ?: "" else "") else File(dir(c), h).takeIf { it.exists() && it != f }?.path ?: "" }).also { now = f.name; info = it } }
+        "helper" to P.s("helper").let { h -> if (h.isEmpty()) (if (P.s("mode") != "fast" && !fits(c, f)) have(c).firstOrNull { it != f && it.length() < 700_000_000 && it.length() * 6 < f.length() }?.path ?: "" else "") else File(dir(c), h).takeIf { it.exists() && it != f }?.path ?: "" }).also { now = f.name; info = it; this.ctx = maxOf(P.i("ctx"), ctx) } }
 }
 
 /** Keeps downloads, answers and the server going when Fathom is not on screen. */
