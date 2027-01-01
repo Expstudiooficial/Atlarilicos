@@ -63,7 +63,9 @@ jobs:
           python3 tests/os.py out/pictures "${apps[@]}"
       - name: Log
         if: failure()
+        timeout-minutes: 3
         run: |
+          tail -40 "$RUNNER_TEMP/emu.log" || true; pgrep -af qemu-system | cut -c1-120 || echo "the virtual phone is gone"
           export PATH="$ANDROID_HOME/platform-tools:$PATH"; grep -m1 "emulator version" "$RUNNER_TEMP/emu.log" || exit 0  # No phone was started, so there is nothing to ask.
           adb logcat -d | grep -iE "atlarilic|D AndroidRuntime|E AndroidRuntime|avc: .*expstudio" | tail -120
           echo "== crashes"; adb logcat -d -b crash | tail -150; adb logcat -d | grep -E " F [a-zA-Z_]+ *:" | grep -v "runtime.cc" | tail -40
