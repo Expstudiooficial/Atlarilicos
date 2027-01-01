@@ -13,7 +13,7 @@ class Wall(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); private val path = Path()
     private var photo: Bitmap? = null
     var shift = 0f; set(v) { field = v; if (P.b("wall_move")) invalidate() }
-    private val start = System.nanoTime(); private val drops = Drops(6, 2.6f); private var sea: Any? = null; private var rain = 0L
+    private val start = System.nanoTime(); private val drops = Drops(6, 2.6f); private var sea: Any? = null; private var rain = 0L; private var gust = Tilt.gust
     /** Only named where the version is checked: older Androids do not know this class. */
     @android.annotation.TargetApi(33) private fun lens() = sea as RuntimeShader? ?: RuntimeShader(Water.SEA).also { sea = it }
     /** A finger on the water. */
@@ -22,13 +22,14 @@ class Wall(c: Context) : View(c) {
     private fun water(c: Canvas, w: Float, h: Float, a: Int, b: Int, t: Float): Boolean {
         if (android.os.Build.VERSION.SDK_INT < 33 || !c.isHardwareAccelerated) return false; val s = lens(); val l = Pearl.look
         val now = android.os.SystemClock.uptimeMillis(); if (P.b("wall_rain") && hasWindowFocus() && now > rain) { rain = now + 250 + (Math.random() * 900).toLong(); drops.hit((Math.random() * w).toFloat(), (Math.random() * h).toFloat(), .3f + Math.random().toFloat() * .4f) }
+        if (gust != Tilt.gust) { gust = Tilt.gust; repeat(2) { drops.hit((Math.random() * w).toFloat(), (Math.random() * h).toFloat(), 1.2f) } }
         val live = drops.step(); val (p1, p2) = if (l.dark) Water.mix(a, 0xFF06182A.toInt(), .88f) to Water.mix(b, 0xFF020C16.toInt(), .86f) else a to b
         fun col(n: String, k: Int) = s.setFloatUniform(n, Color.red(k) / 255f, Color.green(k) / 255f, Color.blue(k) / 255f, 1f)
         s.setFloatUniform("size", w, h); s.setFloatUniform("d", context.dpf(1)); s.setFloatUniform("time", 12f + t % 600f); s.setFloatUniform("lean", if (l.lean) Tilt.lean else 0f, 0f); s.setFloatUniform("shift", if (P.b("wall_move")) shift else 0f); s.setFloatUniform("night", if (l.dark) 1f else 0f)
         s.setFloatUniform("fullness", if (P.b("wall_level")) (.06f + .94f * Quick.power(context) / 100f).coerceAtMost(.985f) else 1f); col("high", p1); col("low", p2); s.setFloatUniform("drop", drops.now)
         p.shader = s; c.drawRect(0f, 0f, w, h, p); p.shader = null; if (live) postInvalidateOnAnimation(); return true
     }
-    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; Tilt.watch(this) }
     fun reload() {
         photo = null; val f = File(context.filesDir, "wall")
         if (P.s("wall") == "photo" && f.exists()) runCatching { val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(f.path, o); val m = resources.displayMetrics; o.inSampleSize = generateSequence(1) { it * 2 }.first { o.outWidth / (it * 2) < m.widthPixels || o.outHeight / (it * 2) < m.heightPixels }; o.inJustDecodeBounds = false; photo = BitmapFactory.decodeFile(f.path, o) }

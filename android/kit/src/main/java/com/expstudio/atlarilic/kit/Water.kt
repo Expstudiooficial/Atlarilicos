@@ -147,11 +147,12 @@ half4 main(float2 p) {
 
 /** Water that stands in something. */
 class Pool(var level: Float) {
-    val h = FloatArray(24).also { it.fill(level, 0, 12) }; private var last = 0L; private var awake = false
+    val h = FloatArray(24).also { it.fill(level, 0, 12) }; private var last = 0L; private var awake = false; private var gust = Tilt.gust
     fun splash(at: Float, force: Float) { if (!Water.still) { Water.splash(h, at, force * Pearl.look.waves); awake = true } }
     /** Moves on to now. True while it still moves and wants to be drawn again. */
     fun step(): Boolean {
         if (Water.still) { h.fill(level, 0, 12); h.fill(0f, 12, 24); return false }
+        if (gust != Tilt.gust) { gust = Tilt.gust; val f = abs(Tilt.blow) * 4.5f; val to = if (Tilt.blow > 0) 1f else 0f; splash(to, f); splash(1 - to, -f) }
         val now = SystemClock.uptimeMillis(); val dt = if (awake) ((now - last) / 1000f).coerceIn(.001f, .05f) else .016f; last = now
         awake = Water.flow(h, dt, level, if (Pearl.look.lean) Tilt.lean * Pearl.look.waves else 0f, Pearl.look.thick) > .003f; return awake
     }
@@ -175,14 +176,18 @@ class Drops(private val n: Int = 3, private val life: Float = 1.3f) {
 
 /** The surface of every card, field and button. Touch it and it makes rings. */
 class WaterDrawable(private val d: Float, private val fill: Int, private val radius: Float, private val circle: Boolean = false) : Drawable() {
-    private val r = RectF(); private val drops = Drops(); private var down = false; private var x = -1f; private var y = -1f
+    private val r = RectF(); private val drops = Drops(); private var down = false; private var x = -1f; private var y = -1f; private var pool: Pool? = null; private var known = false
     override fun isStateful() = true
     override fun setHotspot(a: Float, b: Float) { x = a; y = b }
     override fun onStateChange(s: IntArray): Boolean { val p = android.R.attr.state_pressed in s; if (p == down) return false; down = p; if (p) { if (x < 0) { x = bounds.exactCenterX(); y = bounds.exactCenterY() }; drops.hit(x, y); Water.drip() }; invalidateSelf(); return true }
     override fun draw(c: Canvas) {
         r.set(bounds); if (circle) { val k = minOf(r.width(), r.height()) / 2; r.set(r.centerX() - k, r.centerY() - k, r.centerX() + k, r.centerY() + k) }
         r.left += 2 * d; r.top += 1.5f * d; r.right -= 2 * d; r.bottom -= 2.5f * d; if (down) { val k = Pearl.look.press * d * .2f; r.inset(k, k) }
-        val live = drops.step(); Water.draw(c, r, d, if (circle) r.width() else radius, if (down) Water.mix(fill, Pearl.alpha(Pearl.look.accent, Color.alpha(fill) / 255f), .07f) else fill, drops = if (live) drops.now else null); if (live) invalidateSelf()
+        if (!known) { known = true; if (android.os.Looper.getMainLooper().isCurrentThread) Tilt.glasses.add(this) }
+        // Only while the phone is shaken: water rises in here and runs out again.
+        val storm = Tilt.storm; if (storm > 0 && pool == null && callback != null) pool = Pool(0f); val w = pool; var wild = false
+        if (w != null) { w.level = .55f * storm; wild = w.step() || storm > 0; if (!wild) pool = null }
+        val live = drops.step() || wild; Water.draw(c, r, d, if (circle) r.width() else radius, if (down) Water.mix(fill, Pearl.alpha(Pearl.look.accent, Color.alpha(fill) / 255f), .07f) else fill, if (w != null) 0 else -1, w?.h, if (w == null) 0 else Pearl.alpha(if (Color.luminance(fill) < .45f) Water.mix(fill or 0xFF000000.toInt(), 0xFF7FD0FF.toInt(), .34f) else Water.mix(Pearl.look.accent, 0xFFC4ECFF.toInt(), .62f), (storm * 4).coerceAtMost(.85f)), drops = if (live) drops.now else null); if (live) invalidateSelf()
     }
     override fun setAlpha(a: Int) {}
     override fun setColorFilter(f: ColorFilter?) {}

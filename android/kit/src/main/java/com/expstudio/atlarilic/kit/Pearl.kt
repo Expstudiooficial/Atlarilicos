@@ -13,6 +13,7 @@ import android.net.Uri
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowInsetsController
+import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -83,11 +84,25 @@ object Tilt : SensorEventListener {
     private var shown = 0f
     private val views = WeakHashMap<View, Boolean>()
     private var users = 0
+    // Shaken, not stirred: every strong jolt is a gust. Keep going and the water rises in everything, then it drains again.
+    var gust = 0; private set
+    var blow = 0f; private set
+    private var high = 0f; private var since = 0L; private var row = 0; private var app: Context? = null
+    /** How wild it is, 0 to 1. Goes back to calm by itself. */
+    val storm: Float get() = if (high == 0f) 0f else { val s = high * kotlin.math.exp(-(android.os.SystemClock.uptimeMillis() - since) / 1500f); if (s < .03f) 0f else s }
+    val glasses: MutableSet<Drawable> = Collections.newSetFromMap(WeakHashMap())
+    fun jolt(side: Float, force: Float) {
+        if (!Pearl.look.water || !Pearl.look.lean || Water.still) return
+        val now = android.os.SystemClock.uptimeMillis(); row = if (now - since > 1500) 1 else row + 1; high = (storm + .05f + force * .07f).coerceAtMost(1f); since = now; gust++; blow = if (side < 0) -force else force
+        views.keys.toList().forEach { if (it.isShown) it.invalidate() }; glasses.toList().forEach { it.invalidateSelf() }; if (row % 5 == 0) Water.drip()
+        if (row == 40) app?.let { android.widget.Toast.makeText(it, "A storm in a phone! Everybody is seasick now", android.widget.Toast.LENGTH_LONG).show() }
+    }
     /** [deep] is for what holds water: it moves with every small lean. The rest waits for a bigger turn, which costs less. */
     fun watch(v: View, deep: Boolean = false) { views[v] = deep }
-    fun start(c: Context) { if (!(Pearl.look.tilt && Pearl.look.shimmer > 0 || Pearl.look.water && Pearl.look.lean) || users++ > 0) return; val m = c.getSystemService(SensorManager::class.java); m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { m.registerListener(this, it, 66_000) } }
+    fun start(c: Context) { if (!(Pearl.look.tilt && Pearl.look.shimmer > 0 || Pearl.look.water && Pearl.look.lean) || users++ > 0) return; app = c.applicationContext; val m = c.getSystemService(SensorManager::class.java); m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { m.registerListener(this, it, 66_000) } }
     fun stop(c: Context) { if (users > 0 && --users == 0) c.getSystemService(SensorManager::class.java).unregisterListener(this) }
     override fun onSensorChanged(e: SensorEvent) {
+        val wild = abs(kotlin.math.sqrt(e.values.take(3).sumOf { (it * it).toDouble() }).toFloat() - 9.81f); if (wild > 7f) jolt(-e.values[0], (wild / 14f).coerceIn(.5f, 1.4f))
         val a = Math.toDegrees(atan2(e.values[0].toDouble(), abs(e.values[1]).toDouble() + 2.0)).toFloat() * 2 + 30
         lean += ((-e.values[0] / 9.81f).coerceIn(-1f, 1f) - lean) * .4f
         // Ignore hand tremor: redrawing costs battery.
