@@ -28,6 +28,8 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
     private var rec: MediaRecorder? = null; private var out: EGLSurface? = null; private var recQ = 0; private var size = Size(1920, 1080); private var turned = false; private var round = 0
     private val st = FloatArray(16); private val said = ArrayList<List<Any>>(); private var tilt = 0.0; private var q = 0; private var kept = ""; private var k = 1.0; private var told = 0L; private var waiting: ((Shot?) -> Unit)? = null; private var own = false; private var frames = 0
     private var area = Rect(); private var tall = 1
+    /** The lens in pixels of the picture stream, and how far the frame may move against shaking, as turning angles around the screen's x and y. */
+    private var lens = 1000.0; private var room = doubleArrayOf(0.0, 0.0)
     /** How the screen itself is turned, in quarters. */
     @Volatile var screen = 0
     @Volatile var level = true
@@ -39,6 +41,8 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
     /** Without a chip for it, recording is work for the processor, and then a smaller video is a smoother one. */
     private fun chip(kind: String) = Build.VERSION.SDK_INT < 29 || MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { it.isEncoder && it.isHardwareAccelerated && it.supportedTypes.any { t -> t.equals(kind, true) } }
     private val quick by lazy { chip("video/avc") }; private val small by lazy { chip("video/hevc") }; private val lines get() = P.s("quality").toInt().let { if (quick) it else min(it, 720) }
+    /** Our own steadying: the recorded frame follows the picture when a hand shakes. It needs a little spare picture around it. */
+    private val steady get() = video && P.s("steady") == "ours"
     private val turnsBy get() = info?.get(Of.SENSOR_ORIENTATION) ?: 90
     private val pw get() = (if (turned) size.height else size.width).toDouble(); private val ph get() = (if (turned) size.width else size.height).toDouble()
 
@@ -62,14 +66,16 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
         val m = i.get(Of.SCALER_STREAM_CONFIGURATION_MAP)!!; val all = m.getOutputSizes(SurfaceTexture::class.java).toList(); val shape = if (wide) 16.0 / 9 else 4.0 / 3
         val slow = { s: Size -> m.getOutputMinFrameDuration(SurfaceTexture::class.java, s) > 1_050_000_000L / fps }; val fit = all.filter { abs(it.width.toDouble() / it.height - shape) < 0.02 && !slow(it) }.sortedBy { it.width * it.height }.ifEmpty { all.sortedBy { it.width * it.height } }
         if (!video) return fit.lastOrNull { it.width <= 1920 && it.height <= 1440 } ?: fit.first()
-        if (wide) return fit.firstOrNull { it.height >= lines } ?: fit.last()
+        if (wide) return fit.firstOrNull { it.height >= lines / (if (steady) 1 - SPARE else 1.0) } ?: fit.last()
         val need = hypot(lines.toDouble(), lines * 16 / 9.0); return fit.firstOrNull { it.height >= need } ?: fit.last()
     }
     private fun rate(i: Of): Range<Int>? { val l = i.get(Of.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty(); val want = if (video) P.s("fps").toInt() else 30; val best = l.filter { it.upper <= want }.maxOfOrNull { it.upper } ?: return l.firstOrNull(); return l.filter { it.upper == best }.let { x -> if (video) x.maxByOrNull { it.lower } else x.minByOrNull { it.lower } } }
 
     @SuppressLint("MissingPermission") fun open(id: String, forVideo: Boolean) = safe {
         shut(); val d = draw ?: Draw().also { draw = it }; val i = man.getCameraCharacteristics(id); info = i; video = forVideo; val mine = ++round; zoom = 1f; hand.clear(); spot = null; fps = rate(i)?.upper ?: 30; val way = i.get(Of.SENSOR_ORIENTATION) ?: 90; turned = way % 180 != 0
-        size = stream(i, video && !level); kept = ""
+        size = stream(i, video && !level); kept = ""; room = doubleArrayOf(0.0, 0.0)
+        // Sizes of streams are counted along the sensor, so its physical width matches the stream's width.
+        lens = run { val f = i.get(Of.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()?.toDouble(); val w = i.get(Of.SENSOR_INFO_PHYSICAL_SIZE)?.width?.toDouble(); if (f != null && w != null && f > 0 && w > 0) f / w * size.width else size.width / 2 / tan(Math.toRadians(35.0)) }
         val f = SurfaceTexture(d.tex); f.setDefaultBufferSize(size.width, size.height); f.setOnFrameAvailableListener({ x -> if (x === film) runCatching { frame(x) }.onFailure { android.util.Log.w("Camera", it) } }, h); film = f; from = Surface(f)
         if (!video) { val m = i.get(Of.SCALER_STREAM_CONFIGURATION_MAP)!!; val j = m.getOutputSizes(ImageFormat.JPEG).filter { abs(it.width * 3.0 / it.height - 4) < 0.05 }.ifEmpty { m.getOutputSizes(ImageFormat.JPEG).toList() }.maxBy { it.width.toLong() * it.height }
             still = ImageReader.newInstance(j.width, j.height, ImageFormat.JPEG, 2).apply { setOnImageAvailableListener({ r -> r.acquireNextImage()?.use { p -> val b = p.planes[0].buffer; val a = ByteArray(b.remaining()); b.get(a); val w = waiting; waiting = null; val s = Shot(a, crooked, front); Native.ui.post { w?.invoke(s) } } }, h) } }
@@ -100,8 +106,12 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
         if (video && flash == "on") b.set(Ask.FLASH_MODE, 2)
         b.set(Ask.CONTROL_AWB_MODE, hand.white)
         if (Build.VERSION.SDK_INT >= 30 && zoom != 1f) b.set(Ask.CONTROL_ZOOM_RATIO, zoom)
-        if (video && 1 in (i.get(Of.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES) ?: intArrayOf())) b.set(Ask.CONTROL_VIDEO_STABILIZATION_MODE, 1)
-        else if (1 in (i.get(Of.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION) ?: intArrayOf())) b.set(Ask.LENS_OPTICAL_STABILIZATION_MODE, 1)
+        val eis = 1 in (i.get(Of.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES) ?: intArrayOf()); val ois = 1 in (i.get(Of.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION) ?: intArrayOf())
+        // Our own steadying reads the turning sensor. If the phone moved the picture as well, every shake would be taken out twice.
+        when (if (video) P.s("steady") else "phone") {
+            "phone" -> if (video && eis) b.set(Ask.CONTROL_VIDEO_STABILIZATION_MODE, 1) else if (ois) b.set(Ask.LENS_OPTICAL_STABILIZATION_MODE, 1)
+            else -> { if (eis) b.set(Ask.CONTROL_VIDEO_STABILIZATION_MODE, 0); if (ois) b.set(Ask.LENS_OPTICAL_STABILIZATION_MODE, 0) }
+        }
         own = video && level && P.b("own_lock") && lock(i, b)
         return b
     }
@@ -120,27 +130,36 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
     private fun frame(f: SurfaceTexture) {
         val d = draw ?: return; f.updateTexImage(); f.getTransformMatrix(st); val t = f.timestamp; val boot = SystemClock.elapsedRealtimeNanos() - System.nanoTime(); val mono = if (abs(t - System.nanoTime()) <= abs(t - boot - System.nanoTime())) t else t - boot
         // A picture takes a moment to be taken, so its middle is a little later than its start.
-        val a = (Native.ask("shutter.tilt", "s" to said, "t" to mono + boot + 10_000_000L) as Number).toDouble(); said.clear(); tilt = a
+        val calm = steady; val got = if (calm) Native.ask("shutter.tilt", "s" to said, "t" to mono + boot + 10_000_000L, "rx" to room[0], "ry" to room[1]) else Native.ask("shutter.tilt", "s" to said, "t" to mono + boot + 10_000_000L); said.clear()
+        val a = (((got as? List<*>)?.get(0) ?: got) as Number).toDouble(); tilt = a
+        val shook = (got as? List<*>)?.let { (it[1] as Number).toDouble() to (it[2] as Number).toDouble() } ?: (0.0 to 0.0)
         q = if (rec != null) recQ else { var n = q; if (abs(wrap(a - n * PI / 2)) > Math.toRadians(55.0)) n = Math.floorMod((a / (PI / 2)).roundToInt(), 4); n }
         val soft = video && level && !own; val lines = this.lines.toDouble(); val long = (lines * 16 / 9).roundToInt().toDouble(); val wide = q % 2 == 1; val ow = if (wide) long else lines; val oh = if (wide) lines else long
         val range = if (!soft) 0.0 else when (P.s("range")) { "full" -> PI; "some" -> 0.35; else -> 0.0 }; val key = "$ow $oh $range $pw $ph"
         if (key != kept) { k = (Native.ask("shutter.fit", "w" to ow, "h" to oh, "pw" to if (wide) ph else pw, "ph" to if (wide) pw else ph, "range" to range) as Number).toDouble(); kept = key }
         val angle = -(q * PI / 2 + if (soft) wrap(a - q * PI / 2).coerceIn(-range, range) else 0.0); val me = -screen * PI / 2
+        // The small frame may move as far as it stays inside the big one. That is a turned box, so the straight box that fits in it is used.
+        val kk = if (calm) k * (1 - SPARE) else k; val ca = abs(cos(angle)); val sa = abs(sin(angle)); val fa = (k - kk) * ow / 2; val fb = (k - kk) * oh / 2
+        val (bx, by) = if (ca >= sa) fa to fb else fb to fa; val fits = minOf(1.0, fa / max(bx * ca + by * sa, 1e-9), fb / max(bx * sa + by * ca, 1e-9)); val rx = bx * fits; val ry = by * fits; val lz = lens * max(zoom, 1f)
+        // Turning around the phone's x moves the picture up or down, turning around its y moves it sideways. A selfie is a mirror, so sideways goes the other way.
+        room = doubleArrayOf(atan(ry / lz), atan(rx / lz)); val way = if (front) -1.0 else 1.0
+        val mx = if (calm) (way * lz * tan(shook.second)).coerceIn(-rx, rx) else 0.0; val my = if (calm) (-lz * tan(shook.first)).coerceIn(-ry, ry) else 0.0
         win?.let { w -> val r = area; if (r.width() <= 0 || r.height() <= 0) return@let
             val psi = angle - me; val s = abs(sin(psi)); val co = abs(cos(psi)); val bw: Double; val bh: Double
             if (video) { bw = k * (ow * co + oh * s); bh = k * (ow * s + oh * co) } else { val sw = screen % 2 == 1; bw = if (sw) ph else pw; bh = if (sw) pw else ph }
             val m = max(bw / r.width(), bh / r.height())
-            d.put(w, r.left, tall - r.bottom, r.width(), r.height(), st, pw, ph, Turn.by(me) * Turn.size(r.width() / 2 * m, r.height() / 2 * m), if (video) doubleArrayOf(ow * k / 2, oh * k / 2, angle) else null, 3 * m, 0)
+            d.put(w, r.left, tall - r.bottom, r.width(), r.height(), st, pw, ph, Turn.by(me) * Turn.size(r.width() / 2 * m, r.height() / 2 * m), if (video) doubleArrayOf(ow * kk / 2, oh * kk / 2, angle, mx, my) else null, 3 * m, 0)
             view = View(me, m, r)
         }
         out?.let { o ->
             // The recorder always gets a lying picture, because not every chip takes a standing one. A note in the file turns it back.
-            var to = Turn.by(angle) * Turn.size(if (front && !P.b("mirror")) -k else k, k); if (!wide) to = to * Turn.by(-PI / 2)
-            d.put(o, 0, 0, long.toInt(), lines.toInt(), st, pw, ph, to * Turn.size(long / 2, lines / 2), null, 0.0, mono); frames++
+            var to = Turn.by(angle) * Turn.size(if (front && !P.b("mirror")) -kk else kk, kk); if (!wide) to = to * Turn.by(-PI / 2)
+            d.put(o, 0, 0, long.toInt(), lines.toInt(), st, pw, ph, to * Turn.size(long / 2, lines / 2), null, 0.0, mono, mx, my); frames++
         }
         if (SystemClock.uptimeMillis() - told > 33) { told = SystemClock.uptimeMillis(); val x = wrap(a - screen * PI / 2); Native.ui.post { seen(x) } }
     }
     private class View(val me: Double, val m: Double, val r: Rect)
+    private companion object { /** The part of the frame given up so it can move against shaking. */ const val SPARE = 0.1 }
     @Volatile private var view: View? = null
     /** Focus and light for the point that was touched. */
     fun touch(x: Float, y: Float) = safe {

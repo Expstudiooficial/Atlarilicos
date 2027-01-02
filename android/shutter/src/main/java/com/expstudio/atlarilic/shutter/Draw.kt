@@ -31,13 +31,15 @@ class Draw {
     }
     fun window(s: Surface): EGLSurface = EGL14.eglCreateWindowSurface(dpy, conf, s, intArrayOf(EGL14.EGL_NONE), 0).also { check(it != EGL14.EGL_NO_SURFACE) { "No picture to draw on" } }
     fun drop(s: EGLSurface) { EGL14.eglMakeCurrent(dpy, none, none, ctx); EGL14.eglDestroySurface(dpy, s) }
-    /** [to] turns a corner (1, 1) of the target into pixels of the camera picture, counted from its middle. What lies outside of [frame] (half width, half height, angle) gets darker. */
-    fun put(s: EGLSurface, x: Int, y: Int, w: Int, h: Int, st: FloatArray, pw: Double, ph: Double, to: Turn, frame: DoubleArray?, line: Double, time: Long) {
+    /** [to] turns a corner (1, 1) of the target into pixels of the camera picture, counted from its middle, and [ox], [oy] move it.
+     *  What lies outside of [frame] (half width, half height, angle, middle x, middle y) gets darker. */
+    fun put(s: EGLSurface, x: Int, y: Int, w: Int, h: Int, st: FloatArray, pw: Double, ph: Double, to: Turn, frame: DoubleArray?, line: Double, time: Long, ox: Double = 0.0, oy: Double = 0.0) {
         if (!EGL14.eglMakeCurrent(dpy, s, s, ctx)) return
         GLES20.glClearColor(0f, 0f, 0f, 1f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT); GLES20.glViewport(x, y, w, h); GLES20.glUseProgram(prog)
         fun at(n: String) = GLES20.glGetUniformLocation(prog, n)
         GLES20.glUniformMatrix4fv(at("st"), 1, false, st, 0); GLES20.glUniform2f(at("size"), pw.toFloat(), ph.toFloat()); GLES20.glUniform4f(at("to"), to.a.toFloat(), to.b.toFloat(), to.c.toFloat(), to.d.toFloat())
         val f = frame ?: doubleArrayOf(1e6, 1e6, 0.0); GLES20.glUniform4f(at("cut"), f[0].toFloat(), f[1].toFloat(), cos(f[2]).toFloat(), sin(f[2]).toFloat()); GLES20.glUniform1f(at("line"), if (frame == null) 0f else line.toFloat())
+        GLES20.glUniform2f(at("mid"), f.getOrElse(3) { 0.0 }.toFloat(), f.getOrElse(4) { 0.0 }.toFloat()); GLES20.glUniform2f(at("off"), ox.toFloat(), oy.toFloat())
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(OES, tex); GLES20.glUniform1i(at("t"), 0)
         val p = GLES20.glGetAttribLocation(prog, "a"); GLES20.glEnableVertexAttribArray(p); GLES20.glVertexAttribPointer(p, 2, GLES20.GL_FLOAT, false, 0, box); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         if (time != 0L) EGLExt.eglPresentationTimeANDROID(dpy, s, time); EGL14.eglSwapBuffers(dpy, s)
@@ -45,9 +47,9 @@ class Draw {
     fun end() { EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(dpy, none); EGL14.eglDestroyContext(dpy, ctx) }
     private companion object {
         const val OES = GLES11Ext.GL_TEXTURE_EXTERNAL_OES
-        const val VERT = "attribute vec2 a; uniform vec4 to; varying highp vec2 p; void main() { p = vec2(to.x * a.x + to.y * a.y, to.z * a.x + to.w * a.y); gl_Position = vec4(a, 0.0, 1.0); }"
-        const val FRAG = "#extension GL_OES_EGL_image_external : require\nprecision highp float; varying highp vec2 p; uniform samplerExternalOES t; uniform mat4 st; uniform vec2 size; uniform vec4 cut; uniform float line;\n" +
+        const val VERT = "attribute vec2 a; uniform vec4 to; uniform vec2 off; varying highp vec2 p; void main() { p = vec2(to.x * a.x + to.y * a.y, to.z * a.x + to.w * a.y) + off; gl_Position = vec4(a, 0.0, 1.0); }"
+        const val FRAG = "#extension GL_OES_EGL_image_external : require\nprecision highp float; varying highp vec2 p; uniform samplerExternalOES t; uniform mat4 st; uniform vec2 size; uniform vec4 cut; uniform vec2 mid; uniform float line;\n" +
             "void main() { vec2 u = p / size + 0.5; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; } vec3 c = texture2D(t, (st * vec4(u, 0.0, 1.0)).xy).rgb;\n" +
-            "vec2 q = vec2(cut.z * p.x + cut.w * p.y, cut.z * p.y - cut.w * p.x); float d = max(abs(q.x) - cut.x, abs(q.y) - cut.y); if (line > 0.0 && d > 0.0) c = d < line ? vec3(1.0) : c * 0.35; gl_FragColor = vec4(c, 1.0); }"
+            "vec2 r = p - mid; vec2 q = vec2(cut.z * r.x + cut.w * r.y, cut.z * r.y - cut.w * r.x); float d = max(abs(q.x) - cut.x, abs(q.y) - cut.y); if (line > 0.0 && d > 0.0) c = d < line ? vec3(1.0) : c * 0.35; gl_FragColor = vec4(c, 1.0); }"
     }
 }

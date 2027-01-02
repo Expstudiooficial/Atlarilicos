@@ -30,6 +30,31 @@ impl Tilt {
         match self.past.get(i + 1) { Some(b) if b.0 > a.0 => wrap(a.1 + wrap(b.1 - a.1) * (t - a.0) as f64 / (b.0 - a.0) as f64), _ => a.1 }
     }
 }
+/// Small shakes up, down and to the sides, from the turning sensor. Slow moves that are meant, such as following a runner, pass.
+/// Angles are around the screen's two flat axes: `x` points right, `y` points up.
+#[derive(Default)]
+pub struct Steady { raw: (f64, f64), calm: (f64, f64), last: Option<i64>, past: VecDeque<(i64, f64, f64)> }
+impl Steady {
+    /// How quickly the calm path follows the real one, in seconds. Shorter lets more shake through, longer needs more room.
+    const FOLLOW: f64 = 0.45;
+    /// Turning speeds in radians a second, and how far the frame may move, as angles.
+    pub fn turn(&mut self, t: i64, x: f64, y: f64, room: (f64, f64)) {
+        if let Some(l) = self.last { let dt = (t - l) as f64 / 1e9; if dt > 0.0 && dt < 0.25 && x.is_finite() && y.is_finite() {
+            self.raw.0 += x * dt; self.raw.1 += y * dt; let f = (dt / Self::FOLLOW).min(1.0);
+            self.calm.0 += (self.raw.0 - self.calm.0) * f; self.calm.1 += (self.raw.1 - self.calm.1) * f;
+            // Near the edge the calm path is pulled along, so the frame slides to a stop instead of hitting it.
+            let keep = |raw: f64, calm: &mut f64, r: f64| { let r = r.max(0.0); let d = raw - *calm; if d.abs() > r { *calm = raw - d.signum() * r } };
+            keep(self.raw.0, &mut self.calm.0, room.0); keep(self.raw.1, &mut self.calm.1, room.1);
+            self.past.push_back((t, self.raw.0 - self.calm.0, self.raw.1 - self.calm.1)); if self.past.len() > 600 { self.past.pop_front(); }
+        } }
+        if self.last.is_none_or(|l| t > l) { self.last = Some(t); }
+    }
+    /// How far the phone is turned away from the calm path at time `t`: what the frame has to make up.
+    pub fn at(&self, t: i64) -> (f64, f64) {
+        let Some(i) = self.past.iter().rposition(|p| p.0 <= t) else { return self.past.front().map_or((0.0, 0.0), |p| (p.1, p.2)) }; let a = self.past[i];
+        match self.past.get(i + 1) { Some(b) if b.0 > a.0 => { let f = (t - a.0) as f64 / (b.0 - a.0) as f64; (a.1 + (b.1 - a.1) * f, a.2 + (b.2 - a.2) * f) } _ => (a.1, a.2) }
+    }
+}
 /// The biggest factor a `w` x `h` frame can have so that it stays inside `pw` x `ph` while it turns up to `range` either way.
 pub fn fit(w: f64, h: f64, pw: f64, ph: f64, range: f64) -> f64 {
     let at = |a: f64| { let (s, c) = (a.sin().abs(), a.cos().abs()); (pw / (w * c + h * s)).min(ph / (w * s + h * c)) }; let n = 90;
@@ -51,6 +76,14 @@ mod tests {
     #[test] fn the_frame_never_leaves_the_picture() {
         let f = fit(1920.0, 1080.0, 1920.0, 2560.0, PI); assert!((f - 1920.0 / 1920f64.hypot(1080.0)).abs() < 0.001); assert!((fit(1080.0, 1920.0, 1080.0, 1920.0, 0.0) - 1.0).abs() < 1e-9); assert!(fit(1080.0, 1920.0, 1080.0, 1920.0, 0.3) > fit(1080.0, 1920.0, 1080.0, 1920.0, PI));
     }
+    #[test] fn shaking_is_taken_out_and_a_slow_pan_is_not() {
+        let mut k = Steady::default(); let room = (0.05, 0.05); let mut worst: f64 = 0.0; let mut pan = 0.0;
+        // Five seconds: a shaking hand at 8 turns a second on top of a slow pan to the side.
+        for i in 0..1000 { let t = i as f64 * 0.005; let ns = (t * 1e9) as i64; let shake = 0.01 * (t * 8.0 * std::f64::consts::TAU).sin(); let speed = 0.01 * 8.0 * std::f64::consts::TAU * (t * 8.0 * std::f64::consts::TAU).cos();
+            k.turn(ns, speed, 0.05, room); pan += 0.05 * 0.005; if i > 400 { let (x, y) = k.at(ns); worst = worst.max((x - shake).abs()); assert!(y.abs() <= 0.05 + 1e-9 && y > 0.0, "{y}"); } }
+        assert!(worst < 0.004, "{worst}"); assert!(pan > 0.2);
+    }
+    #[test] fn the_frame_stops_at_the_edge() { let mut k = Steady::default(); for i in 0..400 { k.turn(i * 5_000_000, 1.0, 0.0, (0.03, 0.03)); } let (x, _) = k.at(i64::MAX); assert!((x - 0.03).abs() < 1e-9, "{x}"); }
     #[test] fn quarters() { assert_eq!(quarter(1.5, 0), 1); assert_eq!(quarter(0.8, 0), 0); assert_eq!(quarter(-1.6, 0), 3); assert_eq!(quarter(3.1, 1), 2); }
     #[test] fn between_two_readings() { let mut k = Tilt::default(); k.pull(0, 0.0, 9.81, 0.0); k.turn(0, 1.0); k.turn(100_000_000, 1.0); assert!((k.at(50_000_000) - 0.05).abs() < 1e-6); }
 }

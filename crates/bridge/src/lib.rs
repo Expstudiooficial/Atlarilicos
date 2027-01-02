@@ -49,10 +49,13 @@ fn shore_(f: &str, a: &Value) -> R {
 
 #[cfg(feature = "shutter")]
 fn shutter_(f: &str, a: &Value) -> R {
-    use shutter::*; static TILT: Mutex<Option<Tilt>> = Mutex::new(None); let mut g = TILT.lock().unwrap_or_else(|x| x.into_inner()); let n = |k: &str| a[k].as_f64().unwrap_or(0.0);
+    use shutter::*; static TILT: Mutex<Option<(Tilt, Steady)>> = Mutex::new(None); let mut g = TILT.lock().unwrap_or_else(|x| x.into_inner()); let n = |k: &str| a[k].as_f64().unwrap_or(0.0);
     Ok(match f {
         // Everything the sensors said since the last picture, and the tilt at the time of this one. Kind 1 is turning, 0 is gravity.
-        "tilt" => { let k = g.get_or_insert_default(); for s in or::<Vec<(i64, i64, f64, f64, f64)>>(a, "s", vec![]) { if s.1 == 1 { k.turn(s.0, s.4) } else { k.pull(s.0, s.2, s.3, s.4) } } json!(k.at(or(a, "t", i64::MAX))) }
+        // With "rx" and "ry", how far the frame may move, it also says how much it has to move against shaking.
+        "tilt" => { let (k, m) = g.get_or_insert_default(); let room = (n("rx"), n("ry")); let t = or(a, "t", i64::MAX);
+            for s in or::<Vec<(i64, i64, f64, f64, f64)>>(a, "s", vec![]) { if s.1 == 1 { k.turn(s.0, s.4); m.turn(s.0, s.2, s.3, room) } else { k.pull(s.0, s.2, s.3, s.4) } }
+            if a.get("rx").is_some() { let (x, y) = m.at(t); json!([k.at(t), x, y]) } else { json!(k.at(t)) } }
         "forget" => { *g = None; json!(true) }
         "fit" => json!(fit(n("w"), n("h"), n("pw"), n("ph"), n("range"))),
         _ => return Err("unknown".into()),

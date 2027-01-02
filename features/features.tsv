@@ -600,6 +600,9 @@ shutter	Video	quality	pick	1080	720|1080|2160	Height of the video in lines
 shutter	Video	fps	pick	30	24|30|60	Pictures in a second
 shutter	Video	sound	bool	true		Record sound
 shutter	Video	small	bool	true		Smaller files with the newer format
+shutter	Video	steady	pick	ours	ours|phone|off	Steady video against a shaking hand
+shutter	Video	ours	word			Ours: the frame follows the shake, a little closer picture
+shutter	Video	phone	word			The phone's own, where it has one
 shutter	Photo	grid	bool	false		Show a grid
 shutter	Photo	timer	pick	0	0|3|10	Seconds to wait before a photo
 shutter	Photo	mirror	bool	false		Save selfies like in a mirror

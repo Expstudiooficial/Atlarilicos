@@ -1,11 +1,18 @@
-<!-- Try Atlarilic 1.6 -->
+<!-- Try Atlarilic 1.6.1: steady camera -->
 **Atlarilic 1.6 on any phone with Android 8 or newer, or in an app such as Virtual Master.** Your own system stays as it is, and every app can be uninstalled again.
 
-1. Download `Try-Atlarilic-1.6.0.apk` and open it. Allow the installation once.
+1. Download `Try-Atlarilic-1.6.1.apk` and open it. Allow the installation once.
 2. Tap *Install everything*. Android asks about each app.
 3. Tap *Make it the home screen*.
 
-Do you have an older Try Atlarilic? This one goes over it and your things stay. Open it and tap *Install everything* again, so the apps inside are new too.
+Do you have an older Try Atlarilic? This one goes over it and your things stay. It installs only the apps that changed, not all of them again. Coming from 1.6.0, that is **Camera** and **Home and Control**: two questions from Android instead of twelve. Want only one? Tap it in the list.
+
+### New in 1.6.1: steady video
+- **The bright frame now also moves up, down and to the sides** against a shaking hand, not only turns. What is recorded stays calm, and a slow pan still follows you. The phone's turning sensor says how far it moved, and the frame moves the same amount the other way
+- For that room the picture is a little closer. Camera options, *Steady video*: ours, the phone's own, or off
+- The Google page in Control now says what this phone has: Google Play and the Google account are Google's own here. microG, the free replacement, is only in the whole Atlarilic OS
+
+Tried on a computer with a shaking hand made of numbers, not on a real phone yet. If a video wobbles the wrong way, tell us.
 
 ### New in 1.6: Atla, our own AI helper
 Tell Atla what you want and it does it, in any app: "Open YouTube and scroll Shorts for 20 minutes", "What is on my screen?", "Fill in this form". It looks at the screen, taps, types and scrolls, and a drop of water at the top shows what it does, with a **Stop** button.
