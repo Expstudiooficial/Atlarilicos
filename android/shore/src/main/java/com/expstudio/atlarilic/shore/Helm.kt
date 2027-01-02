@@ -77,6 +77,8 @@ class Helm : Screen() {
         head("Looks"); val now = P.data("look")
         row("Ready-made looks", now ?: "${Looks.all.size} to start from", R.drawable.ic_image) { choose("Looks", Looks.all.map { it.name }, now) { Looks.use(Looks.all[it]); again() } }
         row("Surprise me", "A random look that stays readable", R.drawable.ic_star) { Looks.surprise(); again() }
+        row("Save this look as a file", "Colours, water, motion, wallpaper and icons, to share or keep", R.drawable.ic_download) { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "${(P.data("look") ?: "my look").lowercase().replace(' ', '-')}.atlarilic-look.json"), 10) }
+        row("Open a look file", "Only the look changes, nothing else", R.drawable.ic_image) { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 11) }
         row("Choose a wallpaper photo", icon = R.drawable.ic_image) { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 5) }
         row(P.def("flow_tiles").title, count(Quick.chosen().size, "button"), R.drawable.ic_drop) { sheet(P.def("flow_tiles").title) { d -> val on = Quick.chosen().map { it.key }.toMutableSet(); for (t in Quick.all) switch(Quick.name(t.key), "", t.key in on) { if (it) on.add(t.key) else on.remove(t.key); P.save("flow_tiles", on.joinToString(",")) }; button("Done") { d.dismiss(); refresh() } } }
         row("Timer", "A bowl that runs dry", R.drawable.ic_clock) { Tools.open(this@Helm, "timer") }; row("Spirit level", "Is the shelf straight?", R.drawable.ic_level) { Tools.open(this@Helm, "level") }
@@ -110,9 +112,15 @@ class Helm : Screen() {
         runCatching { when (q) {
             5 -> { contentResolver.openInputStream(u)!!.use { i -> File(filesDir, "wall").outputStream().use { i.copyTo(it) } }; P.set("wall", "photo"); P.save("wallAt", "${System.currentTimeMillis()}"); note("Wallpaper set") }
             6 -> { contentResolver.openOutputStream(u)!!.use { it.write(P.export().apply { remove("pin") }.toString(1).toByteArray()) }; note("Setup saved") }
+            10 -> { val o = JSONObject(); lookKeys().forEach { f -> o.put(f.key, P.sp.getString(f.key, null) ?: f.default) }; contentResolver.openOutputStream(u)!!.use { it.write(JSONObject().put("atlarilic_look", 1).put("name", P.data("look") ?: "My look").put("set", o).toString(1).toByteArray()) }; note("Look saved") }
+            11 -> { val f = JSONObject(contentResolver.openInputStream(u)!!.use { String(it.readBytes().also { b -> require(b.size < 1_000_000) }) }); val o = f.getJSONObject("set"); val ok = lookKeys().associateBy { it.key }; var n = 0
+                // Only options of the look, and only values that fit them: a file cannot change anything else.
+                o.keys().forEach { k -> val d = ok[k] ?: return@forEach; val v = o.getString(k); if (fits(d, v)) { P.set(k, v); n++ } }; P.save("look", f.optString("name").take(40).ifEmpty { null }); Apps.forgetIcons(); note(if (n == 0) "That file has no look in it" else "Look loaded"); again() }
             7 -> { P.import(JSONObject(contentResolver.openInputStream(u)!!.use { String(it.readBytes()) }).apply { remove("pin") }); note("Setup loaded"); again() }
         } }.onFailure { note("That file could not be used") }
     }
+    private fun lookKeys() = P.all.filter { it.app == "shore" && it.type != "act" && it.group in setOf("Colour and surface", "Water", "Text and motion", "Wallpaper", "Icons", "Clock and facts") && it.key != "glance_name" }
+    private fun fits(d: Feature, v: String) = runCatching { when (d.type) { "bool" -> v == "true" || v == "false"; "int" -> v.toIntOrNull()?.let { it in d.range } == true; "pick" -> v in d.choices && !(d.key == "wall" && v == "photo"); "color" -> Regex("#[0-9A-Fa-f]{6,8}").matches(v); else -> v.length < 200 } }.getOrDefault(false)
     companion object { fun homeRole(a: Activity) = Allow.home(a) }
 }
 

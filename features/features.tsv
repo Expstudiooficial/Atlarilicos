@@ -507,7 +507,7 @@ aluminium	Page	p_find	act			Find in page
 aluminium	Page	p_read	act			Reading view
 aluminium	Page	p_listen	act			Read aloud
 aluminium	Page	p_translate	act			Translate
-aluminium	Page	p_ai	act			Ask the AI about it
+aluminium	Page	p_ai	act			Sum it up with Atla
 aluminium	Page	p_widget	act			Put it on the home screen as a widget
 aluminium	Page	p_app	act			Turn it into an app
 aluminium	Page	p_tile	act			Add to the first page

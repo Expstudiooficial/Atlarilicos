@@ -22,7 +22,7 @@ class Pop : Activity() {
         val root = FrameLayout(this).apply { setOnClickListener { finish() }; addView(sheet, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)) }
         root.setOnApplyWindowInsetsListener { v, i -> if (Build.VERSION.SDK_INT >= 30) i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime()).let { v.setPadding(dp(8) + it.left, it.top, dp(8) + it.right, it.bottom + dp(8)) } else @Suppress("DEPRECATION") v.setPadding(dp(8), 0, dp(8), i.systemWindowInsetBottom + dp(8)); i }
         setContentView(root); if (Pearl.look.motion > 0) { sheet.translationY = dpf(120); sheet.alpha = 0f; sheet.animate().translationY(0f).alpha(1f).setDuration(Pearl.ms(340)).setInterpolator(android.view.animation.OvershootInterpolator(.9f)).start() }; orb.post { orb.poke() }
-        Talk.told = told; fill(); intent.getStringExtra("text")?.let { input.setText(it) }
+        Talk.told = told; fill(); intent.getStringExtra("text")?.let { input.setText(it) }; intent.getStringExtra("ask")?.let { q -> if (Atla.lacks(this) == null) { Atla.send(this, q.take(12000), false, intent.getStringExtra("shown")?.take(200)); intent.removeExtra("ask") } }
         if (Atla.lacks(this) == null && P.b("a_listen") && Ear.can(this) && !Atla.working && input.text.isEmpty()) listen() else if (Atla.lacks(this) == null) input.requestFocus()
     }
     private val told = { if (!isFinishing) fill() }
