@@ -1,10 +1,13 @@
 **On a Windows PC:** download `AtlarilicOS.exe` and open it. It gets the rest by itself. If you have an older version, it offers the update by itself; or close the phone and open the new program. Your apps and files stay.
 
-**On a phone:** `atlarilic-2.0.0-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
+**On a phone:** `atlarilic-2.0.1-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
 
-**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-2.0.0.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
+**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-2.0.1.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
 
 **Only the apps:** the `.apk` files install on any Android 8 or newer phone. If one does not go over the older version, remove that first.
+
+### 2.0.1: AI Chat no longer closes by itself
+When Atla finished a task, AI Chat could crash while it put its screen memory away. Fixed. Already on 2.0.0? Antivirus, *Update or go back: Atlarilic apps*, gets only the new AI Chat.
 
 ### New in 2.0: everything talks to everything
 **AtlaDrop** (in the app list, or *Share* from any app)

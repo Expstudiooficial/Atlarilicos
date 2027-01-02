@@ -1,11 +1,11 @@
-<!-- Try Atlarilic 2.0: AtlaDrop and a faster Atla -->
+<!-- Try Atlarilic 2.0.1: AtlaDrop and a faster Atla -->
 **Atlarilic 2.0 on any phone with Android 8 or newer, or in an app such as Virtual Master.** Your own system stays as it is, and every app can be uninstalled again.
 
-1. Download `Try-Atlarilic-2.0.0.apk` and open it. Allow the installation once.
+1. Download `Try-Atlarilic-2.0.1.apk` and open it. Allow the installation once.
 2. Tap *Install everything*. Android asks about each app.
 3. Tap *Make it the home screen*.
 
-Do you have an older Try Atlarilic? This one goes over it and your things stay. It installs only the apps that changed: coming from 1.6, that is **Home and Control**, **AI Chat**, **Camera**, **Aluminium**, **Antivirus** and **Server**. Files, Cleaner, Calls, Texts, Planner and People stay. Want only one? Tap it in the list.
+Do you have an older Try Atlarilic? This one goes over it and your things stay. It installs only the apps that changed. Coming from 2.0.0, that is only **AI Chat**, which could close by itself when Atla finished a task. Coming from 1.6, that is **Home and Control**, **AI Chat**, **Camera**, **Aluminium**, **Antivirus** and **Server**. Files, Cleaner, Calls, Texts, Planner and People stay. Want only one? Tap it in the list.
 
 ### New in 2.0
 - **AtlaDrop** (in *Server*, and in the app list): send photos, files and text to another phone nearby, sealed, no internet needed. Both phones show four digits to check. *Beam to a computer* opens a page in any browser on your Wi-Fi

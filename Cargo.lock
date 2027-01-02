@@ -29,7 +29,7 @@ dependencies = [
 
 [[package]]
 name = "aluminium"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -37,7 +37,7 @@ dependencies = [
 
 [[package]]
 name = "beacon"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "harbor",
  "libc",
@@ -58,7 +58,7 @@ dependencies = [
 
 [[package]]
 name = "bridge"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "aluminium",
  "beacon",
@@ -190,21 +190,21 @@ dependencies = [
 
 [[package]]
 name = "disk"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "sha2",
 ]
 
 [[package]]
 name = "fathom"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "ferry"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "chacha20poly1305",
  "getrandom",
@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "forge"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "flate2",
  "libc",
@@ -278,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "harbor"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "libc",
  "serde",
@@ -350,7 +350,7 @@ dependencies = [
 
 [[package]]
 name = "keel"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "libc",
  "reef",
@@ -365,7 +365,7 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "market"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -396,7 +396,7 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
 name = "pc"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "disk",
  "serde_json",
@@ -407,7 +407,7 @@ dependencies = [
 
 [[package]]
 name = "pilot"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -426,7 +426,7 @@ dependencies = [
 
 [[package]]
 name = "porthole"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "libc",
  "serde",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "reef"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "aho-corasick",
  "libc",
@@ -554,7 +554,7 @@ dependencies = [
 
 [[package]]
 name = "shore"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -562,7 +562,7 @@ dependencies = [
 
 [[package]]
 name = "shutter"
-version = "2.0.0"
+version = "2.0.1"
 
 [[package]]
 name = "simd-adler32"
@@ -572,7 +572,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "strand"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -618,7 +618,7 @@ dependencies = [
 
 [[package]]
 name = "tide"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "harbor",
  "serde",
@@ -662,7 +662,7 @@ checksum = "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b"
 
 [[package]]
 name = "water"
-version = "2.0.0"
+version = "2.0.1"
 
 [[package]]
 name = "windows-link"
@@ -713,7 +713,7 @@ dependencies = [
 
 [[package]]
 name = "zipkit"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "flate2",
 ]

@@ -61,21 +61,24 @@ abstract class Body(val c: Context) {
 
 /** On Atlarilic OS: through Crew, the part of the system that may press and type. */
 class Hand(c: Context) : Body(c) {
-    private var reader: ImageReader? = null; private var long = 1170; private var shape = Point(); private val work = HandlerThread("film").apply { start() }; private val h = Handler(work.looper); private var last = 0L; private var due = false
+    @Volatile private var reader: ImageReader? = null; private var long = 1170; private var shape = Point(); private val work = HandlerThread("film").apply { start() }; private val h = Handler(work.looper); private var last = 0L; private var due = false
     override fun start(long: Int) { this.long = long; film.clear(); mirror() }
     private fun mirror() {
         val z = c.glass(); shape = z; val k = long / maxOf(z.x, z.y).toFloat(); val w = (z.x * k).toInt() / 2 * 2; val t = (z.y * k).toInt() / 2 * 2
         val r = ImageReader.newInstance(w, t, PixelFormat.RGBA_8888, 3); r.setOnImageAvailableListener({ take(r) }, h); val old = reader; reader = r; last = 0
-        Grip.ask("mirror", "w" to w, "h" to t, surface = r.surface); old?.close()
+        Grip.ask("mirror", "w" to w, "h" to t, surface = r.surface)
+        // Closed on the film thread, never while a picture is being copied out of it: that crashed AI Chat.
+        h.post { old?.close() }
     }
     /** Four pictures a second are plenty. The one that comes last is always kept. */
     private fun take(r: ImageReader) {
+        if (r !== reader) return
         val wait = last + 250 - SystemClock.elapsedRealtime(); if (wait > 0) { if (!due) { due = true; h.postDelayed({ due = false; take(r) }, wait) }; return }
         val i = runCatching { r.acquireLatestImage() }.getOrNull() ?: return
         try { val p = i.planes[0]; val wide = p.rowStride / p.pixelStride; val b = Bitmap.createBitmap(wide, i.height, Bitmap.Config.ARGB_8888); b.copyPixelsFromBuffer(p.buffer); film.add(if (wide == i.width) b else Bitmap.createBitmap(b, 0, 0, i.width, i.height)); last = SystemClock.elapsedRealtime() } catch (_: IllegalStateException) {} finally { i.close() }
     }
     override fun shoot() { if (c.glass() != shape) { film.clear(); mirror() }; var n = 0; while (film.empty && n++ < 30) Thread.sleep(50) }
-    override fun end() { runCatching { Grip.ask("ui.close") }; reader?.close(); reader = null; film.clear(); work.quitSafely() }
+    override fun end() { runCatching { Grip.ask("ui.close") }; val r = reader; reader = null; h.post { r?.close(); film.clear() }; work.quitSafely() }
     override fun ui() = Grip.ask("ui") as JSONObject
     override fun tap(x: Double, y: Double, hold: Boolean) { Grip.ask("tap", "x" to x, "y" to y, "hold" to if (hold) 700 else 45) }
     override fun swipe(a: JSONObject) { Grip.ask("swipe", "x" to a.getDouble("x"), "y" to a.getDouble("y"), "x2" to a.getDouble("x2"), "y2" to a.getDouble("y2"), "time" to a.getInt("ms")) }
