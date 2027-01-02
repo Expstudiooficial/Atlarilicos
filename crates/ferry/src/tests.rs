@@ -35,7 +35,7 @@ fn a_computer_drops_a_file_and_text_with_the_secret_address_only() {
     assert!(ask(format!("GET /{code} HTTP/1.1\r\n\r\n")).contains("Beam to Phone"));
     assert!(ask(format!("POST /{code}/up?name=..%2Fnotes.txt HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello")).contains("200 OK"));
     let j = last_in(&f); assert_eq!(j["peer"], "Computer"); assert_eq!(std::fs::read_to_string(j["saved"][0].as_str().unwrap()).unwrap(), "hello"); assert!(j["saved"][0].as_str().unwrap().ends_with("notes.txt"));
-    ask(format!("POST /{code}/clip HTTP/1.1\r\nContent-Length: 3\r\n\r\nabc")); assert_eq!(f.state()["clips"][0], "abc");
+    ask(format!("POST /{code}/clip HTTP/1.1\r\nContent-Length: 3\r\n\r\nabc")); assert_eq!(f.clips(), vec!["abc".to_string()]); assert!(f.clips().is_empty());
     f.lock().clip = "from phone".into(); assert!(ask(format!("GET /{code}/clip HTTP/1.1\r\n\r\n")).ends_with("from phone"));
     let src = dir("x").join("v.mp4"); std::fs::write(&src, b"video!").unwrap(); f.lock().shared.push(("v.mp4".into(), 6, Arc::new(File::open(&src).unwrap())));
     assert!(ask(format!("GET /{code}/get/0 HTTP/1.1\r\n\r\n")).ends_with("video!"));

@@ -50,12 +50,12 @@ impl Ferry {
     pub fn set_seen(&self, on: bool, name: &str) { let mut g = self.lock(); g.seen = on; if !name.trim().is_empty() { g.name = name.trim().chars().take(40).collect(); } if !on { g.peers.clear(); } }
     /// Everything the screen needs, in one answer.
     pub fn state(&self) -> Value {
-        let mut g = self.lock(); g.peers.retain(|_, p| p.seen.elapsed() < Duration::from_secs(9)); let clips: Vec<String> = std::mem::take(&mut g.clips_in);
+        let mut g = self.lock(); g.peers.retain(|_, p| p.seen.elapsed() < Duration::from_secs(9));
         json!({ "name": g.name, "seen": g.seen, "port": g.port,
             "peers": g.peers.values().map(|p| json!({ "name": p.name, "addr": p.addr.to_string() })).collect::<Vec<_>>(),
             "jobs": g.jobs.iter().map(|j| json!({ "id": j.id, "out": j.out, "peer": j.peer, "state": j.state.word(), "why": if let State::Failed(w) = &j.state { w.as_str() } else { "" }, "check": j.check, "got": j.got, "total": j.total,
                 "items": j.items.iter().map(|i| json!({ "name": i.name, "size": i.size, "mime": i.mime })).collect::<Vec<_>>(), "text": if j.state == State::Done { j.text.clone() } else { None }, "saved": j.saved.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>() })).collect::<Vec<_>>(),
-            "web": g.web.as_ref().map(|w| json!({ "port": w.port, "code": w.code })), "clips": clips })
+            "web": g.web.as_ref().map(|w| json!({ "port": w.port, "code": w.code })) })
     }
     pub fn answer(&self, id: u64, yes: bool) { let mut g = self.lock(); if let Some(j) = g.jobs.iter_mut().find(|j| j.id == id && j.state == State::Asking && !j.out) { j.answer = Some(yes); } self.cv.notify_all(); }
     /// Forgets finished transfers, once the phone has moved their files.
@@ -109,6 +109,8 @@ impl Ferry {
     }
     /// A file that came from the computer: it is kept at once, because only someone with the secret address can send.
     pub fn arrived(&self, p: PathBuf, size: u64) { let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(); self.add(|id| Job { id, out: false, peer: "Computer".into(), items: vec![Item { name, size, mime: String::new() }], text: None, got: size, total: size, state: State::Done, check: String::new(), saved: vec![p], answer: None }); }
+    /// Text the computer sent, each piece once. Only the service asks, so the screen cannot take it away.
+    pub fn clips(&self) -> Vec<String> { std::mem::take(&mut self.lock().clips_in) }
     pub fn clip_in(&self, t: String) { let mut g = self.lock(); g.clips_in.push(t); g.clips_in.truncate(20); }
     pub fn inbox(&self) -> PathBuf { self.lock().inbox.clone() }
 }

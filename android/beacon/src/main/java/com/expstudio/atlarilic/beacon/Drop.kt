@@ -67,7 +67,7 @@ class DropRun : Service() {
                 "done" -> if (!out) { got(j); runCatching { Native.ask("drop.forget", "id" to id) } }
                 "declined", "failed" -> if (!out) getSystemService(NotificationManager::class.java).cancel((100 + id).toInt())
             } }
-        s.getJSONArray("clips").let { c -> if (c.length() > 0) { val t = c.getString(c.length() - 1); getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("From the computer", t)); say("Text from the computer is on the clipboard", t.take(80)) } }
+        runCatching { Native.arr("drop.clips") }.getOrNull()?.let { c -> if (c.length() > 0) { val t = c.getString(c.length() - 1); getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("From the computer", t)); say("Text from the computer is on the clipboard", t.take(80)) } }
         val busy = jobs.any { it.getString("state") == "asking" || it.getString("state") == "going" } || beam
         if (busy) until = maxOf(until, System.currentTimeMillis() + 60_000) else if (System.currentTimeMillis() > until) stopSelf()
     }
@@ -98,7 +98,14 @@ class DropRun : Service() {
 /** The AtlaDrop screen: phones nearby, what is on its way, and the page for a computer. */
 class Drop : Screen() {
     private var items = listOf<Uri>(); private var text: String? = null; private var p2p: WifiP2pManager? = null; private var ch: WifiP2pManager.Channel? = null; private var near = listOf<WifiP2pDevice>()
-    private val tick = object : Runnable { override fun run() { if (stack.size == 1 && !isFinishing) refresh(); Native.ui.postDelayed(this, 900) } }
+    private var shown = ""
+    /** Redraws only when something you can see changed. Redrawing every second made the page blink as if it started again. */
+    private val tick = object : Runnable { override fun run() { if (stack.size == 1 && !isFinishing) { val k = runCatching { look(Ferry.state()) }.getOrDefault(""); if (k != shown) refresh() }; Native.ui.postDelayed(this, 900) } }
+    private fun look(s: JSONObject) = buildString {
+        append(s.optString("name")); append(s.isNull("web"))
+        s.getJSONArray("peers").objects().sortedBy { it.getString("addr") }.forEach { append('|').append(it.getString("name")).append(it.getString("addr")) }
+        s.getJSONArray("jobs").objects().forEach { j -> append('#').append(j.getLong("id")).append(j.getString("state")).append(j.getLong("got") * 50 / j.getLong("total").coerceAtLeast(1)) }
+    }
     override fun onCreate(b: Bundle?) { P.init(this); Ferry.start(this); take(intent); super.onCreate(b); DropRun.go(this); if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); take(i); DropRun.go(this); refresh() }
     override fun onResume() { super.onResume(); Native.ui.post(tick) }
@@ -110,7 +117,7 @@ class Drop : Screen() {
     }
     override fun home() = Page("AtlaDrop") {
         val s = runCatching { Ferry.state() }.getOrNull() ?: run { text("AtlaDrop could not start on this phone."); return@Page }
-        val peers = s.getJSONArray("peers").objects(); val jobs = s.getJSONArray("jobs").objects().reversed(); val l = Pearl.look
+        shown = look(s); val peers = s.getJSONArray("peers").objects().sortedBy { it.getString("name").lowercase() + it.getString("addr") }; val jobs = s.getJSONArray("jobs").objects().reversed(); val l = Pearl.look
         ring(if (peers.isEmpty()) "…" else "${peers.size}", if (peers.isEmpty()) "looking for phones" else if (peers.size == 1) "phone nearby" else "phones nearby", if (peers.isEmpty()) .3f else 1f)
         text("This phone shows up as ${s.getString("name")}. Phones need AtlaDrop open, and the same Wi-Fi or a direct link.")
         if (items.isNotEmpty() || text != null) { head("Ready to send"); row(if (items.isNotEmpty()) count(items.size, "file") else "Text", if (items.isEmpty()) text!!.take(60) else "Pick a phone below", R.drawable.ic_send) {}; button("Clear", false) { items = emptyList(); text = null; refresh() } }

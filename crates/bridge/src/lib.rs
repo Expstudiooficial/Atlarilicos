@@ -293,6 +293,7 @@ fn drop_(f: &str, a: &Value) -> R {
     Ok(match f {
         "seen" => { d.set_seen(arg(a, "on")?, a["name"].as_str().unwrap_or("")); Value::Null }
         "state" => d.state(),
+        "clips" => json!(d.clips()),
         "send" => { let addr = arg::<String>(a, "addr")?.parse().map_err(|_| "that phone's address is wrong")?; let text = a["text"].as_str().filter(|t| !t.is_empty()).map(String::from); json!(d.send(addr, files("files")?, text)) }
         "answer" => { d.answer(arg(a, "id")?, arg(a, "yes")?); Value::Null }
         "forget" => { d.forget(arg(a, "id")?); Value::Null }
