@@ -163,10 +163,16 @@ class Main : Activity() {
         button("Leave it all to the phone") { n.clear(); go(); d.dismiss() } }.setOnDismissListener { controls() } }
 
     companion object { const val LIT = 0xFFFFD54A.toInt()
+        /** What the helper knows, in words. */
+        fun learned(): String { val l = listOf("0", "1", "2", "3").mapNotNull { id -> P.data("helper.$id")?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } }; val k = l.maxByOrNull { it.optDouble("sure") }
+            if (k == null || k.optDouble("sure") < 0.5) return "It learns while you film with Steady on: move a little, in a place with things to see. Nothing leaves the phone."
+            val g = k.getJSONArray("gain"); val flip = g.getDouble(0) < 0 || g.getDouble(1) < 0; val late = k.optLong("late") / 1_000_000
+            return "It knows this camera: pictures come ${if (late > 0) "$late ms late" else if (late < 0) "${-late} ms early" else "right on time"}, and the frame moves ${(abs(g.getDouble(0)) * 100).roundToInt()}% and ${(abs(g.getDouble(1)) * 100).roundToInt()}% as far as first thought" + if (flip) ". It also turned a direction around that was wrong." else "." }
         val NOTES = listOf("DateTime", "DateTimeOriginal", "DateTimeDigitized", "OffsetTime", "OffsetTimeOriginal", "SubSecTime", "SubSecTimeOriginal", "Make", "Model", "FNumber", "ExposureTime", "PhotographicSensitivity", "ISOSpeedRatings", "FocalLength", "FocalLengthIn35mmFilm", "Flash", "WhiteBalance", "ApertureValue", "ShutterSpeedValue") }
 }
 class More : Screen() {
-    override fun home() = Page("Camera options") { text("Level and Steady are buttons above the video. The bright frame shows what gets recorded: Level keeps it straight however you turn the phone, Steady moves it against a shaking hand. Each works without the other."); settings(this) { k -> if (k == "own_lock" && P.b(k)) note("Used only if this phone lets other apps have its own lock. If the video turns out crooked, switch it off again.") } }
+    override fun home() = Page("Camera options") { text("Level and Steady are buttons above the video. The bright frame shows what gets recorded: Level keeps it straight however you turn the phone, Steady moves it against a shaking hand. Each works without the other."); settings(this) { k -> if (k == "own_lock" && P.b(k)) note("Used only if this phone lets other apps have its own lock. If the video turns out crooked, switch it off again.")
+            if (k == "helper" && P.b(k)) note(Main.learned()) } }
 }
 /** The big round button. */
 class Push(c: Context, private val video: Boolean, private val on: Boolean) : View(c) {

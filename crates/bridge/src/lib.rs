@@ -49,15 +49,26 @@ fn shore_(f: &str, a: &Value) -> R {
 
 #[cfg(feature = "shutter")]
 fn shutter_(f: &str, a: &Value) -> R {
-    use shutter::*; static TILT: Mutex<Option<(Tilt, Steady, (f64, f64))>> = Mutex::new(None); let mut g = TILT.lock().unwrap_or_else(|x| x.into_inner()); let n = |k: &str| a[k].as_f64().unwrap_or(0.0);
+    use shutter::{helper::{Helper, Known, SIDE}, *};
+    #[derive(Default)] struct Cam { tilt: Tilt, steady: Steady, room: (f64, f64), help: Helper }
+    static CAM: Mutex<Option<Cam>> = Mutex::new(None); let mut g = CAM.lock().unwrap_or_else(|x| x.into_inner()); let n = |k: &str| a[k].as_f64().unwrap_or(0.0); let t = or(a, "t", i64::MAX);
+    let known = |k: &Known| json!({ "gain": [k.gain.0, k.gain.1], "late": k.late, "sure": k.sure });
     Ok(match f {
         // Everything the sensors said since the last picture, and the tilt at the time of this one. Kind 1 is turning, 0 is gravity.
-        "tilt" => { let (k, m, room) = g.get_or_insert_default(); let room = *room;
-            for s in or::<Vec<(i64, i64, f64, f64, f64)>>(a, "s", vec![]) { if s.1 == 1 { k.turn(s.0, s.4); m.turn(s.0, s.2, s.3, room) } else { k.pull(s.0, s.2, s.3, s.4) } }
-            json!(k.at(or(a, "t", i64::MAX))) }
-        // Where the frame goes against shaking at that time, in pixels of the picture: [x, y].
-        "steady" => { let (_, m, room) = g.get_or_insert_default(); let (p, r) = shift(n("angle"), n("fa"), n("fb"), n("lens"), or(a, "front", false), m.at(or(a, "t", i64::MAX))); *room = r; json!([p.0, p.1]) }
-        "forget" => { *g = None; json!(true) }
+        "tilt" => { let c = g.get_or_insert_default();
+            for s in or::<Vec<(i64, i64, f64, f64, f64)>>(a, "s", vec![]) { if s.1 == 1 { c.tilt.turn(s.0, s.4); c.steady.turn(s.0, s.2, s.3, c.room) } else { c.tilt.pull(s.0, s.2, s.3, s.4) } }
+            json!(c.tilt.at(t)) }
+        // Where the frame goes against shaking at that time, in pixels of the picture: [x, y]. What the helper learned is used once it is sure.
+        "steady" => { let c = g.get_or_insert_default(); let k = c.help.known.clone(); let (gain, late) = if or(a, "helper", true) { (k.gain, k.late) } else { ((1.0, 1.0), 0) };
+            let (p, r) = shift_by(n("angle"), n("fa"), n("fb"), n("lens"), or(a, "front", false), c.steady.at(t - late), gain); c.room = r; json!([p.0, p.1]) }
+        // A small grey picture of the middle, as hex, for the helper to learn from.
+        "look" => { let c = g.get_or_insert_default(); let h = a["img"].as_str().unwrap_or("");
+            let img: Vec<u8> = (0..h.len() / 2).filter_map(|i| u8::from_str_radix(h.get(2 * i..2 * i + 2)?, 16).ok()).collect(); if img.len() != SIDE * SIDE { return Err("a small picture has 64 by 64 points".into()); }
+            c.help.look(t, img, n("scale"), n("lens"), or(a, "front", false), &c.steady); known(&c.help.known) }
+        "known" => known(&g.get_or_insert_default().help.known),
+        // A new start. What the helper knew about this camera, if it was kept, comes along.
+        "forget" => { let k = a.get("known").filter(|k| k.is_object()).map(|k| Known { gain: (k["gain"][0].as_f64().unwrap_or(1.0), k["gain"][1].as_f64().unwrap_or(1.0)), late: k["late"].as_i64().unwrap_or(0), sure: k["sure"].as_f64().unwrap_or(0.0) });
+            *g = Some(Cam { help: Helper::new(k.unwrap_or_default()), ..Default::default() }); json!(true) }
         "fit" => json!(fit(n("w"), n("h"), n("pw"), n("ph"), n("range"))),
         _ => return Err("unknown".into()),
     })

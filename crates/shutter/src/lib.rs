@@ -1,6 +1,7 @@
 //! Shutter: how far the phone is tilted, and how much of the picture has to go so that a level frame always fits.
 //! Angles are in radians, turning left is positive, 0 is the phone standing upright.
 use std::{collections::VecDeque, f64::consts::{PI, TAU}};
+pub mod helper;
 
 /// From -PI to PI.
 pub fn wrap(a: f64) -> f64 { let x = (a + PI).rem_euclid(TAU) - PI; if x == -PI { PI } else { x } }
@@ -33,7 +34,7 @@ impl Tilt {
 /// Small shakes up, down and to the sides, from the turning sensor. Slow moves that are meant, such as following a runner, pass.
 /// Angles are around the screen's two flat axes: `x` points right, `y` points up.
 #[derive(Default)]
-pub struct Steady { raw: (f64, f64), calm: (f64, f64), last: Option<i64>, past: VecDeque<(i64, f64, f64)> }
+pub struct Steady { raw: (f64, f64), calm: (f64, f64), last: Option<i64>, past: VecDeque<(i64, f64, f64)>, path: VecDeque<(i64, f64, f64)> }
 impl Steady {
     /// How quickly the calm path follows the real one, in seconds. Shorter lets more shake through, longer needs more room.
     const FOLLOW: f64 = 0.45;
@@ -46,25 +47,32 @@ impl Steady {
             let keep = |raw: f64, calm: &mut f64, r: f64| { let r = r.max(0.0); let d = raw - *calm; if d.abs() > r { *calm = raw - d.signum() * r } };
             keep(self.raw.0, &mut self.calm.0, room.0); keep(self.raw.1, &mut self.calm.1, room.1);
             self.past.push_back((t, self.raw.0 - self.calm.0, self.raw.1 - self.calm.1)); if self.past.len() > 600 { self.past.pop_front(); }
+            self.path.push_back((t, self.raw.0, self.raw.1)); if self.path.len() > 600 { self.path.pop_front(); }
         } }
         if self.last.is_none_or(|l| t > l) { self.last = Some(t); }
     }
     /// How far the phone is turned away from the calm path at time `t`: what the frame has to make up.
-    pub fn at(&self, t: i64) -> (f64, f64) {
-        let Some(i) = self.past.iter().rposition(|p| p.0 <= t) else { return self.past.front().map_or((0.0, 0.0), |p| (p.1, p.2)) }; let a = self.past[i];
-        match self.past.get(i + 1) { Some(b) if b.0 > a.0 => { let f = (t - a.0) as f64 / (b.0 - a.0) as f64; (a.1 + (b.1 - a.1) * f, a.2 + (b.2 - a.2) * f) } _ => (a.1, a.2) }
-    }
+    pub fn at(&self, t: i64) -> (f64, f64) { between(&self.past, t) }
+    /// How far the phone has turned in all, at time `t`. Only differences of it mean something.
+    pub fn turned(&self, t: i64) -> Option<(f64, f64)> { let (a, b) = (self.path.front()?, self.path.back()?); (t >= a.0 && t <= b.0).then(|| between(&self.path, t)) }
+}
+fn between(l: &VecDeque<(i64, f64, f64)>, t: i64) -> (f64, f64) {
+    let Some(i) = l.iter().rposition(|p| p.0 <= t) else { return l.front().map_or((0.0, 0.0), |p| (p.1, p.2)) }; let a = l[i];
+    match l.get(i + 1) { Some(b) if b.0 > a.0 => { let f = (t - a.0) as f64 / (b.0 - a.0) as f64; (a.1 + (b.1 - a.1) * f, a.2 + (b.2 - a.2) * f) } _ => (a.1, a.2) }
 }
 /// Where the smaller frame goes against a shake, in pixels of the picture, and how far it may go, as turns for [Steady].
 /// `angle` is how the frame is turned in the picture, `fa` and `fb` are how far it may move along its own width and height,
 /// `lens` is the focal length in pixels, and `off` what [Steady::at] said.
-pub fn shift(angle: f64, fa: f64, fb: f64, lens: f64, front: bool, off: (f64, f64)) -> ((f64, f64), (f64, f64)) {
+pub fn shift(angle: f64, fa: f64, fb: f64, lens: f64, front: bool, off: (f64, f64)) -> ((f64, f64), (f64, f64)) { shift_by(angle, fa, fb, lens, front, off, (1.0, 1.0)) }
+/// The same, with what the [helper::Helper] learned: how much stronger, or which way, each side has to go.
+pub fn shift_by(angle: f64, fa: f64, fb: f64, lens: f64, front: bool, off: (f64, f64), gain: (f64, f64)) -> ((f64, f64), (f64, f64)) {
     let (ca, sa) = (angle.cos().abs(), angle.sin().abs()); let (fa, fb) = (fa.max(0.0), fb.max(0.0)); let lens = if lens.is_finite() && lens > 1.0 { lens } else { 1000.0 };
     // The frame is a turned box. The straight box that fits in it is where its middle may go.
     let (bx, by) = if ca >= sa { (fa, fb) } else { (fb, fa) }; let k = 1f64.min(fa / (bx * ca + by * sa).max(1e-9)).min(fb / (bx * sa + by * ca).max(1e-9)); let (rx, ry) = (bx * k, by * k);
     // Turning around the phone's x moves what is seen up or down, around its y to the side. A selfie is a mirror, so the side goes the other way.
-    let way = if front { -1.0 } else { 1.0 }; let x = (way * lens * off.1.tan()).clamp(-rx, rx); let y = (-lens * off.0.tan()).clamp(-ry, ry);
-    ((x, y), ((ry / lens).atan(), (rx / lens).atan()))
+    let way = if front { -1.0 } else { 1.0 }; let (gx, gy) = (gain.0.abs().max(0.2), gain.1.abs().max(0.2));
+    let x = (gain.0 * way * lens * off.1.tan()).clamp(-rx, rx); let y = (-gain.1 * lens * off.0.tan()).clamp(-ry, ry);
+    ((x, y), ((ry / (lens * gy)).atan(), (rx / (lens * gx)).atan()))
 }
 /// The biggest factor a `w` x `h` frame can have so that it stays inside `pw` x `ph` while it turns up to `range` either way.
 pub fn fit(w: f64, h: f64, pw: f64, ph: f64, range: f64) -> f64 {

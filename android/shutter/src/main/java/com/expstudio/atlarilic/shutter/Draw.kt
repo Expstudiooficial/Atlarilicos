@@ -44,9 +44,18 @@ class Draw {
         val p = GLES20.glGetAttribLocation(prog, "a"); GLES20.glEnableVertexAttribArray(p); GLES20.glVertexAttribPointer(p, 2, GLES20.GL_FLOAT, false, 0, box); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         if (time != 0L) EGLExt.eglPresentationTimeANDROID(dpy, s, time); EGL14.eglSwapBuffers(dpy, s)
     }
-    fun end() { EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(dpy, none); EGL14.eglDestroyContext(dpy, ctx) }
+    private var small: EGLSurface? = null; private val grab = ByteBuffer.allocateDirect(SIDE * SIDE * 4).order(ByteOrder.nativeOrder())
+    /** A small grey picture of the middle of the camera picture, [r] pixels from the middle to each side, as hex for the helper. */
+    fun look(st: FloatArray, pw: Double, ph: Double, r: Double): String {
+        val s = small ?: EGL14.eglCreatePbufferSurface(dpy, conf, intArrayOf(EGL14.EGL_WIDTH, SIDE, EGL14.EGL_HEIGHT, SIDE, EGL14.EGL_NONE), 0).also { small = it }
+        put(s, 0, 0, SIDE, SIDE, st, pw, ph, Turn.size(r, r), null, 0.0, 0); grab.clear(); GLES20.glReadPixels(0, 0, SIDE, SIDE, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, grab)
+        val out = StringBuilder(SIDE * SIDE * 2); val hex = "0123456789abcdef"
+        for (i in 0 until SIDE * SIDE) { val v = ((grab.get(i * 4).toInt() and 255) * 77 + (grab.get(i * 4 + 1).toInt() and 255) * 150 + (grab.get(i * 4 + 2).toInt() and 255) * 29) shr 8; out.append(hex[v shr 4]).append(hex[v and 15]) }
+        return out.toString()
+    }
+    fun end() { small?.let { EGL14.eglMakeCurrent(dpy, none, none, ctx); EGL14.eglDestroySurface(dpy, it) }; small = null; EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(dpy, none); EGL14.eglDestroyContext(dpy, ctx) }
     private companion object {
-        const val OES = GLES11Ext.GL_TEXTURE_EXTERNAL_OES
+        const val OES = GLES11Ext.GL_TEXTURE_EXTERNAL_OES; const val SIDE = 64
         const val VERT = "attribute vec2 a; uniform vec4 to; uniform vec2 off; varying highp vec2 p; void main() { p = vec2(to.x * a.x + to.y * a.y, to.z * a.x + to.w * a.y) + off; gl_Position = vec4(a, 0.0, 1.0); }"
         const val FRAG = "#extension GL_OES_EGL_image_external : require\nprecision highp float; varying highp vec2 p; uniform samplerExternalOES t; uniform mat4 st; uniform vec2 size; uniform vec4 cut; uniform vec2 mid; uniform float line;\n" +
             "void main() { vec2 u = p / size + 0.5; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; } vec3 c = texture2D(t, (st * vec4(u, 0.0, 1.0)).xy).rgb;\n" +

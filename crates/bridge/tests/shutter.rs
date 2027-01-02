@@ -16,3 +16,10 @@ fn a_shaking_hand_moves_the_frame() {
     }
     assert!(most > 5.0, "the frame hardly moved: {most}");
 }
+
+#[test]
+fn the_helper_is_kept_and_read_back() {
+    ask(json!({"m": "shutter.forget", "known": {"gain": [-1.1, 0.9], "late": 15000000, "sure": 0.9}}));
+    let k = ask(json!({"m": "shutter.known"})); assert_eq!(k["gain"][0], -1.1); assert_eq!(k["late"], 15000000);
+    let img: String = (0..64 * 64).map(|i| format!("{:02x}", (i * 7 % 251) as u8)).collect(); let k = ask(json!({"m": "shutter.look", "t": 1, "img": img, "scale": 8.0, "lens": 1400.0, "front": false})); assert_eq!(k["gain"][1], 0.9);
+}

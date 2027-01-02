@@ -1,4 +1,4 @@
-<!-- Try Atlarilic 1.6.2: steady camera that works -->
+<!-- Try Atlarilic 1.6.2: steady camera that works, with a helper that learns -->
 **Atlarilic 1.6 on any phone with Android 8 or newer, or in an app such as Virtual Master.** Your own system stays as it is, and every app can be uninstalled again.
 
 1. Download `Try-Atlarilic-1.6.2.apk` and open it. Allow the installation once.
@@ -11,6 +11,7 @@ Do you have an older Try Atlarilic? This one goes over it and your things stay. 
 - 1.6.1 had a mistake: in video the camera stopped drawing, so nothing was steadied. Fixed, and now tested the way the phone asks
 - **Steady** is its own button above the video, next to *Level*. Each works without the other
 - The frame has more room to move now, so bigger shakes are taken out too
+- **A tiny helper that learns.** Every other picture it takes a small grey look at the middle, measures how far the picture really moved, and compares that with the turning sensor. From that it learns how strong the steadying has to be, which way (a sensor mounted the other way round gets fixed by itself), and how late the pictures come. It is a handful of numbers trained on your phone while you film, kept for the next time. Nothing leaves the phone. Camera options shows what it has learned; switch it off there if you like
 
 ### 1.6.1: steady video
 - **The bright frame now also moves up, down and to the sides** against a shaking hand, not only turns. What is recorded stays calm, and a slow pan still follows you. The phone's turning sensor says how far it moved, and the frame moves the same amount the other way

@@ -603,6 +603,7 @@ shutter	Video	small	bool	true		Smaller files with the newer format
 shutter	Video	steady	pick	ours	ours|phone|off	Steady video against a shaking hand
 shutter	Video	ours	word			Ours: the frame follows the shake, a little closer picture
 shutter	Video	phone	word			The phone's own, where it has one
+shutter	Video	helper	bool	true		A tiny helper that learns from the video how to steady it better
 shutter	Photo	grid	bool	false		Show a grid
 shutter	Photo	timer	pick	0	0|3|10	Seconds to wait before a photo
 shutter	Photo	mirror	bool	false		Save selfies like in a mirror
