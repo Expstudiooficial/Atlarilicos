@@ -1,12 +1,40 @@
 **On a Windows PC:** download `AtlarilicOS.exe` and open it. It gets the rest by itself. If you have an older version, it offers the update by itself; or close the phone and open the new program. Your apps and files stay.
 
-**On a phone:** `atlarilic-1.6.0-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
+**On a phone:** `atlarilic-2.0.0-arm64.img.xz`. This erases the phone. Read "Put it on a phone" in the README first.
 
-**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-1.6.0.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
+**Just looking, on any phone or in Virtual Master:** `Try-Atlarilic-2.0.0.apk`. It puts our home screen and apps on any Android 8 or newer, and changes nothing else. This is not the whole system.
 
 **Only the apps:** the `.apk` files install on any Android 8 or newer phone. If one does not go over the older version, remove that first.
 
-### New in 1.6: Atla, our own AI helper
+### New in 2.0: everything talks to everything
+**AtlaDrop** (in the app list, or *Share* from any app)
+- Photos, videos, files and text go straight from phone to phone. No internet, no cloud, no account
+- Both phones need AtlaDrop open and the same Wi-Fi. No shared Wi-Fi? *Link two phones straight to each other* makes a direct Wi-Fi link
+- Sealed on the way (X25519 and ChaCha20-Poly1305, fresh keys each time). Both phones show the same four digits: if they match, nobody is in between
+- Nothing comes in until you tap *Take it*. Files land in Downloads, folder AtlaDrop. Text goes to the clipboard
+- **Beam to a computer**: open the address it shows in any browser on the same Wi-Fi. Drop files in, send text both ways, download files from the phone. This part is plain http with a secret address, so use it at home, not on a cafe's Wi-Fi
+
+**Atla is faster and does more**
+- Timers, alarms, flashlight, Wi-Fi, Bluetooth, dark mode, volume, brightness and opening apps happen at once, without the AI and without the internet
+- Hold the side key for Atla: AI Chat has a button that opens the right Android page
+- Aluminium's *Sum it up with Atla* puts a short summary of the page in Atla's pop-up
+- Your own programs from Code can be Atla's tools: in Code, a program's menu, *Let Atla run it*. Then say "run my weather script for Vienna"
+- It slows down when the phone gets hot
+
+**Camera**
+- The steady helper now learns each lens on its own: wide, main and tele
+- When the phone gets hot it looks less often and keeps video at 30 frames
+
+**More**
+- **Macros** find buttons that moved: a tap remembers what the button says, and finds it again when the app puts it somewhere else. If two look the same, it taps the usual place
+- **Code**: *Put on the home screen* makes a button that runs a program
+- **Looks as files**: Control, Looks, *Save this look as a file* and *Open a look file*. Share yours. A look file can change only colours, water, motion, wallpaper and icons
+- **Update one app at a time**: Antivirus, *Update or go back: Atlarilic apps*. Each file is checked against GitHub's fingerprint, and Android checks our signature. If an update is bad, *Go back to the built-in version* keeps your data
+- **Check that everything works**: one page in Control shows what each app still needs from Android, and opens the right place
+
+**Honest part**: all of this passed its tests on a computer and was built for the phone, but none of the 2.0 parts were tried on a real phone yet. AtlaDrop between two real phones and the direct Wi-Fi link are the most likely to need fixes. Tell us.
+
+### From 1.6: Atla, our own AI helper
 iPhones have Siri, others have Gemini, and now Atlarilic has **Atla**. Tell it what you want and it does it on your phone, in any app: it looks at the screen, taps, types, scrolls, opens and closes apps, and tells you when it is done. A drop of water stays at the top with what it is doing and a **Stop** button.
 
 **Open it** from the water panel, with any gesture of the home screen, from Android's quick settings, or the way your phone calls its assistant. Talk or type.

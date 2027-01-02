@@ -16,7 +16,7 @@ class Main : Screen() {
         /** Every app of 1.6.0 or newer is new enough, except those that changed later: they name the first version with the change (1.6.1 is 10601).
          *  Add an app here when it changes, so people who have the rest only get that one again. */
         const val BASE = 10600L
-        val since = mapOf("shutter" to 10602L, "fathom" to 10603L, "shore" to 10601L)
+        val since = mapOf("shutter" to 20000L, "fathom" to 20000L, "shore" to 20000L, "reef" to 20000L, "aluminium" to 20000L, "beacon" to 20000L)
     }
     @Suppress("DEPRECATION") private fun number(pkg: String): Long = runCatching { packageManager.getPackageInfo(pkg, 0).let { if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong() } }.getOrDefault(-1L)
     private fun have(p: Part) = number(p.pkg) >= 0

@@ -18,9 +18,16 @@ A phone system built on Android 17, by Exp_Studio. White, calm, and changeable d
 | **Antivirus** | Checks apps before they install and files as they appear, and shows who can use your camera, location and more |
 | **Cleaner** | Frees storage. Everything it cleans can be undone |
 | **AI Chat** | AI on the phone, no internet needed. Models bigger than memory stream from storage. **Atla** lives here: a helper that looks at the screen and taps, types and scrolls for you |
-| **Server** | Turns the phone into a server: websites, file sharing, proxy, ad-blocking DNS, database, webhooks |
+| **Server** | Turns the phone into a server: websites, file sharing, proxy, ad-blocking DNS, database, webhooks. **AtlaDrop** lives here: files and text to nearby phones and to a computer's browser |
 | **Maker** | Design things in 3D and print them on a Bambu Lab printer. Also [for Windows](https://github.com/Expstudiooficial/Atlarilicos/tree/maker). You can remove it |
 | **PyCmd** | A console with Python. You can remove it |
+
+### New in 2.0
+
+- **AtlaDrop**: photos, files and text straight to a phone nearby, sealed, with no internet. Four digits on both screens show nobody is in between. *Beam to a computer* works from any browser on your Wi-Fi.
+- **Atla** does simple things at once without the AI (timers, lights, Wi-Fi, apps), sums up pages from Aluminium, runs programs you share with it from Code, and can sit on the side key.
+- **Macros** find buttons that moved. **Looks** save and open as files. **Antivirus** updates one app at a time and can go back. **Control** checks what each app still needs.
+- Not tried on a real phone yet. Tell us what breaks.
 
 ### New in 1.6
 
@@ -70,7 +77,7 @@ Windows may warn that the program is from an unknown publisher, because it is no
 
 ## Look at it without changing your phone
 
-`Try-Atlarilic-1.6.0.apk` puts Atlarilic's home screen, Atlarium, Files, browser and more on any Android 8 or newer, also inside an app that runs a second Android such as Virtual Master. It has everything inside and every app can be uninstalled again. This is the look and the apps, not the whole system: such apps cannot start another system's image. Code, PC Apps, Macros and the desktop need the real Atlarilic OS.
+`Try-Atlarilic-2.0.0.apk` puts Atlarilic's home screen, Atlarium, Files, browser and more on any Android 8 or newer, also inside an app that runs a second Android such as Virtual Master. It has everything inside and every app can be uninstalled again. This is the look and the apps, not the whole system: such apps cannot start another system's image. Code, PC Apps, Macros and the desktop need the real Atlarilic OS.
 
 ## Put it on a phone
 

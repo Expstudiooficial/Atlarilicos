@@ -1,11 +1,21 @@
-<!-- Try Atlarilic 1.6.3: Atla on the side key -->
-**Atlarilic 1.6 on any phone with Android 8 or newer, or in an app such as Virtual Master.** Your own system stays as it is, and every app can be uninstalled again.
+<!-- Try Atlarilic 2.0: AtlaDrop and a faster Atla -->
+**Atlarilic 2.0 on any phone with Android 8 or newer, or in an app such as Virtual Master.** Your own system stays as it is, and every app can be uninstalled again.
 
-1. Download `Try-Atlarilic-1.6.3.apk` and open it. Allow the installation once.
+1. Download `Try-Atlarilic-2.0.0.apk` and open it. Allow the installation once.
 2. Tap *Install everything*. Android asks about each app.
 3. Tap *Make it the home screen*.
 
-Do you have an older Try Atlarilic? This one goes over it and your things stay. It installs only the apps that changed, not all of them again. Coming from 1.6.2, that is only **AI Chat**. From 1.6.1, **Camera** and **AI Chat**. Coming from 1.6.0, **Camera** and **Home and Control**. Want only one? Tap it in the list.
+Do you have an older Try Atlarilic? This one goes over it and your things stay. It installs only the apps that changed: coming from 1.6, that is **Home and Control**, **AI Chat**, **Camera**, **Aluminium**, **Antivirus** and **Server**. Files, Cleaner, Calls, Texts, Planner and People stay. Want only one? Tap it in the list.
+
+### New in 2.0
+- **AtlaDrop** (in *Server*, and in the app list): send photos, files and text to another phone nearby, sealed, no internet needed. Both phones show four digits to check. *Beam to a computer* opens a page in any browser on your Wi-Fi
+- **Atla** does timers, alarms, lights, Wi-Fi and opening apps at once, without the AI. It can sum up a page from Aluminium, and it can go on the side key
+- **Camera** learns each lens on its own and eases off when the phone is hot
+- **Looks** can be saved as a file and opened again
+- **Antivirus** updates one app at a time from our releases page, and can go back to the version you had
+- **Control** has a page that checks what each app still needs
+
+None of the 2.0 parts were tried on a real phone yet. Tell us what breaks.
 
 ### New in 1.6.2: steady video that really works
 - 1.6.1 had a mistake: in video the camera stopped drawing, so nothing was steadied. Fixed, and now tested the way the phone asks

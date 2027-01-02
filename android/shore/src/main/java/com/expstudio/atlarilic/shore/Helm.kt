@@ -28,6 +28,7 @@ class Helm : Screen() {
             head("This phone"); for (g in Phone.groups.filter { g -> ours || Phone.all.any { it.group == g && it.kind != "part" && (it.kind != "page" || Phone.opens(this@Helm, Phone.page(it.key))) } }) row(g, Phone.all.count { it.group == g }.let { count(it, "setting") }, Phone.icon(g)) { phone.group(g) }
             head("Home screen"); row("Water panel", "Brightness, volume, music and switches", R.drawable.ic_drop) { startActivity(Panel.intent(this@Helm)) }; row("Looks and home screen", count(own.size, "option"), R.drawable.ic_image) { looks() }
             head("System")
+            Check.missing(this@Helm).let { m -> row("Check that everything works", if (m == 0) "Everything is allowed" else "${count(m, "thing")} to allow", if (m == 0) R.drawable.ic_check else R.drawable.ic_warn, tint = if (m == 0) Pearl.look.accent else Pearl.look.warn) { check() } }
             row("Atlarium", "Browser, mail, maps, chats and more", R.drawable.ic_download) { shop() }
             Google.state(this@Helm)?.let { row("Google services", if (it) "On" else "Off", R.drawable.ic_globe) { google() } }
             if (!ours) row("New versions", "Try Atlarilic and the whole system", R.drawable.ic_refresh) { Allow.go(this@Helm, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Updates.PAGE))) } else row("System updates", if (Updates.mine.isEmpty()) "" else "Version ${Updates.mine}", R.drawable.ic_refresh) { updates() }

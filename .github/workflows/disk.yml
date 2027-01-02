@@ -3,7 +3,7 @@ name: ARM64 disk for VM apps
 on:
   workflow_dispatch:
     inputs:
-      tag: { description: "The version to make it from", default: "v1.6.0", required: true }
+      tag: { description: "The version to make it from", default: "v2.0.0", required: true }
       publish: { description: "Put it on the releases page", type: boolean, default: true }
 permissions:
   contents: write
