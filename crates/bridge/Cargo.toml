@@ -12,7 +12,7 @@ harbor = ["dep:harbor", "dep:zipkit"]
 reef = ["dep:reef", "dep:market"]
 tide = ["dep:tide", "dep:harbor"]
 fathom = ["dep:fathom", "dep:beacon", "dep:pilot"]
-beacon = ["dep:beacon"]
+beacon = ["dep:beacon", "dep:ferry"]
 macros = []
 forge = ["dep:forge"]
 aluminium = ["dep:aluminium"]
@@ -41,6 +41,7 @@ tide = { path = "../tide", optional = true }
 fathom = { path = "../fathom", optional = true }
 pilot = { path = "../pilot", optional = true }
 beacon = { path = "../beacon", optional = true }
+ferry = { path = "../ferry", optional = true }
 aluminium = { path = "../aluminium", optional = true }
 strand = { path = "../strand", optional = true }
 shutter = { path = "../shutter", optional = true }

@@ -23,6 +23,7 @@ pub fn call(q: &[u8]) -> Vec<u8> {
             #[cfg(feature = "fathom")] ("fathom", f) => fathom_(f, &a),
             #[cfg(feature = "fathom")] ("atla", f) => atla::atla_(f, &a),
             #[cfg(feature = "beacon")] ("beacon", f) => beacon_(f, &a),
+            #[cfg(feature = "beacon")] ("drop", f) => drop_(f, &a),
             #[cfg(feature = "forge")] ("forge", f) => forge_(f, &a),
             #[cfg(feature = "aluminium")] ("aluminium", f) => aluminium_(f, &a),
             #[cfg(any(feature = "calls", feature = "texts", feature = "planner", feature = "people"))] ("strand", f) => strand_(f, &a),
@@ -274,6 +275,33 @@ fn forge_(f: &str, a: &Value) -> R {
 #[cfg(feature = "fathom")] use chat::fathom_;
 #[cfg(feature = "fathom")] mod atla;
 
+#[cfg(feature = "beacon")]
+/// AtlaDrop. Files come from the phone as open file numbers, so the engine never needs to read the phone's storage.
+#[cfg(feature = "beacon")]
+fn drop_(f: &str, a: &Value) -> R {
+    use ferry::{web, Ferry, Item};
+    use std::{fs::File, os::fd::FromRawFd};
+    static F: OnceLock<Arc<Ferry>> = OnceLock::new();
+    // Takes over each file number it is given, so none is left open, even when something else is wrong.
+    let files = |k: &str| -> Result<Vec<(Item, File)>, String> { let l = a[k].as_array().cloned().unwrap_or_default(); let mut out = vec![]; let mut bad = None;
+        for x in l { let fd = x["fd"].as_i64().unwrap_or(-1); if fd < 0 { bad = Some("a file could not be opened"); continue; } let file = unsafe { File::from_raw_fd(fd as i32) };
+            let size = file.metadata().map(|m| m.len()).unwrap_or(0); let size = x["size"].as_u64().filter(|s| *s > 0).unwrap_or(size);
+            out.push((Item { name: x["name"].as_str().unwrap_or("file").into(), size, mime: x["mime"].as_str().unwrap_or("").into() }, file)); }
+        if let Some(b) = bad { return Err(b.into()); } Ok(out) };
+    if f == "start" { let name = arg::<String>(a, "name")?; let inbox = arg::<PathBuf>(a, "inbox")?; if F.get().is_none() { let _ = F.set(Ferry::start(&name, &inbox).map_err(e)?); } return Ok(Value::Null); }
+    let d = F.get().ok_or("AtlaDrop has not started")?;
+    Ok(match f {
+        "seen" => { d.set_seen(arg(a, "on")?, a["name"].as_str().unwrap_or("")); Value::Null }
+        "state" => d.state(),
+        "send" => { let addr = arg::<String>(a, "addr")?.parse().map_err(|_| "that phone's address is wrong")?; let text = a["text"].as_str().filter(|t| !t.is_empty()).map(String::from); json!(d.send(addr, files("files")?, text)) }
+        "answer" => { d.answer(arg(a, "id")?, arg(a, "yes")?); Value::Null }
+        "forget" => { d.forget(arg(a, "id")?); Value::Null }
+        "beam" => if arg::<bool>(a, "on")? { let (port, code) = web::start(d).map_err(e)?; json!({ "port": port, "code": code }) } else { web::stop(d); Value::Null },
+        "clip" => { d.lock().clip = arg::<String>(a, "text")?.chars().take(200_000).collect(); Value::Null }
+        "share" => { let l = files("files")?; d.lock().shared = l.into_iter().map(|(i, f)| (ferry::safe_name(&i.name), i.size, Arc::new(f))).collect(); Value::Null }
+        _ => return Err("unknown".into()),
+    })
+}
 #[cfg(feature = "beacon")]
 fn beacon_(f: &str, a: &Value) -> R {
     use beacon::*;

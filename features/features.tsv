@@ -405,6 +405,9 @@ beacon	Staying on	wake	bool	true		Keep running with the screen off
 beacon	Staying on	wifi_only	bool	true		Pause without Wi-Fi or cable
 beacon	Staying on	battery_min	int	15	0..80	Pause below this battery (%)
 beacon	Staying on	hot_max	int	48	38..60	Pause above this battery heat (°C)
+beacon	AtlaDrop	drop_name	text			Name other phones see
+beacon	AtlaDrop	drop_keep	int	10	1..120	Stay ready this many minutes
+beacon	AtlaDrop	drop_clip	bool	true		Put text that comes in on the clipboard
 beacon	Service	k_site	act			Website or shared folder
 beacon	Service	k_proxy	act			Web proxy in front of other servers
 beacon	Service	k_tcp	act			Port forward

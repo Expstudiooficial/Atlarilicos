@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beam to {name}</title>
+<style>
+:root{--a:#0F74BD;--bg:#eef6fb;--card:#fff;--t:#10243a}@media(prefers-color-scheme:dark){:root{--bg:#07131d;--card:#0f2333;--t:#e6f1f8}}
+body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--t)}main{max-width:720px;margin:0 auto;padding:24px}h1{font-size:26px;margin:8px 0 4px}p{opacity:.75;margin:4px 0 16px}
+.card{background:var(--card);border-radius:28px;padding:20px;margin:14px 0;box-shadow:0 6px 24px #0f74bd22}
+#drop{border:2px dashed var(--a);border-radius:22px;padding:36px;text-align:center;cursor:pointer;transition:.2s}#drop.on{background:#0f74bd18;transform:scale(1.01)}
+button{background:var(--a);color:#fff;border:0;border-radius:999px;padding:11px 20px;font-size:15px;cursor:pointer;margin:6px 6px 0 0}textarea{width:100%;box-sizing:border-box;min-height:90px;border-radius:18px;border:1px solid #0f74bd55;padding:12px;font:inherit;background:transparent;color:inherit}
+.bar{height:8px;border-radius:9px;background:#0f74bd22;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--a);width:0}li{margin:6px 0}a{color:var(--a)}
+</style></head><body><main>
+<h1>Beam to {name}</h1><p>Files and text go straight to the phone over your Wi-Fi. Keep this page only on your own network.</p>
+<div class="card"><div id="drop">Drop files here, or click to pick them</div><input id="pick" type="file" multiple hidden><ul id="sent"></ul></div>
+<div class="card"><b>Text</b><textarea id="txt" placeholder="Type or paste, then send it to the phone's clipboard"></textarea>
+<button onclick="sendText()">Send to the phone</button><button onclick="getText()">Get the phone's clipboard</button></div>
+<div class="card"><b>From the phone</b><ul id="list"><li>Nothing shared yet</li></ul><button onclick="list()">Look again</button></div>
+</main><script>
+const base=location.pathname.replace(/\/$/,'');const d=document.getElementById('drop'),p=document.getElementById('pick');
+d.onclick=()=>p.click();p.onchange=()=>up([...p.files]);d.ondragover=e=>{e.preventDefault();d.classList.add('on')};d.ondragleave=()=>d.classList.remove('on');d.ondrop=e=>{e.preventDefault();d.classList.remove('on');up([...e.dataTransfer.files])};
+function up(fs){for(const f of fs){const li=document.createElement('li');li.textContent=f.name;const b=document.createElement('div');b.className='bar';const i=document.createElement('i');b.appendChild(i);li.appendChild(b);document.getElementById('sent').appendChild(li);
+const x=new XMLHttpRequest();x.open('POST',base+'/up?name='+encodeURIComponent(f.name));x.upload.onprogress=e=>i.style.width=(e.loaded/e.total*100)+'%';x.onload=()=>{i.style.width='100%';li.firstChild.textContent=f.name+(x.status==200?' - on the phone':' - did not work')};x.onerror=()=>li.firstChild.textContent=f.name+' - did not work';x.send(f)}}
+async function sendText(){const t=document.getElementById('txt').value;if(!t)return;await fetch(base+'/clip',{method:'POST',body:t});document.getElementById('txt').value='';document.getElementById('txt').placeholder='Sent. It is on the phone\'s clipboard.'}
+async function getText(){const r=await fetch(base+'/clip');const t=await r.text();document.getElementById('txt').value=t||'';if(!t)document.getElementById('txt').placeholder='The phone shares its clipboard while AtlaDrop is open on it.'}
+async function list(){const r=await fetch(base+'/list');const l=await r.json();const u=document.getElementById('list');u.innerHTML='';if(!l.length){u.innerHTML='<li>Nothing shared yet</li>';return}l.forEach((f,i)=>{const li=document.createElement('li');const a=document.createElement('a');a.href=base+'/get/'+i;a.textContent=f.name;li.appendChild(a);li.append(' '+(f.size/1048576).toFixed(1)+' MB');u.appendChild(li)})}
+list();setInterval(list,5000);
+</script></body></html>
