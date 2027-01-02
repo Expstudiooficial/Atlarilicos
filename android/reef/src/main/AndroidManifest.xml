@@ -33,6 +33,7 @@
         <receiver android:name=".Start" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
         <service android:name=".Fresh" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <receiver android:name=".Installed" android:exported="false"/>
+        <receiver android:name=".OursInstalled" android:exported="false"/>
         <service android:name=".Daily" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
     </application>
 </manifest>

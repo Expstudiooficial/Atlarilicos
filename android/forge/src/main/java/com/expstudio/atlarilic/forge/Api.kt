@@ -22,6 +22,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** Who may run code. An answer belongs to an app and its maker's signature, so a fake with the same name starts from nothing. */
+/** Programs the person shared with Atla, by file name. Only Atla, signed like this app, can see or run them. */
+object Shared {
+    fun dir(c: Context) = java.io.File(c.filesDir, "programs")
+    fun names(c: Context): List<String> = (P.data("atla")?.let(::JSONArray)?.strings().orEmpty()).filter { java.io.File(dir(c), it).isFile }
+    fun set(c: Context, n: String, on: Boolean) = P.save("atla", JSONArray((names(c) - n + if (on) listOf(n) else emptyList()).distinct()).toString())
+}
+
 object Allowed {
     fun key(c: Context, pkg: String): String? = runCatching { val s = c.packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!.apkContentsSigners.first(); "$pkg ${Core.hash(s.toCharsString()).take(40)}" }.getOrNull()
     private fun all() = P.data("allowed")?.let(::JSONObject) ?: JSONObject()
@@ -45,6 +52,8 @@ class Api : ContentProvider() {
         when (m) {
             "state" -> state()
             "run" -> run(x ?: Bundle())
+            "tools" -> { atla(); Bundle().apply { putStringArray("names", Shared.names(context!!).toTypedArray()) } }
+            "tool" -> tool(x ?: Bundle())
             "exec" -> exec(x ?: Bundle())
             "install" -> install(x?.getStringArray("what")?.ifEmpty { null } ?: throw EngineError("Say what to install"), "install")
             "size" -> { mine(a).work.size(x?.getInt("columns") ?: 80, x?.getInt("rows") ?: 24); Bundle() }
@@ -59,6 +68,18 @@ class Api : ContentProvider() {
     private fun state(): Bundle {
         val k = who().second; val s = Core.state()
         return Bundle().apply { putInt("api", 1); putStringArray("languages", Core.langs.map { it.id }.toTypedArray()); putStringArray("installed", (s.getJSONArray("languages").strings() + s.getJSONArray("extra").strings()).toTypedArray()); putString("details", Native.obj("forge.langs").toString()); putString("folder", "/home/b${2_000_100_000 + box}"); putLong("free", s.getLong("free")); Allowed.get(k).let { putBoolean("allowed", it?.optBoolean("run") == true || own()); putBoolean("network", it?.optBoolean("net") == true || own()) } }
+    }
+    /** Only AI Chat, made by us, may run the programs the person shared with it. */
+    private fun atla() { val c = context!!; val p = callingPackage ?: throw EngineError("Unknown app"); if (p != "com.expstudio.atlarilic.fathom" || c.packageManager.checkSignatures(c.packageName, p) != PackageManager.SIGNATURE_MATCH) throw EngineError("Only Atla may do this") }
+    private fun tool(x: Bundle): Bundle {
+        atla(); val c = context!!; val n = x.getString("name").orEmpty(); if (n !in Shared.names(c)) throw EngineError("The person has not shared this program with Atla")
+        val f = java.io.File(Shared.dir(c), n); val l = Core.byFile(n) ?: throw EngineError("Code does not know this kind of file"); val code = f.readBytes()
+        val v = Core.check(String(code)); if (v.level == "blocked") throw EngineError("The safety check blocked this program: " + v.why.joinToString(". "))
+        if (!Core.has(l.id)) throw EngineError("${l.name} is not installed in Code yet")
+        val net = if (P.b("net")) runCatching { Core.dns(c) }.getOrNull() else null
+        val w = Core.Work(l, mapOf(l.file to code), listOfNotNull(x.getString("input")?.takeIf { it.isNotBlank() }), android.os.Process.myUid() % 100_000, net, minOf(P.i("secs"), 120), P.i("mem"))
+        val out = StringBuilder(); val r = w.go { _, b -> synchronized(out) { if (out.length < 20_000) out.append(String(b)) } }; Allowed.log("Atla", l.name, n)
+        return Bundle().apply { putString("out", out.toString().replace(Regex("\u001b\\[[0-9;?]*[A-Za-z]"), "").takeLast(8000)); putInt("code", r.optInt("code")); putString("why", r.optString("why")) }
     }
     private fun own() = Binder.getCallingUid() == android.os.Process.myUid()
     private fun who(): Pair<String, String> { val p = callingPackage ?: throw EngineError("Unknown app"); return p to (Allowed.key(context!!, p) ?: throw EngineError("Unknown app")) }

@@ -91,7 +91,8 @@ class Deck : Service() {
                 if (m.app.isEmpty()) throw EngineError("Choose an app first. A hidden screen needs something to show")
                 d = Grip.arr("screens").objects().firstOrNull { s -> s.getJSONArray("tasks").objects().any { it.getString("app").startsWith("$pkg/") } }?.getInt("display") ?: Screens.new(c, m.app).also { own = true }
             } else if (m.app.isNotEmpty()) { Grip.ask("open", "app" to m.app, "display" to 0); Thread.sleep(P.i("settle") * 1000L) }
-            val id = Grip.ask("play", "steps" to m.steps, "display" to d, "speed" to m.speed / 100.0, "loops" to m.loops, "gap" to m.gap) as Int
+            val steps = if (P.b("heal")) m.steps else JSONArray(m.steps.toString()).also { a -> for (i in 0 until a.length()) a.getJSONObject(i).remove("mark") }
+            val id = Grip.ask("play", "steps" to steps, "display" to d, "speed" to m.speed / 100.0, "loops" to m.loops, "gap" to m.gap) as Int
             Run(id, m.name, d, own, System.currentTimeMillis())
         }, fail) { r -> runs[r.job] = r; up(c) { it.show() }; if (m.until > 0) Native.ui.postDelayed({ if (runs[r.job] === r) stop(r) {} }, m.until * 60_000L); done(r) }
     }

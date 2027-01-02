@@ -313,6 +313,7 @@ reef	Scan	r_update	act			Update malware fingerprints
 reef	Protection	pycmd_auto	bool	true		Keep PyCmd on its newest version
 reef	Scan	r_pycmd	act			Update PyCmd now
 reef	Scan	r_apps	act			Atlarium: get apps, also from Google Play
+reef	Scan	r_ours	act			Update or go back: Atlarilic apps
 reef	Getting apps	apps_wifi	bool	true		Download apps only on Wi-Fi
 reef	Getting apps	apps_auto	bool	true		Keep apps from the checklist up to date
 reef	Scan	r_vault	act			Quarantine
@@ -447,6 +448,7 @@ beacon	Tools	n_import	act			Paste a configuration
 macros	Recording	countdown	int	3	0..10	Seconds before recording starts
 macros	Playing	settle	int	3	1..30	Seconds to wait for an app to open
 macros	Playing	awake	bool	true		Keep going with the screen off
+macros	Playing	heal	bool	true		Find buttons that moved
 macros	Hidden screens	bg_size	pick	three_quarters	full|three_quarters|small	Picture size, smaller is faster
 macros	Hidden screens	bg_turn	pick	auto	auto|portrait|landscape	Which way up
 macros	Hidden screens	bg_close	bool	false		Close the screen when the macro ends

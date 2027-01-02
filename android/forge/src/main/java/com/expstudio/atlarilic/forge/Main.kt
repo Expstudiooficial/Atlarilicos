@@ -50,11 +50,21 @@ class Main : Screen() {
             f.writeText(l.hello); edit(f)
         }
     }
-    private fun manage(f: File) = choose(f.name, listOf("Rename", "Share", "Delete")) { i -> when (i) {
+    private fun manage(f: File) = choose(f.name, listOf("Rename", "Share", "Delete", if (f.name in Shared.names(this)) "Atla may not run it" else "Let Atla run it", "Put on the home screen")) { i -> when (i) {
         0 -> ask("Rename", "Name", f.name) { t -> val to = File(dir, t.trim().replace('/', '_')); if (t.isBlank() || to.exists() || !f.renameTo(to)) note("That name does not work"); refresh() }
         1 -> startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, f.readText()).putExtra(Intent.EXTRA_SUBJECT, f.name), null))
         2 -> confirm("Delete ${f.name}?", "It cannot be brought back.", "Delete") { f.delete(); refresh() }
+        3 -> { val on = f.name !in Shared.names(this); Shared.set(this, f.name, on); note(if (on) "Atla can run ${f.name} now. Ask it to." else "Atla cannot run ${f.name} anymore") }
+        4 -> pin(f)
     } }
+    /** A button on the home screen that runs the program. The key stops other apps from starting it through the button's door. */
+    private fun pin(f: File) {
+        val key = P.data("pin.${f.name}") ?: java.util.UUID.randomUUID().toString().also { P.save("pin.${f.name}", it) }
+        val i = Intent(this, Main::class.java).setAction(RUN).putExtra("name", f.name).putExtra("key", key).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val s = android.content.pm.ShortcutInfo.Builder(this, "run.${f.name}").setShortLabel(f.name.substringBeforeLast('.').take(20).ifEmpty { f.name }).setLongLabel("Run ${f.name}").setIcon(android.graphics.drawable.Icon.createWithResource(this, R.mipmap.icon_forge)).setIntent(i).build()
+        val m = getSystemService(android.content.pm.ShortcutManager::class.java); if (m?.isRequestPinShortcutSupported != true) return note("This home screen cannot take buttons")
+        m.requestPinShortcut(s, null)
+    }
 
     private fun edit(f: File) {
         work?.stop(); work = null; said.setLength(0); ended = ""; val l = Core.byFile(f.name)
@@ -119,6 +129,9 @@ class Main : Screen() {
     }
 
     private fun take(i: Intent) {
+        if (i.action == RUN) { val n = i.getStringExtra("name").orEmpty(); val k = i.getStringExtra("key"); i.action = null
+            val f = File(dir, n); if (n.contains('/') || !f.isFile || k == null || k != P.data("pin.$n")) return note("That program is not here anymore")
+            while (stack.size > 1) stack.removeAt(stack.size - 1); edit(f); Core.byFile(n)?.let { go(f, it) }; return }
         val what = i.getStringArrayExtra("install"); if (what != null) {
             i.removeExtra("install"); val by = i.getStringExtra("for")?.let { p -> runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(p, 0)).toString() }.getOrNull() } ?: "An app"
             confirm("Install ${what.joinToString { Core.nameOf(it) }}?", "$by needs it. It is downloaded from Alpine Linux and stays inside the sandbox. ${what.mapNotNull { Core.lang(it)?.get }.sum().let { if (it > 0) "About $it MB." else "" }}", "Install") { install(what.toList()) { note("Installed. You can go back to the app now."); setResult(RESULT_OK) } }; return
@@ -129,4 +142,5 @@ class Main : Screen() {
                 val b = contentResolver.openInputStream(u)!!.use { it.readBytes() }; if (b.size > 1 shl 20) throw EngineError("That file is too big to edit"); File(dir, name).apply { writeBytes(b) } }, { note(it) }) { f -> while (stack.size > 1) stack.removeAt(stack.size - 1); edit(f) }
         }
     }
+    companion object { const val RUN = "com.expstudio.atlarilic.forge.RUN" }
 }

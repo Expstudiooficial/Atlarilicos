@@ -26,6 +26,7 @@ pub const ALL: &[Tool] = &[
     t("phone", "Changes something on the phone itself.", &[("what", "string:volume|brightness|flashlight|wifi|bluetooth|dark_mode|do_not_disturb|battery_saver", ""), ("value", "integer", "Percent for volume and brightness, otherwise 1 for on and 0 for off")], &["what", "value"], true),
     t("timer", "Starts a timer.", &[("seconds", "integer", ""), ("label", "string", "")], &["seconds"], false),
     t("alarm", "Sets an alarm.", &[("hour", "integer", "0 to 23"), ("minute", "integer", "0 to 59"), ("label", "string", "")], &["hour", "minute"], false),
+    t("run_script", "Runs one of the person's own programs from the Code app and gives you what it printed. Only programs they shared with you.", &[("name", "string", "Name of the program"), ("input", "string", "Words to give it, if any")], &["name"], false),
     t("remember", "Keeps a short note for next time. Only when the person asks you to remember something. Never passwords, card or ID numbers.", &[("note", "string", "One sentence")], &["note"], false),
 ];
 pub fn find(name: &str) -> Option<&'static Tool> { ALL.iter().find(|t| t.name == name) }

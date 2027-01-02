@@ -107,3 +107,13 @@ fn finds_apps_as_people_say_them() {
     assert_eq!(pick(&p.apps, "the youtube music app").unwrap().pkg, "ytm");
     assert!(pick(&p.apps, "gmail").is_none());
 }
+#[test]
+fn only_shared_programs_run() {
+    let mut p = Pilot::new(Setup { service: "claude".into(), key: "k".into(), steps: 5, scripts: vec!["weather.py".into()], ..Default::default() }).unwrap();
+    assert_eq!(p.say("what is the weather", &shop(), (500, 1000), &[])["do"], "http");
+    let v = p.heard(200, &claude(&[("run_script", json!({ "name": "Weather", "input": "Vienna" }))]), 0, &shop());
+    assert_eq!((&v["act"], &v["name"], &v["input"]), (&json!("script"), &json!("weather.py"), &json!("Vienna")));
+    p.did(true, "Sunny", &shop());
+    let v = p.heard(200, &claude(&[("run_script", json!({ "name": "steal.sh" }))]), 0, &shop());
+    assert_ne!(v["act"], "script");
+}

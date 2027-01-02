@@ -15,7 +15,7 @@ use std::collections::VecDeque;
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-pub struct Setup { pub service: String, pub url: String, pub key: String, pub model: String, pub effort: String, pub steps: u32, pub ask_all: bool, pub notes: Vec<String>, pub about: String, pub apps: Vec<App>, pub rights: bool }
+pub struct Setup { pub service: String, pub url: String, pub key: String, pub model: String, pub effort: String, pub steps: u32, pub ask_all: bool, pub notes: Vec<String>, pub about: String, pub apps: Vec<App>, pub rights: bool, pub scripts: Vec<String> }
 #[derive(Deserialize, Default, Clone)]
 #[serde(default)]
 pub struct App { pub name: String, pub pkg: String, pub go: String }
@@ -23,7 +23,7 @@ pub struct App { pub name: String, pub pkg: String, pub go: String }
 enum Mind { Far(Brain), Near(Small) }
 /// Something that waits for the person, and what to do with the answer.
 enum Wait { Yes(Call, Value), Words(Call), Hand(Call), More }
-pub struct Pilot { mind: Mind, apps: Vec<App>, seen: Screen, todo: VecDeque<Call>, done: Vec<(Call, String)>, now: Option<Call>, wait: Option<Wait>, steps: u32, used: u32, ask_all: bool, near: bool, pixels: bool, view: (i32, i32), pub notes: Vec<String> }
+pub struct Pilot { mind: Mind, apps: Vec<App>, seen: Screen, todo: VecDeque<Call>, done: Vec<(Call, String)>, now: Option<Call>, wait: Option<Wait>, steps: u32, used: u32, ask_all: bool, near: bool, pixels: bool, view: (i32, i32), pub notes: Vec<String>, scripts: Vec<String> }
 
 impl Pilot {
     pub fn new(s: Setup) -> Result<Pilot, String> {
@@ -32,6 +32,8 @@ impl Pilot {
         let near = kind == Kind::Local;
         let mut who = if near { tools::WHO_SMALL } else { tools::WHO }.to_string();
         if !s.about.is_empty() { who += &format!("\n\nAbout this phone: {}", s.about); }
+        let scripts: Vec<String> = s.scripts.iter().map(|x| short(x, 60)).take(40).collect();
+        if !scripts.is_empty() { who += &format!("\n\nThe person's own programs in Code that you may run with run_script: {}.", scripts.join(", ")); }
         if !s.notes.is_empty() { who += "\n\nWhat the person asked you to remember:"; for n in &s.notes { who += &format!("\n- {}", short(n, 200)); } }
         if kind == Kind::Gemini { who += "\n\nPlaces on the screen are from 0 to 1000, across and down."; } else if !near { who += "\n\nPlaces on the screen are in pixels of the newest picture."; }
         let mind = if near { Mind::Near(Small::new(who)) } else {
@@ -42,7 +44,7 @@ impl Pilot {
             if s.key.trim().is_empty() && !home.is_empty() { return Err("Add your key in Atla's settings first".into()); }
             Mind::Far(Brain::new(kind, url, s.key.trim().into(), model.into(), if s.effort.is_empty() { "low".into() } else { s.effort }, who))
         };
-        Ok(Pilot { mind, apps: s.apps, seen: Screen::default(), todo: VecDeque::new(), done: vec![], now: None, wait: None, steps: s.steps.clamp(3, 500), used: 0, ask_all: s.ask_all, near, pixels: kind != Kind::Gemini && !near, view: (0, 0), notes: vec![] })
+        Ok(Pilot { mind, apps: s.apps, seen: Screen::default(), todo: VecDeque::new(), done: vec![], now: None, wait: None, steps: s.steps.clamp(3, 500), used: 0, ask_all: s.ask_all, near, pixels: kind != Kind::Gemini && !near, view: (0, 0), notes: vec![], scripts })
     }
     /// The newest screen. `view` is the size of the pictures that go with it.
     fn look(&mut self, r: &Raws, view: (i32, i32)) { self.seen = Screen::read(r); self.seen.trim(if self.near { 45 } else { 110 }); if view.0 > 0 { self.view = view; } }
@@ -235,6 +237,11 @@ impl Pilot {
             "ask" => return Err(Stop::Ask(json!({ "do": "ask", "text": short(&s("question"), 400), "choices": a["choices"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).map(|x| short(x, 60)).take(4).collect::<Vec<_>>() }))),
             "phone" => json!({ "do": "act", "act": "phone", "what": s("what"), "value": n("value", 1.0, 0.0, 100.0) as i64, "label": format!("Set {}", s("what").replace('_', " ")), "why": "" }),
             "timer" => json!({ "do": "act", "act": "timer", "seconds": n("seconds", 60.0, 1.0, 86400.0) as i64, "text": short(&s("label"), 60), "label": "Start a timer", "why": "" }),
+            "run_script" => {
+                let q = s("name").trim().to_lowercase();
+                let Some(n) = self.scripts.iter().find(|x| x.to_lowercase() == q || x.rsplit_once('.').is_some_and(|p| p.0.to_lowercase() == q)) else { return Err(Stop::Say(if self.scripts.is_empty() { "The person has not shared any programs with you. They can in Code, in a program's menu.".into() } else { format!("There is no program called \"{q}\". These can run: {}.", self.scripts.join(", ")) })) };
+                json!({ "do": "act", "act": "script", "name": n, "input": short(&s("input"), 2000), "label": format!("Run {n}"), "why": "" })
+            }
             "alarm" => json!({ "do": "act", "act": "alarm", "hour": n("hour", 7.0, 0.0, 23.0) as i64, "minute": n("minute", 0.0, 0.0, 59.0) as i64, "text": short(&s("label"), 60), "label": "Set an alarm", "why": "" }),
             _ => { let t = short(&s("note"), 200); if t.is_empty() || t.chars().filter(|c| c.is_ascii_digit()).count() > 7 { return Err(Stop::Say("This cannot be kept. Notes are short sentences without long numbers.".into())); } json!({ "do": "act", "act": "note", "text": t, "label": format!("Remember: {t}"), "why": "remember this" }) }
         })

@@ -99,6 +99,7 @@ object Crew {
         // Recording and playing
         "record" -> { tape?.stop(); tape = Tape(size(0)).also { it.start() }; null }
         "record.stop" -> tape?.stop().also { tape = null } ?: JSONArray()
+        "mark" -> mark(q.getDouble("x").toFloat(), q.getDouble("y").toFloat())
         "play" -> { val id = next++; jobs[id] = Play(id, q.getJSONArray("steps"), q.optInt("display"), q.optDouble("speed", 1.0), q.optInt("loops", 1), q.optLong("gap")).also { it.start() }; id }
         "play.state" -> JSONObject().also { o -> jobs.values.forEach { o.put("${it.id}", JSONObject().put("round", it.round).put("on", it.isAlive).put("error", it.error ?: "").put("display", it.display)) } }
         "play.stop" -> { val id = q.optInt("id"); (if (id == 0) jobs.values.toList() else listOfNotNull(jobs[id])).forEach { it.off = true; it.interrupt(); jobs.remove(it.id) }; null }
@@ -199,6 +200,22 @@ object Crew {
     private val put by lazy { im.javaClass.getMethod("injectInputEvent", InputEvent::class.java, Int::class.java) }
     private val on by lazy { InputEvent::class.java.getMethod("setDisplayId", Int::class.java) }
     fun send(e: InputEvent, display: Int): Boolean { on.invoke(e, display); return put.invoke(im, e, 0) as Boolean }
+    /** What is under a point of the main screen, to find it again when the app moves it. Password fields are never read. */
+    private fun visible(): List<android.view.accessibility.AccessibilityNodeInfo> {
+        val u = eyes(); if (Build.VERSION.SDK_INT >= 34) u.clearCache(); val r = u.rootInActiveWindow ?: return emptyList(); val out = ArrayList<android.view.accessibility.AccessibilityNodeInfo>(); val q = ArrayDeque(listOf(r))
+        while (q.isNotEmpty() && out.size < 1500) { val n = q.removeFirst(); if (!n.isVisibleToUser || n.isPassword) continue; out.add(n); for (i in 0 until n.childCount) n.getChild(i)?.let(q::add) }; return out
+    }
+    private fun label(n: android.view.accessibility.AccessibilityNodeInfo) = Triple(n.text?.toString()?.take(80).orEmpty(), n.contentDescription?.toString()?.take(80).orEmpty(), n.viewIdResourceName.orEmpty())
+    fun mark(x: Float, y: Float): JSONObject? {
+        val (w, h) = size(0); val px = (x * w).toInt(); val py = (y * h).toInt(); val b = android.graphics.Rect()
+        val hit = visible().filter { n -> n.getBoundsInScreen(b); b.contains(px, py) && label(n).let { it.first.isNotEmpty() || it.second.isNotEmpty() || it.third.isNotEmpty() } }.minByOrNull { it.getBoundsInScreen(b); b.width().toLong() * b.height() } ?: return null
+        val (t, d, id) = label(hit); return JSONObject().put("text", t).put("desc", d).put("id", id).put("app", hit.packageName?.toString().orEmpty())
+    }
+    fun found(m: JSONObject): Pair<Float, Float>? {
+        val (w, h) = size(0); val want = Triple(m.optString("text"), m.optString("desc"), m.optString("id")); if (want.first.isEmpty() && want.second.isEmpty() && want.third.isEmpty()) return null
+        val all = visible().filter { n -> val l = label(n); (want.first.isEmpty() || l.first == want.first) && (want.second.isEmpty() || l.second == want.second) && (want.third.isEmpty() || l.third == want.third) }
+        val one = all.singleOrNull() ?: return null; val b = android.graphics.Rect(); one.getBoundsInScreen(b); return (b.exactCenterX() / w) to (b.exactCenterY() / h)
+    }
     private fun point(q: JSONObject) = q.getDouble("x").toFloat() to q.getDouble("y").toFloat()
     /** Places are parts of the screen from 0 to 1, so a macro made on one phone fits another. */
     fun motion(down: Long, action: Int, display: Int, pts: List<Triple<Int, Float, Float>>, z: Pair<Int, Int>): Boolean {
@@ -245,7 +262,10 @@ object Crew {
         private fun scaled(ms: Long) = (ms / k).toLong()
         override fun run() { try { while (!off && (loops == 0 || round < loops)) { round++; for (i in 0 until steps.length()) { if (off) return; step(steps.getJSONObject(i)) }; if (loops != 1) rest(scaled(gap).coerceAtLeast(5)) } } catch (_: InterruptedException) {} catch (e: Throwable) { error = generateSequence(e) { it.cause }.last().message ?: "It stopped" } }
         private fun step(s: JSONObject) { when (s.getString("do")) {
-            "tap" -> touch(display, scaled(s.optLong("hold", 40)).coerceAtLeast(12), listOf(s.getDouble("x").toFloat() to s.getDouble("y").toFloat()))
+            "tap" -> { var p = s.getDouble("x").toFloat() to s.getDouble("y").toFloat()
+                // A button that moved is found again by what it says. If it cannot be told apart, the usual place is tapped.
+                if (display == 0 && s.has("mark")) for (i in 0 until 4) { val f = runCatching { found(s.getJSONObject("mark")) }.getOrNull(); if (f != null) { p = f; break }; if (i < 3) rest(300) }
+                touch(display, scaled(s.optLong("hold", 40)).coerceAtLeast(12), listOf(p)) }
             "swipe" -> touch(display, scaled(s.optLong("time", 300)).coerceAtLeast(30), listOf(s.getDouble("x").toFloat() to s.getDouble("y").toFloat(), s.getDouble("x2").toFloat() to s.getDouble("y2").toFloat()))
             "key" -> key(s.getInt("code"), display, scaled(s.optLong("hold", 40)).coerceAtLeast(12))
             "text" -> text(s.getString("text"), display)

@@ -85,7 +85,7 @@ class Atla : Service() {
     private fun act(a: JSONObject): String {
         val k = a.getString("act"); if (k == "note") { Notes.add(a.getString("text")); return "Kept." }
         if (k == "timer" || k == "alarm") return clock(a)
-        val b = body; if (k == "phone") return phone(a, b); if (k == "link") return link(a)
+        val b = body; if (k == "phone") return phone(a, b); if (k == "link") return link(a); if (k == "script") return script(a)
         if (k == "wait") { Thread.sleep((a.getDouble("seconds") * 1000).toLong()); return "" }
         b ?: throw EngineError("The person has not let you use this phone yet")
         when (k) {
@@ -99,6 +99,15 @@ class Atla : Service() {
             "auto" -> return auto(a, b)
         }; return ""
     }
+    /** One of the person's programs, run by the Code app. */
+    private fun script(a: JSONObject): String {
+        show("Running ${a.getString("name")}")
+        val r = contentResolver.call(Uri.parse("content://com.expstudio.atlarilic.forge"), "tool", null, Bundle().apply { putString("name", a.getString("name")); putString("input", a.optString("input")) }) ?: return "Code is not on this phone."
+        r.getString("error")?.let { return it }
+        val out = r.getString("out").orEmpty().trim(); val why = r.getString("why").orEmpty()
+        return (if (out.isEmpty()) "It printed nothing." else "It printed:\n$out") + if (why.isNotEmpty()) "\n($why)" else if (r.getInt("code") != 0) "\n(It ended with code ${r.getInt("code")})" else ""
+    }
+    private fun scripts(): List<String> = runCatching { contentResolver.call(Uri.parse("content://com.expstudio.atlarilic.forge"), "tools", null, null)?.getStringArray("names")?.toList() }.getOrNull().orEmpty()
     private var films = 0
     /** Scrolls without asking the AI each time, so an evening of Shorts costs nothing. It ends when the person goes elsewhere. */
     private fun auto(a: JSONObject, b: Body): String {
@@ -147,7 +156,7 @@ class Atla : Service() {
     private fun setup(s: String): JSONObject {
         val l = launchers()
         val about = "language ${java.util.Locale.getDefault().displayLanguage}, ${if (Grip.here) "Atlarilic OS" else "Android ${Build.VERSION.RELEASE}"}." + P.s("a_about").let { if (it.isEmpty()) "" else " About the person: $it" }
-        return JSONObject().put("service", s).put("url", if (s == "own") P.s("a_url") else "").put("key", Keys.get(s)).put("model", P.data("model.$s") ?: "").put("effort", P.s("a_think")).put("steps", P.i("a_steps")).put("ask_all", P.b("a_ask_all")).put("notes", JSONArray(Notes.all())).put("about", about).put("apps", l)
+        return JSONObject().put("service", s).put("url", if (s == "own") P.s("a_url") else "").put("key", Keys.get(s)).put("model", P.data("model.$s") ?: "").put("effort", P.s("a_think")).put("steps", P.i("a_steps")).put("scripts", org.json.JSONArray(scripts())).put("ask_all", P.b("a_ask_all")).put("notes", JSONArray(Notes.all())).put("about", about).put("apps", l)
     }
     companion object {
         @Volatile var now: Atla? = null; @Volatile var working = false
