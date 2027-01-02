@@ -55,6 +55,17 @@ impl Steady {
         match self.past.get(i + 1) { Some(b) if b.0 > a.0 => { let f = (t - a.0) as f64 / (b.0 - a.0) as f64; (a.1 + (b.1 - a.1) * f, a.2 + (b.2 - a.2) * f) } _ => (a.1, a.2) }
     }
 }
+/// Where the smaller frame goes against a shake, in pixels of the picture, and how far it may go, as turns for [Steady].
+/// `angle` is how the frame is turned in the picture, `fa` and `fb` are how far it may move along its own width and height,
+/// `lens` is the focal length in pixels, and `off` what [Steady::at] said.
+pub fn shift(angle: f64, fa: f64, fb: f64, lens: f64, front: bool, off: (f64, f64)) -> ((f64, f64), (f64, f64)) {
+    let (ca, sa) = (angle.cos().abs(), angle.sin().abs()); let (fa, fb) = (fa.max(0.0), fb.max(0.0)); let lens = if lens.is_finite() && lens > 1.0 { lens } else { 1000.0 };
+    // The frame is a turned box. The straight box that fits in it is where its middle may go.
+    let (bx, by) = if ca >= sa { (fa, fb) } else { (fb, fa) }; let k = 1f64.min(fa / (bx * ca + by * sa).max(1e-9)).min(fb / (bx * sa + by * ca).max(1e-9)); let (rx, ry) = (bx * k, by * k);
+    // Turning around the phone's x moves what is seen up or down, around its y to the side. A selfie is a mirror, so the side goes the other way.
+    let way = if front { -1.0 } else { 1.0 }; let x = (way * lens * off.1.tan()).clamp(-rx, rx); let y = (-lens * off.0.tan()).clamp(-ry, ry);
+    ((x, y), ((ry / lens).atan(), (rx / lens).atan()))
+}
 /// The biggest factor a `w` x `h` frame can have so that it stays inside `pw` x `ph` while it turns up to `range` either way.
 pub fn fit(w: f64, h: f64, pw: f64, ph: f64, range: f64) -> f64 {
     let at = |a: f64| { let (s, c) = (a.sin().abs(), a.cos().abs()); (pw / (w * c + h * s)).min(ph / (w * s + h * c)) }; let n = 90;
@@ -84,6 +95,13 @@ mod tests {
         assert!(worst < 0.004, "{worst}"); assert!(pan > 0.2);
     }
     #[test] fn the_frame_stops_at_the_edge() { let mut k = Steady::default(); for i in 0..400 { k.turn(i * 5_000_000, 1.0, 0.0, (0.03, 0.03)); } let (x, _) = k.at(i64::MAX); assert!((x - 0.03).abs() < 1e-9, "{x}"); }
+    #[test] fn the_move_stays_inside() {
+        // Tipping the top of the phone away makes the picture run down, so the frame goes down with it.
+        let ((x, y), room) = shift(0.0, 50.0, 80.0, 1000.0, false, (0.01, 0.0)); assert!(x.abs() < 1e-9 && (y + 10.0).abs() < 0.01, "{y}"); assert!((room.0 - 0.08f64.atan()).abs() < 1e-9 && (room.1 - 0.05f64.atan()).abs() < 1e-9);
+        let ((x, _), _) = shift(0.0, 50.0, 80.0, 1000.0, false, (0.0, 1.0)); assert_eq!(x, 50.0); let ((x, _), _) = shift(0.0, 50.0, 80.0, 1000.0, true, (0.0, 0.02)); assert!(x < -19.0);
+        // A frame turned a quarter swaps its room, one turned halfway between has less of it.
+        let (_, r) = shift(PI / 2.0, 50.0, 80.0, 1000.0, false, (0.0, 0.0)); assert!((r.1 - 0.08f64.atan()).abs() < 1e-6); let (_, r) = shift(PI / 4.0, 50.0, 80.0, 1000.0, false, (0.0, 0.0)); assert!(r.0 < 0.05 && r.1 < 0.05);
+    }
     #[test] fn quarters() { assert_eq!(quarter(1.5, 0), 1); assert_eq!(quarter(0.8, 0), 0); assert_eq!(quarter(-1.6, 0), 3); assert_eq!(quarter(3.1, 1), 2); }
     #[test] fn between_two_readings() { let mut k = Tilt::default(); k.pull(0, 0.0, 9.81, 0.0); k.turn(0, 1.0); k.turn(100_000_000, 1.0); assert!((k.at(50_000_000) - 0.05).abs() < 1e-6); }
 }

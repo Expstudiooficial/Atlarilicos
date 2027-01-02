@@ -74,6 +74,7 @@ class Main : Activity() {
             clock = null; val f = eye.flash
             if (lamp) t.addView(round(R.drawable.ic_flash, "Flash: ${if (video && f != "on") "off" else f}", f == "on" || f == "auto" && !video) { val n = if (video) (if (f == "on") "off" else "on") else when (f) { "off" -> "auto"; "auto" -> "on"; else -> "off" }; P.save("flash", n); eye.flash = n; eye.again(); tell(if (video) "Light $n" else "Flash $n"); controls() }, dp(48), dp(48))
             if (video) t.addView(round(R.drawable.ic_level, "Keep level", P.b("level")) { P.set("level", !P.b("level")); tell(if (P.b("level")) "The video stays level, however you turn the phone" else "Level is off"); start(); controls() }, dp(48), dp(48))
+            if (video) t.addView(round(R.drawable.ic_wave, "Steady", P.s("steady") == "ours") { val on = P.s("steady") != "ours"; P.set("steady", if (on) "ours" else "off"); tell(if (on) "Steady: the bright frame moves against a shaking hand" else "Steady is off"); start(); controls() }, dp(48), dp(48))
             else t.addView(round(R.drawable.ic_clock, "Timer: ${P.s("timer")} seconds", P.s("timer") != "0") { val l = P.def("timer").choices; val n = l[(l.indexOf(P.s("timer")) + 1) % l.size]; P.set("timer", n); tell(if (n == "0") "No timer" else "Photo after $n seconds"); controls() }, dp(48), dp(48))
             t.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); t.addView(round(R.drawable.ic_sun, "Set by hand", !eye.hand.off || eye.hand.bright != 0 || eye.hand.focus != null || eye.hand.white != 1) { byHand() }, dp(48), dp(48)); if (!locked) t.addView(round(R.drawable.ic_sliders, "Options") { startActivity(Intent(this, More::class.java)) }, dp(48), dp(48))
         }
@@ -165,7 +166,7 @@ class Main : Activity() {
         val NOTES = listOf("DateTime", "DateTimeOriginal", "DateTimeDigitized", "OffsetTime", "OffsetTimeOriginal", "SubSecTime", "SubSecTimeOriginal", "Make", "Model", "FNumber", "ExposureTime", "PhotographicSensitivity", "ISOSpeedRatings", "FocalLength", "FocalLengthIn35mmFilm", "Flash", "WhiteBalance", "ApertureValue", "ShutterSpeedValue") }
 }
 class More : Screen() {
-    override fun home() = Page("Camera options") { text("Level is a button above the video. The bright frame shows what gets recorded, however you turn the phone."); settings(this) { k -> if (k == "own_lock" && P.b(k)) note("Used only if this phone lets other apps have its own lock. If the video turns out crooked, switch it off again.") } }
+    override fun home() = Page("Camera options") { text("Level and Steady are buttons above the video. The bright frame shows what gets recorded: Level keeps it straight however you turn the phone, Steady moves it against a shaking hand. Each works without the other."); settings(this) { k -> if (k == "own_lock" && P.b(k)) note("Used only if this phone lets other apps have its own lock. If the video turns out crooked, switch it off again.") } }
 }
 /** The big round button. */
 class Push(c: Context, private val video: Boolean, private val on: Boolean) : View(c) {
