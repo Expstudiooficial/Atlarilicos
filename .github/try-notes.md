@@ -1,11 +1,11 @@
-<!-- Try Atlarilic 1.6.2: steady camera that works, with a helper that learns -->
+<!-- Try Atlarilic 1.6.3: Atla on the side key -->
 **Atlarilic 1.6 on any phone with Android 8 or newer, or in an app such as Virtual Master.** Your own system stays as it is, and every app can be uninstalled again.
 
-1. Download `Try-Atlarilic-1.6.2.apk` and open it. Allow the installation once.
+1. Download `Try-Atlarilic-1.6.3.apk` and open it. Allow the installation once.
 2. Tap *Install everything*. Android asks about each app.
 3. Tap *Make it the home screen*.
 
-Do you have an older Try Atlarilic? This one goes over it and your things stay. It installs only the apps that changed, not all of them again. Coming from 1.6.1, that is **Camera** and **AI Chat**. Coming from 1.6.0, **Camera** and **Home and Control**. Want only one? Tap it in the list.
+Do you have an older Try Atlarilic? This one goes over it and your things stay. It installs only the apps that changed, not all of them again. Coming from 1.6.2, that is only **AI Chat**. From 1.6.1, **Camera** and **AI Chat**. Coming from 1.6.0, **Camera** and **Home and Control**. Want only one? Tap it in the list.
 
 ### New in 1.6.2: steady video that really works
 - 1.6.1 had a mistake: in video the camera stopped drawing, so nothing was steadied. Fixed, and now tested the way the phone asks
