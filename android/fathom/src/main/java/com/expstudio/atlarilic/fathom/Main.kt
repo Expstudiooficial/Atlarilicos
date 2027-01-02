@@ -90,6 +90,9 @@ class Main : Screen() {
         "at_key" -> key()
         "at_model" -> { val s = Atla.service(); models(s) { l -> if (l.isEmpty()) ask("Model", "Name of the model", P.data("model.$s") ?: "") { P.save("model.$s", it.trim().ifEmpty { null }); again() } else choose("Model", l, P.data("model.$s")) { i -> P.save("model.$s", l[i]); again() } } }
         "at_notes" -> open("What Atla remembers") { val l = Notes.all(); text(if (l.isEmpty()) "Nothing yet. Say \"remember that...\" and it will ask before it keeps something." else "Tap a note to delete it."); for (n in l) row(n, icon = R.drawable.ic_book) { confirm("Forget this?", n, "Forget") { Notes.drop(n); refresh() } } }
+        // Any app with an assist screen may be the phone's digital assistant. Android lets only the person choose it, on its own page.
+        "at_side" -> { note("Choose AI Chat as the digital assistant app"); val l = listOf(Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS), Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS), Intent(android.provider.Settings.ACTION_SETTINGS))
+            l.firstOrNull { runCatching { startActivity(it) }.isSuccess } }
         "at_eyes" -> if (Eyes.now != null) Eyes.now?.disableSelf().also { Native.ui.postDelayed({ refresh() }, 600) } else confirm("Let Atla use this phone?", "Atla can then see what is on the screen and tap and type for you, but only while you have given it something to do. Android calls this an accessibility service and warns about it, which is right: switch it on only if you want this. On the next page open \"Atla\" and switch it on.", "Open settings") { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         else -> error("No code for $k")
     } }
@@ -106,11 +109,14 @@ class Main : Screen() {
             else -> { if (s == "own") settingRow(this, P.def("a_url")) { refresh() }; row("Key for this AI", if (Keys.has(s)) "Saved, locked by this phone" else if (s == "own") "Not set. Many own servers need none" else "Not set", R.drawable.ic_key) { tool("at_key") }; row("Model", P.data("model.$s") ?: (Native.ask("atla.first", "service" to s) as String).ifEmpty { "Not picked" }, R.drawable.ic_chip) { tool("at_model") }
                 text("While Atla works, what you ask and pictures of your screen go to ${if (s == "own") "your server" else nice(P.s("a_service"))}, and its maker may charge for them. Protected screens such as bank apps stay black.") }
         }
-        if (!own) { head("This phone"); row("Let Atla use this phone", if (hands) "On. It looks and taps only while you have given it something to do" else "Off. It can only chat", if (hands) R.drawable.ic_check else R.drawable.ic_eye) { tool("at_eyes") } }
+        if (!own) { head("This phone"); row("Let Atla use this phone", if (hands) "On. It looks and taps only while you have given it something to do" else "Off. It can only chat", if (hands) R.drawable.ic_check else R.drawable.ic_eye) { tool("at_eyes") }
+            row("Hold the side key for Atla", if (side()) "On. Holding the side key or home button opens Atla" else "Pick AI Chat as the phone's digital assistant, then holding the side key opens Atla", if (side()) R.drawable.ic_check else R.drawable.ic_power) { tool("at_side") } }
         head("How it behaves"); for (k in listOf("a_listen", "a_speak", "a_ask_all", "a_steps", "a_think", "a_pictures", "a_look", "a_about")) if (k != "a_look" || s == "local") settingRow(this, P.def(k)) {}
         row("What Atla remembers", count(Notes.all().size, "note"), R.drawable.ic_book) { tool("at_notes") }
         text("Before it pays, buys, sends, deletes, installs or signs in, Atla always asks you. Passwords it leaves to you. Stop is always on the screen. It can make mistakes, so keep an eye on it.")
     }
+    /** True when Atla is the phone's digital assistant. */
+    private fun side() = android.os.Build.VERSION.SDK_INT >= 29 && runCatching { getSystemService(android.app.role.RoleManager::class.java).isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT) }.getOrDefault(false)
     private val ours by lazy { packageManager.hasSystemFeature("com.expstudio.atlarilic.os") }
     private fun key() { val s = Atla.service(); val where = mapOf("gemini" to "aistudio.google.com/apikey", "claude" to "platform.claude.com", "chatgpt" to "platform.openai.com/api-keys", "openrouter" to "openrouter.ai/keys")[s]
         ask("Key for ${nice(P.s("a_service"))}", if (where == null) "Key" else "From $where", "", "Save", true) { k -> if (k.isBlank()) { if (Keys.has(s)) confirm("Remove this key?", "Atla cannot use this AI without one.", "Remove") { Keys.put(s, ""); again() } } else { Keys.put(s, k); again(); models(s) { note("The key works") } } } }

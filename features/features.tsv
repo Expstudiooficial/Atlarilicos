@@ -363,6 +363,7 @@ fathom	Atla	a_listen	bool	true		Listen as soon as Atla opens
 fathom	Atla	a_about	text			What Atla should know about you
 fathom	Atla	at_notes	act			What Atla remembers
 fathom	Atla	at_eyes	act			Let Atla use this phone
+fathom	Atla	at_side	act			Hold the side key for Atla
 fathom	Atla	at_go	act			Ask Atla
 fathom	Speed	mode	pick	auto	auto|stream|fast	How the model runs
 fathom	Speed	ram_mb	int	700	64..8000	Memory for streaming (MB)
