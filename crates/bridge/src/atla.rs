@@ -20,6 +20,8 @@ pub fn atla_(f: &str, a: &Value) -> R {
         "hear" => return Ok(brain::hear(&url()?, key, a["model"].as_str().filter(|m| !m.is_empty()).unwrap_or(brain::home("gemini").1), words)),
         "heard_words" => return Ok(json!(brain::heard(words))),
         "risk" => return Ok(json!(pilot::risk::of_name(words))),
+        // The instant answer for simple things, or null when the AI should think.
+        "quick" => return Ok(pilot::quick::read(words, &or::<Vec<pilot::App>>(a, "apps", vec![]), a["now"].as_str().unwrap_or(""), or(a, "battery", -1)).unwrap_or(Value::Null)),
         _ => {}
     }
     let mut g = NOW.lock().unwrap_or_else(|x| x.into_inner());

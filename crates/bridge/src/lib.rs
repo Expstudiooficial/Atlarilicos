@@ -66,6 +66,8 @@ fn shutter_(f: &str, a: &Value) -> R {
             let img: Vec<u8> = (0..h.len() / 2).filter_map(|i| u8::from_str_radix(h.get(2 * i..2 * i + 2)?, 16).ok()).collect(); if img.len() != SIDE * SIDE { return Err("a small picture has 64 by 64 points".into()); }
             c.help.look(t, img, n("scale"), n("lens"), or(a, "front", false), &c.steady); known(&c.help.known) }
         "known" => known(&g.get_or_insert_default().help.known),
+        // Another lens of the same camera: its own learned numbers, the steadying goes on.
+        "switch" => { let c = g.get_or_insert_default(); let k = &a["known"]; c.help = Helper::new(if k.is_object() { Known { gain: (k["gain"][0].as_f64().unwrap_or(1.0), k["gain"][1].as_f64().unwrap_or(1.0)), late: k["late"].as_i64().unwrap_or(0), sure: k["sure"].as_f64().unwrap_or(0.0) } } else { Known::default() }); json!(true) }
         // A new start. What the helper knew about this camera, if it was kept, comes along.
         "forget" => { let k = a.get("known").filter(|k| k.is_object()).map(|k| Known { gain: (k["gain"][0].as_f64().unwrap_or(1.0), k["gain"][1].as_f64().unwrap_or(1.0)), late: k["late"].as_i64().unwrap_or(0), sure: k["sure"].as_f64().unwrap_or(0.0) });
             *g = Some(Cam { help: Helper::new(k.unwrap_or_default()), ..Default::default() }); json!(true) }

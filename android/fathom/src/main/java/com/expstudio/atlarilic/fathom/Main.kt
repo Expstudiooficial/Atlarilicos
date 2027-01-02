@@ -111,7 +111,7 @@ class Main : Screen() {
         }
         if (!own) { head("This phone"); row("Let Atla use this phone", if (hands) "On. It looks and taps only while you have given it something to do" else "Off. It can only chat", if (hands) R.drawable.ic_check else R.drawable.ic_eye) { tool("at_eyes") }
             row("Hold the side key for Atla", if (side()) "On. Holding the side key or home button opens Atla" else "Pick AI Chat as the phone's digital assistant, then holding the side key opens Atla", if (side()) R.drawable.ic_check else R.drawable.ic_power) { tool("at_side") } }
-        head("How it behaves"); for (k in listOf("a_listen", "a_speak", "a_ask_all", "a_steps", "a_think", "a_pictures", "a_look", "a_about")) if (k != "a_look" || s == "local") settingRow(this, P.def(k)) {}
+        head("How it behaves"); for (k in listOf("a_quick", "a_cool", "a_listen", "a_speak", "a_ask_all", "a_steps", "a_think", "a_pictures", "a_look", "a_about")) if (k != "a_look" || s == "local") settingRow(this, P.def(k)) {}
         row("What Atla remembers", count(Notes.all().size, "note"), R.drawable.ic_book) { tool("at_notes") }
         text("Before it pays, buys, sends, deletes, installs or signs in, Atla always asks you. Passwords it leaves to you. Stop is always on the screen. It can make mistakes, so keep an eye on it.")
     }

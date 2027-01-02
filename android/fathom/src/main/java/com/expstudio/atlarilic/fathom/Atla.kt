@@ -50,6 +50,7 @@ class Atla : Service() {
     }
     private fun show(t: String) { Talk.set(t); Native.ui.post { if (!stop) { if (body != null) skin.pill(t); front(t) } } }
     private fun work(text: String) {
+        if (P.b("a_quick") && quick(text)) return
         show("Thinking"); lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "atla:work").apply { acquire(4 * 3_600_000L) }
         val s = service(); body = Body.here(this)?.also { runCatching { it.start(if (s == "local") 900 else 1170) }.onFailure { e -> runCatching { it.end() }; throw EngineError("I cannot see the screen: ${e.message}") } }
         if (!begun) { if (s == "local") Near.ready(this) { show(it) }; Native.ask("atla.begin", "setup" to setup(s)); begun = true }
@@ -59,7 +60,7 @@ class Atla : Service() {
                 "http" -> net(step)
                 "local" -> { show("Thinking on this phone"); Near.ready(this) { show(it) }; Native.obj("atla.think", "pictures" to P.s("a_look"), "eyes" to Near.eyes(this), "screen" to screen()) }
                 "act" -> { show(step.getString("label")); val r = runCatching { true to act(step) }.getOrElse { if (it is InterruptedException) throw it; false to (it.message ?: "") }; if (stop) return; ask("did", r.second, yes = r.first) }
-                "look" -> { settle(); ask("saw", "", true) }
+                "look" -> { settle(); cool(); ask("saw", "", true) }
                 "confirm", "ask", "hand", "more" -> person(step)
                 "done" -> return end(step.getString("text"), true)
                 else -> return end(step.optString("text", "Something went wrong"), false)
@@ -132,10 +133,21 @@ class Atla : Service() {
     private fun voice() = voice ?: Voice(this).also { voice = it }
     fun idle() { if (!working) rest() }
 
+    /** Timers, lights, apps and other simple things are done at once, without an AI. True if it was one of those. */
+    private fun quick(text: String): Boolean {
+        val bat = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra("level", -1) ?: -1; val now = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+        val q = Native.ask("atla.quick", "text" to text, "apps" to launchers(), "now" to now, "battery" to bat) as? JSONObject ?: return false
+        if (q.getString("do") == "done") { end(q.getString("text"), true); return true }
+        show(q.getString("label")); val r = runCatching { if (q.getString("act") == "open" && body == null) { startActivity(Intent(Intent.ACTION_MAIN).setComponent(ComponentName.unflattenFromString(q.getString("app"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); "" } else act(q) }
+        end(r.fold({ q.getString("done") }, { "That did not work: ${it.message ?: "Android said no"}" }), r.isSuccess); return true
+    }
+    /** A hot phone gets a breather between steps, before Android slows everything down by itself. */
+    private fun cool() { if (Build.VERSION.SDK_INT < 29 || !P.b("a_cool")) return; val h = getSystemService(PowerManager::class.java).currentThermalStatus; if (h >= 2) { show("The phone is warm, going slower"); Thread.sleep(if (h >= 3) 4000L else 1500L) } }
+    private fun launchers() = JSONArray(packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { JSONObject().put("name", it.loadLabel(packageManager).toString()).put("pkg", it.activityInfo.packageName).put("go", ComponentName(it.activityInfo.packageName, it.activityInfo.name).flattenToString()) })
     private fun setup(s: String): JSONObject {
-        val l = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { JSONObject().put("name", it.loadLabel(packageManager).toString()).put("pkg", it.activityInfo.packageName).put("go", ComponentName(it.activityInfo.packageName, it.activityInfo.name).flattenToString()) }
+        val l = launchers()
         val about = "language ${java.util.Locale.getDefault().displayLanguage}, ${if (Grip.here) "Atlarilic OS" else "Android ${Build.VERSION.RELEASE}"}." + P.s("a_about").let { if (it.isEmpty()) "" else " About the person: $it" }
-        return JSONObject().put("service", s).put("url", if (s == "own") P.s("a_url") else "").put("key", Keys.get(s)).put("model", P.data("model.$s") ?: "").put("effort", P.s("a_think")).put("steps", P.i("a_steps")).put("ask_all", P.b("a_ask_all")).put("notes", JSONArray(Notes.all())).put("about", about).put("apps", JSONArray(l))
+        return JSONObject().put("service", s).put("url", if (s == "own") P.s("a_url") else "").put("key", Keys.get(s)).put("model", P.data("model.$s") ?: "").put("effort", P.s("a_think")).put("steps", P.i("a_steps")).put("ask_all", P.b("a_ask_all")).put("notes", JSONArray(Notes.all())).put("about", about).put("apps", l)
     }
     companion object {
         @Volatile var now: Atla? = null; @Volatile var working = false

@@ -29,7 +29,12 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
     private val st = FloatArray(16); private val said = ArrayList<List<Any>>(); private var tilt = 0.0; private var q = 0; private var kept = ""; private var k = 1.0; private var told = 0L; private var waiting: ((Shot?) -> Unit)? = null; private var own = false; private var frames = 0; private var frames0 = 0
     private var area = Rect(); private var tall = 1
     /** The focal length of the lens in pixels of the picture stream. */
-    private var lens = 1000.0; private var camId = ""
+    private var lens = 1000.0; private var camId = ""; private var lensKey = ""
+    /** Which lens the zoom uses on phones that join several behind one camera: wide, main or tele. Each learns on its own. */
+    private fun band() = if (zoom < 0.95f) "wide" else if (zoom >= 2.5f) "tele" else "main"
+    private fun saved(k: String) = (P.data(k) ?: P.data(k.substringBeforeLast('.')))?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+    /** How hot the phone says it is, 0 is cool. When it gets hot, the helper looks less often and 60 pictures a second become 30. */
+    private val heat get() = if (Build.VERSION.SDK_INT >= 29 && P.b("cool")) c.getSystemService(PowerManager::class.java).currentThermalStatus else 0
     /** How the screen itself is turned, in quarters. */
     @Volatile var screen = 0
     @Volatile var level = true
@@ -69,7 +74,7 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
         if (wide) return fit.firstOrNull { it.height >= lines / (if (steady) 1 - SPARE else 1.0) } ?: fit.last()
         val need = hypot(lines.toDouble(), lines * 16 / 9.0); return fit.firstOrNull { it.height >= need } ?: fit.last()
     }
-    private fun rate(i: Of): Range<Int>? { val l = i.get(Of.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty(); val want = if (video) P.s("fps").toInt() else 30; val best = l.filter { it.upper <= want }.maxOfOrNull { it.upper } ?: return l.firstOrNull(); return l.filter { it.upper == best }.let { x -> if (video) x.maxByOrNull { it.lower } else x.minByOrNull { it.lower } } }
+    private fun rate(i: Of): Range<Int>? { val l = i.get(Of.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty(); val want = if (video) P.s("fps").toInt().let { if (heat >= 3) min(it, 30) else it } else 30; val best = l.filter { it.upper <= want }.maxOfOrNull { it.upper } ?: return l.firstOrNull(); return l.filter { it.upper == best }.let { x -> if (video) x.maxByOrNull { it.lower } else x.minByOrNull { it.lower } } }
 
     @SuppressLint("MissingPermission") fun open(id: String, forVideo: Boolean) = safe {
         shut(); val d = draw ?: Draw().also { draw = it }; val i = man.getCameraCharacteristics(id); info = i; video = forVideo; val mine = ++round; zoom = 1f; hand.clear(); spot = null; fps = rate(i)?.upper ?: 30; val way = i.get(Of.SENSOR_ORIENTATION) ?: 90; turned = way % 180 != 0
@@ -80,7 +85,7 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
         if (!video) { val m = i.get(Of.SCALER_STREAM_CONFIGURATION_MAP)!!; val j = m.getOutputSizes(ImageFormat.JPEG).filter { abs(it.width * 3.0 / it.height - 4) < 0.05 }.ifEmpty { m.getOutputSizes(ImageFormat.JPEG).toList() }.maxBy { it.width.toLong() * it.height }
             still = ImageReader.newInstance(j.width, j.height, ImageFormat.JPEG, 2).apply { setOnImageAvailableListener({ r -> r.acquireNextImage()?.use { p -> val b = p.planes[0].buffer; val a = ByteArray(b.remaining()); b.get(a); val w = waiting; waiting = null; val s = Shot(a, crooked, front); Native.ui.post { w?.invoke(s) } } }, h) } }
         // What the helper learned about this camera before comes along.
-        Native.ask("shutter.forget", "known" to P.data("helper.$id")?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }); said.clear(); camId = id
+        lensKey = "helper.$id.${band()}"; Native.ask("shutter.forget", "known" to saved(lensKey)); said.clear(); camId = id
         sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { sensors.registerListener(feel, it, 5000, h) }; (sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER))?.let { sensors.registerListener(feel, it, 10000, h) }
         man.openCamera(id, object : CameraDevice.StateCallback() {
             override fun onOpened(x: CameraDevice) { if (mine != round) { x.close(); return }; cam = x; begin(x, i) }
@@ -141,7 +146,8 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
         val kk = if (calm) k * (1 - SPARE) else k; var mx = 0.0; var my = 0.0; val helps = calm && P.b("helper")
         if (calm) { val m = Native.arr("shutter.steady", "t" to mono + boot + 10_000_000L, "angle" to angle, "fa" to (k - kk) * ow / 2, "fb" to (k - kk) * oh / 2, "lens" to lens * max(zoom, 1f), "front" to front, "helper" to helps); mx = m.getDouble(0); my = m.getDouble(1)
             // Every other picture the helper gets a small grey look at the middle, to learn how this camera really moves.
-            if (helps && frames0++ % 2 == 0) { val r = min(pw, ph) * 0.3; runCatching { Native.ask("shutter.look", "t" to mono + boot + 10_000_000L, "img" to d.look(st, pw, ph, r), "scale" to 2 * r / 64, "lens" to lens * max(zoom, 1f), "front" to front) } } }
+            val k2 = "helper.$camId.${band()}"; if (k2 != lensKey) { runCatching { P.save(lensKey, Native.ask("shutter.known").toString()); Native.ask("shutter.switch", "known" to saved(k2)) }; lensKey = k2 }
+            if (helps && frames0++ % (if (heat >= 2) 8 else 2) == 0) { val r = min(pw, ph) * 0.3; runCatching { Native.ask("shutter.look", "t" to mono + boot + 10_000_000L, "img" to d.look(st, pw, ph, r), "scale" to 2 * r / 64, "lens" to lens * max(zoom, 1f), "front" to front) } } }
         win?.let { w -> val r = area; if (r.width() <= 0 || r.height() <= 0) return@let
             val psi = angle - me; val s = abs(sin(psi)); val co = abs(cos(psi)); val bw: Double; val bh: Double
             if (video) { bw = k * (ow * co + oh * s); bh = k * (ow * s + oh * co) } else { val sw = screen % 2 == 1; bw = if (sw) ph else pw; bh = if (sw) pw else ph }
@@ -196,7 +202,7 @@ class Eye(private val c: Context, private val say: (String) -> Unit, private val
     fun stop(done: (Boolean) -> Unit) = safe { val r = rec; if (r == null) { Native.ui.post { done(false) }; return@safe }; val ok = end(r); Native.ui.post { done(ok) } }
     private fun end(r: MediaRecorder): Boolean { rec = null; out?.let { draw?.drop(it) }; out = null; val ok = runCatching { r.stop() }.isSuccess && frames > 0; r.release(); return ok }
 
-    private fun shut() { if (camId.isNotEmpty() && video) runCatching { P.save("helper.$camId", Native.ask("shutter.known").toString()) }; round++; sensors.unregisterListener(feel); rec?.let(::end); waiting?.let { w -> waiting = null; Native.ui.post { w(null) } }; runCatching { session?.close() }; session = null; runCatching { cam?.close() }; cam = null; still?.close(); still = null; from?.release(); from = null; film?.let { it.setOnFrameAvailableListener(null); it.release() }; film = null }
+    private fun shut() { if (lensKey.isNotEmpty() && video) runCatching { P.save(lensKey, Native.ask("shutter.known").toString()) }; round++; sensors.unregisterListener(feel); rec?.let(::end); waiting?.let { w -> waiting = null; Native.ui.post { w(null) } }; runCatching { session?.close() }; session = null; runCatching { cam?.close() }; cam = null; still?.close(); still = null; from?.release(); from = null; film?.let { it.setOnFrameAvailableListener(null); it.release() }; film = null }
     fun close() { safe { shut() } }
     fun quit() { h.post { runCatching { shut(); win?.let { draw?.drop(it) }; win = null; draw?.end(); draw = null }; thread.quitSafely() } }
 }

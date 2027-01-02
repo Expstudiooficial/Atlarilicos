@@ -1,6 +1,7 @@
 //! Atla's brain. It never touches the phone or the network itself: each call takes what happened and returns the next step,
 //! which keeps every rule about safety in one place that can be tested.
 pub mod brain;
+pub mod quick;
 pub mod risk;
 pub mod screen;
 pub mod small;

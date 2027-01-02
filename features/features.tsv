@@ -359,6 +359,8 @@ fathom	Atla	a_ask_all	bool	false		Ask me before every step
 fathom	Atla	a_pictures	int	2	1..8	Pictures of the screen for each step
 fathom	Atla	a_look	pick	auto	auto|always|never	Pictures for the model on this phone
 fathom	Atla	a_speak	pick	when_I_speak	when_I_speak|always|never	Read answers aloud
+fathom	Atla	a_quick	bool	true		Do timers, alarms, lights and opening apps at once, without the AI
+fathom	Atla	a_cool	bool	true		Go slower when the phone gets hot
 fathom	Atla	a_listen	bool	true		Listen as soon as Atla opens
 fathom	Atla	a_about	text			What Atla should know about you
 fathom	Atla	at_notes	act			What Atla remembers
@@ -605,6 +607,7 @@ shutter	Video	steady	pick	ours	ours|phone|off	Steady video against a shaking han
 shutter	Video	ours	word			Ours: the frame follows the shake, a little closer picture
 shutter	Video	phone	word			The phone's own, where it has one
 shutter	Video	helper	bool	true		A tiny helper that learns from the video how to steady it better
+shutter	Video	cool	bool	true		Ease off when the phone gets hot
 shutter	Photo	grid	bool	false		Show a grid
 shutter	Photo	timer	pick	0	0|3|10	Seconds to wait before a photo
 shutter	Photo	mirror	bool	false		Save selfies like in a mirror

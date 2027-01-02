@@ -164,7 +164,7 @@ class Main : Activity() {
 
     companion object { const val LIT = 0xFFFFD54A.toInt()
         /** What the helper knows, in words. */
-        fun learned(): String { val l = listOf("0", "1", "2", "3").mapNotNull { id -> P.data("helper.$id")?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } }; val k = l.maxByOrNull { it.optDouble("sure") }
+        fun learned(): String { val l = listOf("0", "1", "2", "3").flatMap { id -> listOf("helper.$id", "helper.$id.wide", "helper.$id.main", "helper.$id.tele") }.mapNotNull { k -> P.data(k)?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } }; val k = l.maxByOrNull { it.optDouble("sure") }
             if (k == null || k.optDouble("sure") < 0.5) return "It learns while you film with Steady on: move a little, in a place with things to see. Nothing leaves the phone."
             val g = k.getJSONArray("gain"); val flip = g.getDouble(0) < 0 || g.getDouble(1) < 0; val late = k.optLong("late") / 1_000_000
             return "It knows this camera: pictures come ${if (late > 0) "$late ms late" else if (late < 0) "${-late} ms early" else "right on time"}, and the frame moves ${(abs(g.getDouble(0)) * 100).roundToInt()}% and ${(abs(g.getDouble(1)) * 100).roundToInt()}% as far as first thought" + if (flip) ". It also turned a direction around that was wrong." else "." }
